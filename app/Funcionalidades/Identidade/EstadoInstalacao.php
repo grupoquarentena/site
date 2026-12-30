@@ -155,13 +155,33 @@ class EstadoInstalacao
         return $raw === false ? '' : $raw;
     }
 
+    /** @param array<string, mixed> $dados */
+    public function assinatura(array $dados): string
+    {
+        $chave = (string) config('identidade.estado_chave');
+        if ($chave === '') {
+            throw new EstadoInstalacaoException('Chave de integridade do estado da instalação ausente.');
+        }
+        unset($dados['hmac']);
+
+        return hash_hmac(
+            'sha256',
+            json_encode($dados, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
+            $chave,
+        );
+    }
+
     /** @param resource $fp */
     private function escreverNo($fp, array $dados): void
     {
+        $dados['hmac'] = $this->assinatura($dados);
         ftruncate($fp, 0);
         rewind($fp);
         fwrite($fp, json_encode($dados, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
         fflush($fp);
+        if (function_exists('fsync')) {
+            fsync($fp);
+        }
     }
 
     /** @return array<string, mixed> */
@@ -170,6 +190,10 @@ class EstadoInstalacao
         $dados = json_decode($raw, true);
         if (! is_array($dados) || ($dados['instalacao_id'] ?? null) !== $this->instalacaoId) {
             throw new EstadoInstalacaoException('Evidência de instalação inconsistente.');
+        }
+        $informado = $dados['hmac'] ?? null;
+        if (! is_string($informado) || ! hash_equals($this->assinatura($dados), $informado)) {
+            throw new EstadoInstalacaoException('Evidência de instalação inconsistente (integridade).');
         }
 
         return $dados;

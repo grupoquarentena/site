@@ -15,4 +15,7 @@ return [
     */
     'ancora_publica' => env('QUARENTENA_ANCORA_PUBLICA'),
     'ancora_id' => env('QUARENTENA_ANCORA_ID', 'ancora-1'),
+
+    /* Chave de integridade (HMAC) do arquivo de estado da instalação. */
+    'estado_chave' => env('QUARENTENA_ESTADO_CHAVE', (string) env('APP_KEY')),
 ];

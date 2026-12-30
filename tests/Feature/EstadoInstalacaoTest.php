@@ -89,4 +89,15 @@ class EstadoInstalacaoTest extends TestCase
         $this->expectException(InicializacaoRecusadaException::class);
         $estado->reservar('prova-2', 'corr-2');
     }
+
+    public function test_arquivo_adulterado_sem_hmac_e_recusado(): void
+    {
+        $caminho = EstadoInstalacao::atual()->caminho();
+        $dados = json_decode((string) file_get_contents($caminho), true);
+        $dados['inicializada'] = true;
+        file_put_contents($caminho, json_encode($dados));
+
+        $this->expectException(EstadoInstalacaoException::class);
+        EstadoInstalacao::atual()->exigirNaoInicializada();
+    }
 }

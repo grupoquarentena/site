@@ -8,6 +8,7 @@ use App\Funcionalidades\Identidade\EstadoInstalacaoException;
 use App\Funcionalidades\Identidade\InicializacaoRecusadaException;
 use App\Funcionalidades\Identidade\InicializarMesa;
 use App\Funcionalidades\Identidade\ProvaInvalidaException;
+use App\Funcionalidades\Identidade\RegistrarAuditoria;
 use App\Models\Auditoria;
 use App\Models\DesignacaoServico;
 use App\Models\Encargo;
@@ -339,6 +340,35 @@ class InicializarMesaTest extends TestCase
             ->assertExitCode(1);
 
         $this->assertDatabaseMissing('usuarios', ['email' => 'novo@example.invalid']);
+    }
+
+    public function test_rollback_por_falha_na_trilha_nao_concede_nem_consome(): void
+    {
+        $this->app->bind(RegistrarAuditoria::class, fn () => new class extends RegistrarAuditoria
+        {
+            public function registrar(array $dados): Auditoria
+            {
+                if (($dados['acao'] ?? null) === 'mesa.inicializada') {
+                    throw new \RuntimeException('falha simulada de trilha');
+                }
+
+                return parent::registrar($dados);
+            }
+        });
+
+        try {
+            app(InicializarMesa::class)->executar($this->entrada());
+            $this->fail('Falha na trilha deveria reverter a transação.');
+        } catch (\RuntimeException) {
+            $this->addToAssertionCount(1);
+        }
+
+        $this->assertSame(0, DesignacaoServico::query()->count());
+        $this->assertSame(0, Inicializacao::query()->count());
+        $this->assertSame(0, Encargo::query()->count());
+        $estado = EstadoInstalacao::atual()->ler();
+        $this->assertFalse($estado['inicializada']);
+        $this->assertArrayNotHasKey('reserva', $estado);
     }
 
     public function test_operador_inativo_e_recusado_pela_policy(): void

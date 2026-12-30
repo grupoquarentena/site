@@ -82,7 +82,7 @@ class InicializarMesa extends Command
         $resumo = is_array($dadosProva) ? $dadosProva : [];
 
         $this->line('Operação a confirmar:');
-        $this->line('  operador: #'.$operador->id.' ('.(string) $operador->getAttribute('email').')');
+        $this->line('  operador: #'.$operador->id);
         $this->line('  beneficiário: #'.$beneficiario->id.' ('.$beneficiario->nome_exibicao.')');
         $this->line('  encargo: '.$encargo.' · início: '.$inicio.' · término: '.$termino);
         $this->line('  aprovador: '.(string) ($resumo['aprovador'] ?? '—').' · referência: '.(string) ($resumo['referencia'] ?? '—'));

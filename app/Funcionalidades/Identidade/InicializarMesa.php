@@ -65,6 +65,12 @@ class InicializarMesa
                 DB::select('select pg_advisory_xact_lock(?)', [self::LOCK_KEY]);
             }
 
+            // Reconfere a prova sob a região crítica (janela de validade pode ter expirado).
+            $reverificada = $this->verificarProva->verificar($entrada['prova']);
+            if ($reverificada->digest !== $prova->digest) {
+                throw new ProvaInvalidaException('Prova divergente durante a operação.');
+            }
+
             if (Inicializacao::query()->exists()) {
                 throw new InicializacaoRecusadaException('Inicialização já consumida para esta instalação.');
             }

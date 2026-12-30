@@ -2,6 +2,7 @@
 
 namespace Tests\Support;
 
+use App\Funcionalidades\Identidade\EstadoInstalacao;
 use App\Funcionalidades\Identidade\VerificarProva;
 use Illuminate\Support\Str;
 
@@ -29,10 +30,12 @@ final class ProvaSintetica
             mkdir($dir, 0777, true);
         }
         $caminho = $dir.'/'.hash('sha256', (string) config('identidade.instalacao_id')).'.json';
-        file_put_contents($caminho, json_encode(array_merge([
+        $dados = array_merge([
             'instalacao_id' => config('identidade.instalacao_id'),
             'inicializada' => false,
-        ], $extra), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        ], $extra);
+        $dados['hmac'] = EstadoInstalacao::atual()->assinatura($dados);
+        file_put_contents($caminho, json_encode($dados, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
         return $caminho;
     }

@@ -77,8 +77,14 @@ class CriarUsuario extends Command
                 }
 
                 $pessoa = $pessoaId !== null
-                    ? Pessoa::query()->findOrFail($pessoaId)
-                    : Pessoa::query()->create(['nome_exibicao' => $nome, 'ativo' => true]);
+                    ? Pessoa::query()->lockForUpdate()->find($pessoaId)
+                    : null;
+                if ($pessoaId !== null && (! $pessoa instanceof Pessoa || ! $pessoa->ativo)) {
+                    throw new ProvisionamentoEncerradoException('Pessoa existente e ativa não encontrada.');
+                }
+                if (! $pessoa instanceof Pessoa) {
+                    $pessoa = Pessoa::query()->create(['nome_exibicao' => $nome, 'ativo' => true]);
+                }
 
                 Usuario::query()->create([
                     'pessoa_id' => $pessoa->id,
