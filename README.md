@@ -12,8 +12,8 @@ O backlog aprovado como planejamento condicionado usa [índice global](./_bmad-o
 
 ## Desenvolvimento e validação da fundação
 
-A fundação foi homologada em checkout no filesystem Linux do WSL, Docker e Compose. PHP e Composer executam nos containers.
-O checkout de continuidade escolhido na #35 fica em `C:\backup\Documentos\repositorios\Sites\quarentena` (`/mnt/c/...` no WSL); a homologação histórica do checkout Linux não comprova os mounts, permissões ou Boost nesse caminho. Revalidar o ambiente antes de implementar, sem recriar o clone antigo ou sobrescrever configuração privada por inferência.
+A fundação foi homologada no node hermes (Linux), no clone canônico `~/github/grupoquarentena/site` em `dev`, com Docker e Compose. PHP e Composer executam nos containers.
+Worktrees temporárias ficam em `~/github/worktrees/grupoquarentena/site/<branch>/`, conforme a política do workspace `~/github/AGENTS.md` e `docs/git-workflow-bmad.md`. O checkout histórico em `C:\backup\Documentos\repositorios\Sites\quarentena` (WSL/Windows) não é mais o ambiente de continuidade. Revalidar o ambiente antes de implementar, sem recriar clone antigo nem sobrescrever configuração privada por inferência.
 Para o ambiente isolado, copie `.env.dev.example` para `.env.dev`, restrinja-o com `chmod 600`,
 configure senhas locais fortes e distintas e crie `.env` como link simbólico para `.env.dev`
 **somente se não houver `.env` anterior**. Ambos são ignorados; scripts, Compose e Laravel leem o mesmo arquivo.
@@ -23,9 +23,9 @@ configure senhas locais fortes e distintas e crie `.env` como link simbólico pa
 - `./scripts/testar.sh --postgres`: gate obrigatório para homologar a fundação, antes de releases e em alterações de migrations, constraints, índices, consultas específicas, transações, concorrência ou segurança dependente do banco. Executa a suíte com migrations diretas e novamente com restauração do snapshot, apenas em `postgres_test` efêmero; SQLite não substitui essa evidência.
 - `./scripts/instalar.sh --inicializar`: exige confirmação e aplica migrations apenas no PostgreSQL Docker local. Nunca usar `migrate:fresh` no banco persistente.
 - `./scripts/banco-atualizar.sh`: gera snapshot e catálogo do PostgreSQL real.
-- `./scripts/instalar-boost.sh` e `./scripts/configurar-boost-opencode.sh`: integração local do Boost; para cliente OpenCode v2 no Windows orquestrando Debian, use `--windows-wsl` no segundo script. Configuração existente nunca é sobrescrita.
+- `./scripts/instalar-boost.sh` e `./scripts/configurar-boost-opencode.sh`: integração local do Boost; no Linux (node hermes) use o segundo script sem argumento; para cliente OpenCode v2 no Windows orquestrando Debian, use `--windows-wsl`. Configuração existente nunca é sobrescrita.
 
-`docker/stack.dev.yml` é exclusivo de homologação interna no nó CIRO, sem portas publicadas nem Cloudflare.
+`docker/stack.dev.yml` é exclusivo de homologação interna no nó hermes, sem portas publicadas nem Cloudflare.
 Exige imagem de produção previamente construída identificada por hash (`QUARENTENA_DEV_IMAGE`) e secrets
 próprios `quarentena_dev_swarm_db_password` e `quarentena_dev_swarm_app_key`. O Compose permanece o ambiente principal;
 workers e scheduler não são ativados na fundação. A política Git e de revisão é `docs/git-workflow-bmad.md`.
