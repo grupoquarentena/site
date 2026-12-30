@@ -2,6 +2,12 @@
 
 Histórico sintético do projeto. Registrar mudanças relevantes na versão corrente; detalhes e evidências permanecem nas Issues, PRs e commits. **Não** criar changelogs por Story.
 
+## Não lançado — Arquivos de Story e contexto de implementação (Issue #43)
+
+- Gerados os 101 arquivos de Story (`_bmad-output/implementation-artifacts/<story_key>.md`) e os 15 `epic-N-context.md` a partir dos detalhes canônicos `epics/epic-01..15.md` com o codex `gpt-6.3-astra` (low): formato `spec-template` (`route: dispatch`, Intent/Boundaries/I-O/Code Map/Tasks & Acceptance com todos os ACs canônicos/Verification/Implementation Notes), endereço `app/Funcionalidades/` + `app/Models/`, `./scripts/banco-atualizar.sh` + `docs/banco/db.md`, compatibilidade com `phpunit.xml`; decisões D1/D2 e política por classe da #36 refletidas e gates abertos preservados.
+- Revisão independente: agy `gemini-4-carbon-low` nos Epics 1–6 (CONCERNS, sem BLOCKER) e fallback agy `claude-sonnet-5-5-low` nos Epics 7–15 (quota Gemini esgotada; PASS/CONCERNS, sem BLOCKER); achados de detalhe registrados na #43.
+- `sprint-status.yaml` regenerado: 101 Stories em `ready-for-dev`, 15 Epics em `backlog`, 15 retrospectivas em `optional`; `sprint_plan.py validate` PASS. `ready-for-dev` é rastreamento documental; a autorização de implementação segue restrita à Story 1.1 (#36).
+
 ## Não lançado — Readiness, política por classe e sprint (Issue #36)
 
 - Registradas a política de dados por classe e as decisões D1/D2 do primeiro incremento (gates futuros permanecem nos consumidores indicados); Zoom com default 365 dias, configurável por CG/SG.
