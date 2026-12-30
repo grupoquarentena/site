@@ -2,6 +2,11 @@
 
 Histórico sintético do projeto. Registrar mudanças relevantes na versão corrente; detalhes e evidências permanecem nas Issues, PRs e commits. **Não** criar changelogs por Story.
 
+## Não lançado — Atualização de dependências do Composer (Issue #40)
+
+- `composer update` no container alterou 67 entradas do lockfile (62 pacotes atualizados, 3 adicionados e 2 removidos; Laravel 13.38→13.50, Symfony 8.1→8.2, Guzzle 8.3→8.9, PHPUnit 12.5.40→12.5.52, Boost 2.10.3→2.11.2, entre outros) e zerou o `composer audit --locked`, que falhava por 16 pacotes com avisos publicados após o lock de outubro/2026.
+- Gates locais reexecutados com o novo lock: `testar.sh` (SQLite, 32 testes/103 asserções) e `testar.sh --postgres` (32 testes/104 asserções) aprovados.
+
 ## Não lançado — Planejamento pós-fundação (Issue #35)
 
 - Encerrada a elaboração documental: responsável aprovou os Epics 6–15 em 24/10/2026, totalizando 15 Epics/101 Stories/483 AC/236 RF com planejamento condicionado. Conciliados PRD/Arquitetura e avisos vigentes, sem alterar corpos das Stories; validação formal permanece CONCERNS/draft pelos gates abertos, sem sprint, build, runtime homologado ou deploy. Integração por PR para dev e promoção específica para main autorizadas separadamente, sem mudança permanente da governança.
