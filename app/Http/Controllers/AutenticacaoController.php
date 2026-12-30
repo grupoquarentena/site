@@ -2,15 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Funcionalidades\Identidade\RegistrarAuditoria;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Throwable;
 
 class AutenticacaoController extends Controller
 {
+    public function __construct(private readonly RegistrarAuditoria $auditoria) {}
+
     public function form(): View
     {
         return view('auth.entrar');
@@ -23,23 +28,52 @@ class AutenticacaoController extends Controller
             'password' => ['required', 'string'],
         ]);
 
+        $correlacao = (string) Str::uuid();
+
         if (strlen($credenciais['password']) > 72 || ! Auth::attempt([
             'email' => fn (Builder $query) => $query->whereRaw('lower(email) = ?', [mb_strtolower(trim($credenciais['email']))]),
             'password' => $credenciais['password'],
             'ativo' => true,
         ])) {
+            $this->registrarRecusa($request, $correlacao, 'autenticacao.login.recusado');
+
             throw ValidationException::withMessages([
                 'email' => 'Credenciais inválidas ou conta indisponível.',
             ]);
         }
 
-        if (! $request->user()?->pessoa?->ativo) {
+        $usuario = $request->user();
+
+        if (! $usuario?->pessoa?->ativo) {
+            $this->registrarRecusa($request, $correlacao, 'autenticacao.login.recusado');
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
             throw ValidationException::withMessages([
                 'email' => 'Credenciais inválidas ou conta indisponível.',
+            ]);
+        }
+
+        try {
+            $this->auditoria->registrar([
+                'usuario_id' => $usuario->id,
+                'ator_tipo' => 'usuario',
+                'correlacao_id' => $correlacao,
+                'origem' => 'web',
+                'modulo' => 'autenticacao',
+                'acao' => 'autenticacao.login.aceito',
+                'ip_origem' => $request->ip(),
+                'user_agent' => $this->userAgent($request),
+            ]);
+        } catch (Throwable) {
+            // Falha do evento obrigatório de login aceito: nenhuma sessão autenticada pode restar utilizável.
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            throw ValidationException::withMessages([
+                'email' => 'Não foi possível concluir o login.',
             ]);
         }
 
@@ -50,10 +84,56 @@ class AutenticacaoController extends Controller
 
     public function sair(Request $request): RedirectResponse
     {
+        $falhaAuditoria = false;
+        $usuario = $request->user();
+
+        try {
+            $this->auditoria->registrar([
+                'usuario_id' => $usuario?->id,
+                'ator_tipo' => 'usuario',
+                'correlacao_id' => (string) Str::uuid(),
+                'origem' => 'web',
+                'modulo' => 'autenticacao',
+                'acao' => 'autenticacao.logout',
+                'ip_origem' => $request->ip(),
+                'user_agent' => $this->userAgent($request),
+            ]);
+        } catch (Throwable) {
+            $falhaAuditoria = true;
+        }
+
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
+        if ($falhaAuditoria) {
+            $request->session()->flash('aviso', 'Saída concluída, mas o registro de auditoria falhou.');
+        }
+
         return redirect()->route('publico.inicio');
+    }
+
+    private function registrarRecusa(Request $request, string $correlacao, string $acao): void
+    {
+        try {
+            $this->auditoria->registrar([
+                'ator_tipo' => 'sistema',
+                'correlacao_id' => $correlacao,
+                'origem' => 'web',
+                'modulo' => 'autenticacao',
+                'acao' => $acao,
+                'ip_origem' => $request->ip(),
+                'user_agent' => $this->userAgent($request),
+            ]);
+        } catch (Throwable) {
+            // A recusa de login não pode depender da trilha.
+        }
+    }
+
+    private function userAgent(Request $request): ?string
+    {
+        $agent = $request->userAgent();
+
+        return $agent === null ? null : mb_substr($agent, 0, 512);
     }
 }

@@ -2,10 +2,10 @@
 -- PostgreSQL database dump
 --
 
-\restrict 6UJrbQ12UGcfOByWFFohE2nAEP6feK48ycQ65oIazQqPuyTZxaaMOXkTqaHOKFY
+\restrict 4HTndTchGffO57Ps9CPq900AdhsE1DgfFokmMSVs8k9ZagxrRhjxY019GRBFZkZ
 
--- Dumped from database version 17.11
--- Dumped by pg_dump version 17.11
+-- Dumped from database version 17.12
+-- Dumped by pg_dump version 17.12
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -19,9 +19,67 @@ SET xmloption = content;
 SET client_min_messages = warning;
 SET row_security = off;
 
+--
+-- Name: quarentena_bloqueia_mutacao(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.quarentena_bloqueia_mutacao() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    RAISE EXCEPTION 'Registro imutável: %', TG_TABLE_NAME USING ERRCODE = '55000';
+END;
+$$;
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
+
+--
+-- Name: auditorias; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auditorias (
+    id bigint NOT NULL,
+    usuario_id bigint,
+    ator_tipo character varying(20) NOT NULL,
+    ator_referencia character varying(120),
+    correlacao_id uuid NOT NULL,
+    origem character varying(30) NOT NULL,
+    ip_origem character varying(45),
+    user_agent text,
+    modulo character varying(60) NOT NULL,
+    justificativa text,
+    tipo_acesso character varying(30),
+    acao character varying(120) NOT NULL,
+    entidade character varying(60),
+    entidade_id character varying(64),
+    antes_redigido jsonb,
+    depois_redigido jsonb,
+    ocorrido_em timestamp(0) with time zone NOT NULL,
+    CONSTRAINT auditorias_ator_tipo_check CHECK (((ator_tipo)::text = ANY ((ARRAY['usuario'::character varying, 'integracao'::character varying, 'job'::character varying, 'sistema'::character varying])::text[])))
+);
+
+
+--
+-- Name: auditorias_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.auditorias_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: auditorias_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.auditorias_id_seq OWNED BY public.auditorias.id;
+
 
 --
 -- Name: cache; Type: TABLE; Schema: public; Owner: -
@@ -43,6 +101,77 @@ CREATE TABLE public.cache_locks (
     owner character varying(255) NOT NULL,
     expiration integer NOT NULL
 );
+
+
+--
+-- Name: designacoes_servico; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.designacoes_servico (
+    id bigint NOT NULL,
+    pessoa_id bigint NOT NULL,
+    encargo_id bigint NOT NULL,
+    inicio timestamp(0) with time zone NOT NULL,
+    termino timestamp(0) with time zone NOT NULL,
+    status character varying(20) NOT NULL,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone,
+    CONSTRAINT designacoes_servico_intervalo_check CHECK ((inicio <= termino)),
+    CONSTRAINT designacoes_servico_status_check CHECK (((status)::text = ANY ((ARRAY['ativo'::character varying, 'concluido'::character varying, 'entregue'::character varying, 'destituido'::character varying])::text[])))
+);
+
+
+--
+-- Name: designacoes_servico_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.designacoes_servico_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: designacoes_servico_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.designacoes_servico_id_seq OWNED BY public.designacoes_servico.id;
+
+
+--
+-- Name: encargos; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.encargos (
+    id bigint NOT NULL,
+    codigo character varying(20) NOT NULL,
+    nome character varying(120) NOT NULL,
+    tipo character varying(30),
+    ativo boolean DEFAULT true NOT NULL,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone
+);
+
+
+--
+-- Name: encargos_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.encargos_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: encargos_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.encargos_id_seq OWNED BY public.encargos.id;
 
 
 --
@@ -77,6 +206,46 @@ CREATE SEQUENCE public.failed_jobs_id_seq
 --
 
 ALTER SEQUENCE public.failed_jobs_id_seq OWNED BY public.failed_jobs.id;
+
+
+--
+-- Name: inicializacoes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.inicializacoes (
+    id bigint NOT NULL,
+    instalacao_id character varying(120) NOT NULL,
+    singleton boolean DEFAULT true NOT NULL,
+    prova_id character varying(64) NOT NULL,
+    consumida_em timestamp(0) with time zone NOT NULL,
+    operador_id bigint NOT NULL,
+    beneficiario_id bigint NOT NULL,
+    designacao_id bigint NOT NULL,
+    auditoria_id bigint NOT NULL,
+    aprovador character varying(150) NOT NULL,
+    referencia character varying(200) NOT NULL,
+    digest character varying(64) NOT NULL,
+    CONSTRAINT inicializacoes_singleton_check CHECK ((singleton IS TRUE))
+);
+
+
+--
+-- Name: inicializacoes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.inicializacoes_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: inicializacoes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.inicializacoes_id_seq OWNED BY public.inicializacoes.id;
 
 
 --
@@ -257,10 +426,38 @@ ALTER SEQUENCE public.usuarios_id_seq OWNED BY public.usuarios.id;
 
 
 --
+-- Name: auditorias id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auditorias ALTER COLUMN id SET DEFAULT nextval('public.auditorias_id_seq'::regclass);
+
+
+--
+-- Name: designacoes_servico id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.designacoes_servico ALTER COLUMN id SET DEFAULT nextval('public.designacoes_servico_id_seq'::regclass);
+
+
+--
+-- Name: encargos id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.encargos ALTER COLUMN id SET DEFAULT nextval('public.encargos_id_seq'::regclass);
+
+
+--
 -- Name: failed_jobs id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.failed_jobs ALTER COLUMN id SET DEFAULT nextval('public.failed_jobs_id_seq'::regclass);
+
+
+--
+-- Name: inicializacoes id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inicializacoes ALTER COLUMN id SET DEFAULT nextval('public.inicializacoes_id_seq'::regclass);
 
 
 --
@@ -292,6 +489,14 @@ ALTER TABLE ONLY public.usuarios ALTER COLUMN id SET DEFAULT nextval('public.usu
 
 
 --
+-- Name: auditorias auditorias_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auditorias
+    ADD CONSTRAINT auditorias_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: cache_locks cache_locks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -308,6 +513,38 @@ ALTER TABLE ONLY public.cache
 
 
 --
+-- Name: designacoes_servico designacoes_servico_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.designacoes_servico
+    ADD CONSTRAINT designacoes_servico_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: encargos encargos_codigo_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.encargos
+    ADD CONSTRAINT encargos_codigo_unique UNIQUE (codigo);
+
+
+--
+-- Name: encargos encargos_nome_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.encargos
+    ADD CONSTRAINT encargos_nome_unique UNIQUE (nome);
+
+
+--
+-- Name: encargos encargos_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.encargos
+    ADD CONSTRAINT encargos_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: failed_jobs failed_jobs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -321,6 +558,46 @@ ALTER TABLE ONLY public.failed_jobs
 
 ALTER TABLE ONLY public.failed_jobs
     ADD CONSTRAINT failed_jobs_uuid_unique UNIQUE (uuid);
+
+
+--
+-- Name: inicializacoes inicializacoes_designacao_id_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inicializacoes
+    ADD CONSTRAINT inicializacoes_designacao_id_unique UNIQUE (designacao_id);
+
+
+--
+-- Name: inicializacoes inicializacoes_instalacao_id_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inicializacoes
+    ADD CONSTRAINT inicializacoes_instalacao_id_unique UNIQUE (instalacao_id);
+
+
+--
+-- Name: inicializacoes inicializacoes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inicializacoes
+    ADD CONSTRAINT inicializacoes_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: inicializacoes inicializacoes_prova_id_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inicializacoes
+    ADD CONSTRAINT inicializacoes_prova_id_unique UNIQUE (prova_id);
+
+
+--
+-- Name: inicializacoes inicializacoes_singleton_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inicializacoes
+    ADD CONSTRAINT inicializacoes_singleton_unique UNIQUE (singleton);
 
 
 --
@@ -396,6 +673,34 @@ ALTER TABLE ONLY public.usuarios
 
 
 --
+-- Name: auditorias_correlacao_id_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auditorias_correlacao_id_index ON public.auditorias USING btree (correlacao_id);
+
+
+--
+-- Name: auditorias_modulo_acao_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auditorias_modulo_acao_index ON public.auditorias USING btree (modulo, acao);
+
+
+--
+-- Name: designacoes_servico_encargo_id_status_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX designacoes_servico_encargo_id_status_index ON public.designacoes_servico USING btree (encargo_id, status);
+
+
+--
+-- Name: designacoes_servico_pessoa_id_status_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX designacoes_servico_pessoa_id_status_index ON public.designacoes_servico USING btree (pessoa_id, status);
+
+
+--
 -- Name: jobs_queue_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -431,6 +736,90 @@ CREATE UNIQUE INDEX usuarios_email_lower_unique ON public.usuarios USING btree (
 
 
 --
+-- Name: auditorias auditorias_sem_truncate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auditorias_sem_truncate BEFORE TRUNCATE ON public.auditorias FOR EACH STATEMENT EXECUTE FUNCTION public.quarentena_bloqueia_mutacao();
+
+
+--
+-- Name: auditorias auditorias_sem_update_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auditorias_sem_update_delete BEFORE DELETE OR UPDATE ON public.auditorias FOR EACH ROW EXECUTE FUNCTION public.quarentena_bloqueia_mutacao();
+
+
+--
+-- Name: inicializacoes inicializacoes_sem_truncate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER inicializacoes_sem_truncate BEFORE TRUNCATE ON public.inicializacoes FOR EACH STATEMENT EXECUTE FUNCTION public.quarentena_bloqueia_mutacao();
+
+
+--
+-- Name: inicializacoes inicializacoes_sem_update_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER inicializacoes_sem_update_delete BEFORE DELETE OR UPDATE ON public.inicializacoes FOR EACH ROW EXECUTE FUNCTION public.quarentena_bloqueia_mutacao();
+
+
+--
+-- Name: auditorias auditorias_usuario_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auditorias
+    ADD CONSTRAINT auditorias_usuario_id_foreign FOREIGN KEY (usuario_id) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: designacoes_servico designacoes_servico_encargo_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.designacoes_servico
+    ADD CONSTRAINT designacoes_servico_encargo_id_foreign FOREIGN KEY (encargo_id) REFERENCES public.encargos(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: designacoes_servico designacoes_servico_pessoa_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.designacoes_servico
+    ADD CONSTRAINT designacoes_servico_pessoa_id_foreign FOREIGN KEY (pessoa_id) REFERENCES public.pessoas(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: inicializacoes inicializacoes_auditoria_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inicializacoes
+    ADD CONSTRAINT inicializacoes_auditoria_id_foreign FOREIGN KEY (auditoria_id) REFERENCES public.auditorias(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: inicializacoes inicializacoes_beneficiario_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inicializacoes
+    ADD CONSTRAINT inicializacoes_beneficiario_id_foreign FOREIGN KEY (beneficiario_id) REFERENCES public.pessoas(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: inicializacoes inicializacoes_designacao_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inicializacoes
+    ADD CONSTRAINT inicializacoes_designacao_id_foreign FOREIGN KEY (designacao_id) REFERENCES public.designacoes_servico(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: inicializacoes inicializacoes_operador_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inicializacoes
+    ADD CONSTRAINT inicializacoes_operador_id_foreign FOREIGN KEY (operador_id) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: usuarios usuarios_pessoa_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -442,16 +831,16 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 6UJrbQ12UGcfOByWFFohE2nAEP6feK48ycQ65oIazQqPuyTZxaaMOXkTqaHOKFY
+\unrestrict 4HTndTchGffO57Ps9CPq900AdhsE1DgfFokmMSVs8k9ZagxrRhjxY019GRBFZkZ
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict osknhCeLSDwfO9OCod64uvvPLtceOtMHokZv6S3ajPejK1ocoyaK9AvmVydjjoe
+\restrict Ma6nfVUP5zsBgSOGEjrDgmqpa4i7FbElfDa37ra36w49aNxz7tVhDXj2didkj5f
 
--- Dumped from database version 17.11
--- Dumped by pg_dump version 17.11
+-- Dumped from database version 17.12
+-- Dumped by pg_dump version 17.12
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -473,6 +862,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 1	2026_10_20_000001_create_pessoas_table	1
 2	2026_10_20_000002_create_usuarios_table	1
 3	2026_10_20_000003_create_laravel_runtime_tables	1
+4	2026_12_30_000001_inicializar_mesa	2
 \.
 
 
@@ -480,11 +870,11 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 3, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 4, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict osknhCeLSDwfO9OCod64uvvPLtceOtMHokZv6S3ajPejK1ocoyaK9AvmVydjjoe
+\unrestrict Ma6nfVUP5zsBgSOGEjrDgmqpa4i7FbElfDa37ra36w49aNxz7tVhDXj2didkj5f
