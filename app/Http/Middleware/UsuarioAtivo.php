@@ -14,13 +14,23 @@ class UsuarioAtivo
         $usuario = $request->user();
 
         if (! $usuario || ! $usuario->ativo || ! $usuario->pessoa?->ativo) {
-            Auth::logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
+            return $this->derrubar($request);
+        }
 
-            return redirect()->route('entrar.form');
+        $versaoSessao = $request->session()->get('auth_versao');
+        if ($versaoSessao === null || (int) $versaoSessao !== (int) $usuario->versao_autenticacao) {
+            return $this->derrubar($request);
         }
 
         return $next($request);
+    }
+
+    private function derrubar(Request $request): Response
+    {
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('entrar.form');
     }
 }

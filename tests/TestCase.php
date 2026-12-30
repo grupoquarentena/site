@@ -2,6 +2,8 @@
 
 namespace Tests;
 
+use App\Models\Usuario;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
@@ -23,5 +25,16 @@ abstract class TestCase extends BaseTestCase
         }
 
         return $options;
+    }
+
+    /** Emula o login real gravando a versão de autenticação na sessão (middleware falha fechado sem ela). */
+    public function actingAs(Authenticatable $user, $guard = null)
+    {
+        $retorno = parent::actingAs($user, $guard);
+        if ($user instanceof Usuario) {
+            $this->withSession(['auth_versao' => (int) $user->versao_autenticacao]);
+        }
+
+        return $retorno;
     }
 }

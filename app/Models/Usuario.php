@@ -18,6 +18,8 @@ class Usuario extends Authenticatable
     {
         return [
             'ativo' => 'boolean',
+            'versao_autenticacao' => 'integer',
+            'revisao' => 'integer',
             'password' => 'hashed',
         ];
     }

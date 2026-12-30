@@ -78,6 +78,7 @@ class AutenticacaoController extends Controller
         }
 
         $request->session()->regenerate();
+        $request->session()->put('auth_versao', (int) $usuario->versao_autenticacao);
 
         return redirect()->intended(route('admin.inicio'));
     }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AutenticacaoController;
+use App\Http\Controllers\ManterPessoaController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'inicio')->name('publico.inicio');
@@ -14,4 +15,9 @@ Route::middleware('guest')->group(function (): void {
 Route::middleware(['auth', 'usuario.ativo'])->group(function (): void {
     Route::view('/admin', 'admin.inicio')->name('admin.inicio');
     Route::post('/sair', [AutenticacaoController::class, 'sair'])->name('sair');
+
+    Route::get('/admin/pessoas', [ManterPessoaController::class, 'index'])->name('admin.pessoas.index');
+    Route::post('/admin/pessoas', [ManterPessoaController::class, 'store'])->name('admin.pessoas.store');
+    Route::get('/admin/pessoas/{pessoa}', [ManterPessoaController::class, 'show'])->name('admin.pessoas.show');
+    Route::patch('/admin/pessoas/{pessoa}', [ManterPessoaController::class, 'update'])->name('admin.pessoas.update');
 });

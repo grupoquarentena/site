@@ -3,7 +3,9 @@
 namespace App\Providers;
 
 use App\Models\Inicializacao;
+use App\Models\Pessoa;
 use App\Policies\InicializacaoPolicy;
+use App\Policies\PessoaPolicy;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -21,5 +23,6 @@ class AppServiceProvider extends ServiceProvider
         TrustProxies::at(config('app.trusted_proxies', []));
         // Sem permissões globais implícitas: política explícita do procedimento inaugural.
         Gate::policy(Inicializacao::class, InicializacaoPolicy::class);
+        Gate::policy(Pessoa::class, PessoaPolicy::class);
     }
 }

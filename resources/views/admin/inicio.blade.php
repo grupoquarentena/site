@@ -5,6 +5,9 @@
     <h1>Minha área</h1>
     <p>Olá, {{ auth()->user()->pessoa->nome_exibicao }}.</p>
     <p>A fundação está ativa. Ferramentas de serviço serão habilitadas somente por encargo vigente nas futuras Stories.</p>
+    @can('viewAny', App\Models\Pessoa::class)
+        <p><a href="{{ route('admin.pessoas.index') }}">Pessoas</a> — buscar, cadastrar e manter pessoas sem criar logins desnecessários.</p>
+    @endcan
     <form method="POST" action="{{ route('sair') }}">@csrf<button type="submit">Sair</button></form>
 </section>
 @endsection
