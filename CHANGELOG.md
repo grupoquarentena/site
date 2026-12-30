@@ -4,7 +4,7 @@ Histórico sintético do projeto. Registrar mudanças relevantes na versão corr
 
 ## Não lançado — Atualização de dependências do Composer (Issue #40)
 
-- `composer update` no container atualizou 67 pacotes do lockfile (Laravel 13.38→13.50, Symfony 8.1→8.2, Guzzle 8.3→8.9, PHPUnit 12.5.40→12.5.52, Boost 2.10.3→2.11.2, entre outros) e zerou o `composer audit --locked`, que falhava por 16 pacotes com avisos publicados após o lock de outubro/2026.
+- `composer update` no container alterou 67 entradas do lockfile (62 pacotes atualizados, 3 adicionados e 2 removidos; Laravel 13.38→13.50, Symfony 8.1→8.2, Guzzle 8.3→8.9, PHPUnit 12.5.40→12.5.52, Boost 2.10.3→2.11.2, entre outros) e zerou o `composer audit --locked`, que falhava por 16 pacotes com avisos publicados após o lock de outubro/2026.
 - Gates locais reexecutados com o novo lock: `testar.sh` (SQLite, 32 testes/103 asserções) e `testar.sh --postgres` (32 testes/104 asserções) aprovados.
 
 ## Não lançado — Planejamento pós-fundação (Issue #35)
