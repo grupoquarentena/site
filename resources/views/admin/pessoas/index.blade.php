@@ -34,6 +34,7 @@
             <form method="POST" action="{{ route('admin.pessoas.store') }}">
                 @csrf
                 <input type="hidden" name="termo_busca" value="{{ $termo }}">
+                <input type="hidden" name="busca_token" value="{{ $buscaToken }}">
                 <p><label for="nome_exibicao">Nome de exibição</label><input id="nome_exibicao" name="nome_exibicao" value="{{ old('nome_exibicao', $termo) }}" maxlength="150" required></p>
                 <p><label for="telefone">Telefone (opcional)</label><input id="telefone" name="telefone" value="{{ old('telefone') }}" maxlength="40"></p>
                 <p><label for="email">E-mail de contato (opcional)</label><input id="email" name="email" type="email" value="{{ old('email') }}" maxlength="254"></p>

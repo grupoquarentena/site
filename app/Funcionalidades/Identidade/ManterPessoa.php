@@ -6,6 +6,7 @@ use App\Models\DesignacaoServico;
 use App\Models\Pessoa;
 use App\Models\Usuario;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -15,6 +16,8 @@ class ManterPessoa
     public function __construct(
         private readonly RegistrarAuditoria $auditoria,
         private readonly InvalidarAutenticacao $invalidacao,
+        private readonly Capacidades $capacidades,
+        private readonly ConfirmacaoBusca $confirmacaoBusca,
     ) {}
 
     /** @return Collection<int, Pessoa> */
@@ -46,14 +49,19 @@ class ManterPessoa
     /**
      * @param  array{nome_exibicao: string, telefone?: ?string, email?: ?string, estado?: ?string, pais?: ?string}  $dados
      */
-    public function criar(array $dados, Usuario $ator, bool $confirmouBusca): Pessoa
+    public function criar(array $dados, Usuario $ator, string $tokenBusca): Pessoa
     {
         $nome = trim((string) $dados['nome_exibicao']);
         if (mb_strlen($nome) < 2 || mb_strlen($nome) > 150) {
             throw new \InvalidArgumentException('Informe o nome de exibição (2 a 150 caracteres).');
         }
-        if (! $confirmouBusca) {
+        if ($tokenBusca === '') {
             throw new SemelhancaNaoConfirmadaException('É obrigatório buscar antes de cadastrar e confirmar que nenhum semelhante corresponde à pessoa.');
+        }
+        $confirmacao = $this->confirmacaoBusca->resgatar($tokenBusca);
+        $idsAtuais = $this->buscar($confirmacao['termo'], 50)->pluck('id')->map(fn ($id) => (int) $id)->sort()->implode(',');
+        if ($idsAtuais !== $confirmacao['ids']) {
+            throw new SemelhancaNaoConfirmadaException('A lista de semelhantes mudou desde a busca. Refaça a busca antes de cadastrar.');
         }
 
         return DB::transaction(function () use ($dados, $nome, $ator): Pessoa {
@@ -79,7 +87,7 @@ class ManterPessoa
                 'acao' => 'pessoa.criada',
                 'entidade' => 'pessoas',
                 'entidade_id' => (string) $pessoa->getKey(),
-                'depois' => ['nome_exibicao' => $pessoa->nome_exibicao, 'ativo' => true, 'revisao' => 1],
+                'depois' => ['ativo' => true, 'revisao' => 1],
             ]);
 
             return $pessoa;
@@ -98,6 +106,7 @@ class ManterPessoa
         bool $confirmouPerda = false,
     ): Pessoa {
         return DB::transaction(function () use ($pessoaId, $dados, $revisaoEsperada, $ator, $motivo, $confirmouPerda): Pessoa {
+            $ator = $this->exigirAutoridadeVigente($ator);
             $pessoa = Pessoa::query()->lockForUpdate()->find($pessoaId);
             if (! $pessoa instanceof Pessoa) {
                 throw new \InvalidArgumentException('Pessoa inexistente.');
@@ -117,7 +126,7 @@ class ManterPessoa
                 }
             }
 
-            $antes = ['nome_exibicao' => $pessoa->nome_exibicao, 'ativo' => (bool) $pessoa->ativo, 'revisao' => (int) $pessoa->revisao];
+            $antes = ['ativo' => (bool) $pessoa->ativo, 'revisao' => (int) $pessoa->revisao];
             $nome = trim((string) ($dados['nome_exibicao'] ?? $pessoa->nome_exibicao));
             if (mb_strlen($nome) < 2 || mb_strlen($nome) > 150) {
                 throw new \InvalidArgumentException('Informe o nome de exibição (2 a 150 caracteres).');
@@ -154,11 +163,24 @@ class ManterPessoa
                 'entidade' => 'pessoas',
                 'entidade_id' => (string) $pessoa->getKey(),
                 'antes' => $antes,
-                'depois' => ['nome_exibicao' => $pessoa->nome_exibicao, 'ativo' => (bool) $pessoa->ativo, 'revisao' => $pessoa->revisao],
+                'depois' => ['ativo' => (bool) $pessoa->ativo, 'revisao' => $pessoa->revisao],
             ]);
 
             return $pessoa->refresh();
         });
+    }
+
+    private function exigirAutoridadeVigente(Usuario $ator): Usuario
+    {
+        $atual = Usuario::query()->lockForUpdate()->find($ator->getKey());
+        $pessoa = $atual instanceof Usuario ? Pessoa::query()->lockForUpdate()->find($atual->pessoa_id) : null;
+        $vigente = $atual instanceof Usuario && $pessoa instanceof Pessoa && $atual->ativo && $pessoa->ativo
+            && ($this->capacidades->temEncargoVigente((int) $atual->pessoa_id, 'CG') || $this->capacidades->temEncargoVigente((int) $atual->pessoa_id, 'SG'));
+        if (! $vigente) {
+            throw new AuthorizationException('Autoridade revogada no momento da operação.');
+        }
+
+        return $atual;
     }
 
     private function limpar(?string $valor): ?string

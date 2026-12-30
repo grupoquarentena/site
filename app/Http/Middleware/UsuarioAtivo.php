@@ -18,9 +18,7 @@ class UsuarioAtivo
         }
 
         $versaoSessao = $request->session()->get('auth_versao');
-        if ($versaoSessao === null) {
-            $request->session()->put('auth_versao', (int) $usuario->versao_autenticacao);
-        } elseif ((int) $versaoSessao !== (int) $usuario->versao_autenticacao) {
+        if ($versaoSessao === null || (int) $versaoSessao !== (int) $usuario->versao_autenticacao) {
             return $this->derrubar($request);
         }
 

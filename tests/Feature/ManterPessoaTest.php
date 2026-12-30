@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Funcionalidades\Identidade\ManterPessoa;
 use App\Funcionalidades\Identidade\RegistrarAuditoria;
 use App\Models\Auditoria;
 use App\Models\DesignacaoServico;
 use App\Models\Encargo;
 use App\Models\Pessoa;
 use App\Models\Usuario;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -55,6 +57,16 @@ class ManterPessoaTest extends TestCase
         ]);
 
         return $usuario;
+    }
+
+    private function tokenBusca(Usuario $gestor, string $termo): string
+    {
+        $html = (string) $this->actingAs($gestor)
+            ->get('/admin/pessoas?q='.urlencode($termo).'&novo=1')
+            ->getContent();
+        preg_match('/name="busca_token" value="([^"]+)"/', $html, $m);
+
+        return $m[1] ?? '';
     }
 
     public function test_anonimo_redirecionado_para_entrar(): void
@@ -112,15 +124,17 @@ class ManterPessoaTest extends TestCase
             'nome_exibicao' => 'Nova Pessoa',
             'telefone' => '71 98888-7777',
             'email' => 'nova@example.invalid',
-        ])->assertSessionHasErrors('confirmou_busca');
+        ])->assertSessionHasErrors('busca_token');
         $this->assertDatabaseMissing('pessoas', ['nome_exibicao' => 'Nova Pessoa']);
 
+        $token = $this->tokenBusca($gestor, 'nova');
+        $this->assertNotSame('', $token);
         $this->actingAs($gestor)->post('/admin/pessoas', [
             'nome_exibicao' => 'Nova Pessoa',
             'telefone' => '71 98888-7777',
             'email' => 'nova@example.invalid',
-            'confirmou_busca' => '1',
             'termo_busca' => 'nova',
+            'busca_token' => $token,
         ])->assertRedirect();
 
         $pessoa = Pessoa::query()->where('nome_exibicao', 'Nova Pessoa')->firstOrFail();
@@ -136,12 +150,53 @@ class ManterPessoaTest extends TestCase
     {
         $this->pessoa('Ana Maria');
         $gestor = $this->gestor();
+        $token = $this->tokenBusca($gestor, 'ana');
         $this->actingAs($gestor)->post('/admin/pessoas', [
             'nome_exibicao' => 'Ana Maria',
-            'confirmou_busca' => '1',
             'termo_busca' => 'ana',
+            'busca_token' => $token,
         ])->assertRedirect();
         $this->assertSame(2, Pessoa::query()->where('nome_exibicao', 'Ana Maria')->count());
+    }
+
+    public function test_confirmacao_de_busca_e_de_uso_unico_e_invalida_se_surgir_semelhante(): void
+    {
+        $gestor = $this->gestor();
+        $token = $this->tokenBusca($gestor, 'carla');
+        $this->assertNotSame('', $token);
+
+        $this->pessoa('Carla Nova');
+
+        $this->actingAs($gestor)->post('/admin/pessoas', [
+            'nome_exibicao' => 'Carla Nova',
+            'busca_token' => $token,
+        ])->assertSessionHasErrors('busca_token');
+        $this->assertSame(1, Pessoa::query()->where('nome_exibicao', 'Carla Nova')->count());
+
+        $this->actingAs($gestor)->post('/admin/pessoas', [
+            'nome_exibicao' => 'Outra Pessoa',
+            'busca_token' => 'token-forjado',
+        ])->assertSessionHasErrors('busca_token');
+    }
+
+    public function test_sessao_sem_versao_de_autenticacao_e_derrubada(): void
+    {
+        $pessoa = $this->pessoa('Pessoa Sessao');
+        $conta = $this->conta($pessoa, 'sessao@example.invalid');
+
+        $this->actingAs($conta)->withSession(['auth_versao' => null])->get('/admin')
+            ->assertRedirect(route('entrar.form'));
+        $this->assertGuest();
+    }
+
+    public function test_servico_recusa_autoridade_revogada_sob_transacao(): void
+    {
+        $gestor = $this->gestor();
+        $alvo = $this->pessoa('Pessoa Alvo Revogacao');
+        DB::table('designacoes_servico')->update(['termino' => now()->subDays(1)->utc()->format('Y-m-d H:i:s')]);
+
+        $this->expectException(AuthorizationException::class);
+        app(ManterPessoa::class)->editar($alvo->id, ['nome_exibicao' => 'Outro Nome'], 1, $gestor);
     }
 
     public function test_edicao_com_revisao_desatualizada_conflita(): void

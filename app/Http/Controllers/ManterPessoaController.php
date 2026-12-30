@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Funcionalidades\Identidade\ConfirmacaoBusca;
 use App\Funcionalidades\Identidade\ConfirmacaoPerdaNecessariaException;
 use App\Funcionalidades\Identidade\ConflitoRevisaoException;
 use App\Funcionalidades\Identidade\InativacaoSemMotivoException;
@@ -25,19 +26,24 @@ class ManterPessoaController extends Controller
         private readonly ManterPessoa $manterPessoa,
         private readonly LeituraSensivel $leituraSensivel,
         private readonly RegistrarAuditoria $auditoria,
+        private readonly ConfirmacaoBusca $confirmacaoBusca,
     ) {}
 
     public function index(Request $request): View
     {
         $this->autorizar('viewAny');
         $termo = trim((string) $request->query('q', ''));
-        $resultados = $termo === '' ? collect() : $this->manterPessoa->buscar($termo);
+        $resultados = $termo === '' ? collect() : $this->manterPessoa->buscar($termo, 50);
         $novo = $request->boolean('novo') && $termo !== '';
+        $buscaToken = $termo === ''
+            ? null
+            : $this->confirmacaoBusca->emitir($termo, $resultados->pluck('id')->map(fn ($id) => (int) $id)->all());
 
         return view('admin.pessoas.index', [
             'termo' => $termo,
             'resultados' => $resultados,
             'novo' => $novo,
+            'buscaToken' => $buscaToken,
         ]);
     }
 
@@ -51,17 +57,17 @@ class ManterPessoaController extends Controller
             'estado' => ['nullable', 'string', 'size:2'],
             'pais' => ['nullable', 'string', 'max:60'],
             'termo_busca' => ['nullable', 'string', 'max:150'],
-            'confirmou_busca' => ['nullable', 'in:0,1,on'],
+            'busca_token' => ['nullable', 'string', 'max:64'],
         ]);
 
         try {
             $pessoa = $this->manterPessoa->criar(
                 $dados,
                 $this->ator($request),
-                $request->boolean('confirmou_busca'),
+                (string) ($dados['busca_token'] ?? ''),
             );
         } catch (SemelhancaNaoConfirmadaException|\InvalidArgumentException $e) {
-            return back()->withInput()->withErrors(['confirmou_busca' => $e->getMessage()]);
+            return back()->withInput()->withErrors(['busca_token' => $e->getMessage()]);
         }
 
         return redirect()->route('admin.pessoas.show', $pessoa)->with('status', 'Pessoa cadastrada sem conta de acesso.');
