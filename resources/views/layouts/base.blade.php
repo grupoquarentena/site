@@ -8,7 +8,6 @@
     <link rel="stylesheet" href="{{ asset('css/site.css') }}">
     <meta name="theme-color" content="#0b192a">
     <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('favicon-16x16.png') }}">
     <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32x32.png') }}">
     <link rel="icon" type="image/png" sizes="48x48" href="{{ asset('favicon-48x48.png') }}">
@@ -16,8 +15,10 @@
     <link rel="manifest" href="{{ asset('site.webmanifest') }}">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Grupo QuarenteNA">
-    <meta property="og:title" content="Grupo QuarenteNA">
+    <meta property="og:title" content="@yield('title', 'Grupo QuarenteNA')">
     <meta property="og:image" content="{{ asset('img/og-image.png') }}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
 </head>
 <body>
     <a class="pular" href="#conteudo">Ir para o conteúdo</a>
