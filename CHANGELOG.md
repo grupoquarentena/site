@@ -2,6 +2,12 @@
 
 Histórico sintético do projeto. Registrar mudanças relevantes na versão corrente; detalhes e evidências permanecem nas Issues, PRs e commits. **Não** criar changelogs por Story.
 
+## Não lançado — Readiness, política por classe e sprint (Issue #36)
+
+- Registradas a política de dados por classe e as decisões D1/D2 do primeiro incremento (gates futuros permanecem nos consumidores indicados); Zoom com default 365 dias, configurável por CG/SG.
+- Aceito o parecer de readiness CONCERNS e validado o tracking `_bmad-output/implementation-artifacts/sprint-status.yaml` (15 Epics e 101 Stories em backlog, 15 retrospectivas em optional; `validate` PASS; 32 warnings de headings auxiliares classificados).
+- Autorizada a implementação sintética da Story 1.1 do Epic 1 em branch própria com PR para `dev` e revisão independente; demais Stories permanecem backlog; sem deploy nem operação real.
+
 ## Não lançado — Migração do ambiente para o node hermes (Issue #36)
 
 - Runtime revalidado no node hermes (Linux) a partir do clone canônico `~/github/grupoquarentena/site` em `dev`: imagem de desenvolvimento construída, PostgreSQL 17 e volumes criados (`--inicializar`), `testar.sh` e `testar.sh --postgres` com 32 testes aprovados em ambas as bases e MCP do Laravel Boost respondendo (10 ferramentas).
