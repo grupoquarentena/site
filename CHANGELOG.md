@@ -6,6 +6,7 @@ Histórico sintético do projeto. Registrar mudanças relevantes na versão corr
 
 - **Decisão (30/12/2026, Issue #30):** a logo oficial do Grupo QuarenteNA é a **variante amarela** (`Logo do QuarenteNA final amarelo.cdr`), padrão aprovado em reunião de serviço desde 2020 — preservar a identidade oficial original, sem mudanças. As variantes `azul e branco` e `final BA` e as conversões/raster não são aprovadas para uso.
 - Os três CDR originais foram versionados em `assets/brand/source/` no commit `8e806b9` (branch `docs/issue-30-logo-oficial`) e removidos do estado atual no commit seguinte; recuperar por `git show 8e806b9:"assets/brand/source/<arquivo>"`. Referência registrada em `UX-Design.md` §3, `epics.md` e Issue #30.
+- Versionados em `assets/brand/` (Issue #30): `logo-oficial-old.png` (prévia oficial do CDR, 256×181 — histórico), `logo-oficial-old.svg` (conversão bruta do CDR pelo tracedraw-cli — histórico) e `logo-oficial-new.svg` (esboço corrigido: letreiro em curvas com placa/halo e rabicho, IDs únicos, viewBox 272×218 mm com margem; aguardando homologação, ainda híbrido por conter 3 bitmaps do CDR).
 - Pendente: arte final da logo oficial (SVG vetorial, PNG 1024/512/256/128/64 e favicon); o favicon atual corta o letreiro/asas — revisão em andamento.
 
 ## Não lançado — Arquivos de Story e contexto de implementação (Issue #43)
