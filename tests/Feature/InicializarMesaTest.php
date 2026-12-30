@@ -340,4 +340,47 @@ class InicializarMesaTest extends TestCase
 
         $this->assertDatabaseMissing('usuarios', ['email' => 'novo@example.invalid']);
     }
+
+    public function test_operador_inativo_e_recusado_pela_policy(): void
+    {
+        $this->operador->update(['ativo' => false]);
+        $arquivo = $this->dir.'/prova.json';
+        file_put_contents($arquivo, $this->entrada()['prova']);
+
+        $this->artisan('mesa:inicializar', [
+            '--operador' => (string) $this->operador->id,
+            '--beneficiario' => (string) $this->beneficiario->id,
+            '--encargo' => 'CG',
+            '--inicio' => '2026-12-01',
+            '--termino' => '2027-05-31',
+            '--motivo' => self::MOTIVO,
+            '--prova' => $arquivo,
+        ])->assertExitCode(1);
+
+        $this->assertSame(0, DesignacaoServico::query()->count());
+        $this->assertDatabaseHas('auditorias', ['acao' => 'mesa.reautenticacao.recusada']);
+    }
+
+    public function test_datas_invalidas_sao_recusadas(): void
+    {
+        $prova = ProvaSintetica::prova([
+            'operador_id' => $this->operador->id,
+            'beneficiario_id' => $this->beneficiario->id,
+            'encargo' => 'CG',
+            'inicio' => '2027-02-30',
+            'termino' => '2027-05-31',
+            'motivo' => self::MOTIVO,
+        ]);
+
+        $this->expectException(ProvaInvalidaException::class);
+        app(InicializarMesa::class)->executar([
+            'operador_id' => $this->operador->id,
+            'beneficiario_id' => $this->beneficiario->id,
+            'encargo' => 'CG',
+            'inicio' => '2027-02-30',
+            'termino' => '2027-05-31',
+            'motivo' => self::MOTIVO,
+            'prova' => $prova,
+        ]);
+    }
 }

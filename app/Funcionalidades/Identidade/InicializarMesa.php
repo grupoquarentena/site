@@ -71,7 +71,10 @@ class InicializarMesa
 
             $operador = Usuario::query()->lockForUpdate()->find($entrada['operador_id']);
             $beneficiario = Pessoa::query()->lockForUpdate()->find($entrada['beneficiario_id']);
-            if (! $operador instanceof Usuario || ! $operador->ativo || ! $operador->pessoa?->ativo) {
+            $pessoaOperador = $operador instanceof Usuario
+                ? Pessoa::query()->lockForUpdate()->find($operador->pessoa_id)
+                : null;
+            if (! $operador instanceof Usuario || ! $operador->ativo || ! $pessoaOperador instanceof Pessoa || ! $pessoaOperador->ativo) {
                 throw new InicializacaoRecusadaException('Operador inexistente ou inativo.');
             }
             if (! $beneficiario instanceof Pessoa || ! $beneficiario->ativo) {
