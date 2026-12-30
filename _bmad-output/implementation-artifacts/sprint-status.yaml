@@ -29,154 +29,154 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-30-2026 07:26
-last_updated: 12-30-2026 07:26
+last_updated: 12-30-2026 08:35
 project: quarentena
 project_key: NOKEY
 tracking_system: file-system
 story_location: _bmad-output/implementation-artifacts
 development_status:
   epic-1: backlog
-  1-1-registrar-a-primeira-designação-da-mesa-com-autoria-auditáve: backlog
-  1-2-encontrar-e-manter-pessoas-sem-criar-logins-desnecessários: backlog
-  1-3-administrar-contas-pessoais-vinculadas-sem-privilégios-implí: backlog
-  1-4-redefinir-senha-pessoal-por-recuperação-administrativa-audit: backlog
-  1-5-gerir-o-catálogo-institucional-de-encargos-e-suas-responsabi: backlog
-  1-6-designar-titulares-com-capacidades-limitadas-à-vigência: backlog
-  1-7-registrar-encerramento-entrega-e-destituição-com-revogação-i: backlog
-  1-8-conciliar-términos-e-aplicar-consequências-de-fatos-confirma: backlog
-  1-9-delegar-capacidades-excepcionais-com-prazo-e-segregação: backlog
-  1-10-consultar-a-trilha-institucional-sem-revelar-conteúdo-de-out: backlog
-  1-11-preparar-a-custódia-e-recuperação-segura-da-contingência-ins: backlog
-  1-12-elevar-e-encerrar-sessão-pessoal-root-excepcional-com-autori: backlog
+  1-1-registrar-a-primeira-designação-da-mesa-com-autoria-auditáve: ready-for-dev
+  1-2-encontrar-e-manter-pessoas-sem-criar-logins-desnecessários: ready-for-dev
+  1-3-administrar-contas-pessoais-vinculadas-sem-privilégios-implí: ready-for-dev
+  1-4-redefinir-senha-pessoal-por-recuperação-administrativa-audit: ready-for-dev
+  1-5-gerir-o-catálogo-institucional-de-encargos-e-suas-responsabi: ready-for-dev
+  1-6-designar-titulares-com-capacidades-limitadas-à-vigência: ready-for-dev
+  1-7-registrar-encerramento-entrega-e-destituição-com-revogação-i: ready-for-dev
+  1-8-conciliar-términos-e-aplicar-consequências-de-fatos-confirma: ready-for-dev
+  1-9-delegar-capacidades-excepcionais-com-prazo-e-segregação: ready-for-dev
+  1-10-consultar-a-trilha-institucional-sem-revelar-conteúdo-de-out: ready-for-dev
+  1-11-preparar-a-custódia-e-recuperação-segura-da-contingência-ins: ready-for-dev
+  1-12-elevar-e-encerrar-sessão-pessoal-root-excepcional-com-autori: ready-for-dev
   epic-1-retrospective: optional
 
   epic-2: backlog
-  2-1-manter-informações-institucionais-e-referências-públicas-seg: backlog
-  2-2-configurar-reuniões-recorrentes-e-identificar-cada-ocorrênci: backlog
-  2-3-escalar-a-dupla-e-alternar-fala-e-chat-com-histórico: backlog
-  2-4-encontrar-agenda-e-acesso-à-reunião-sem-login-nem-terceiros: backlog
-  2-5-enviar-solicitação-geral-receber-protocolo-e-registrar-inten: backlog
-  2-6-triar-pedidos-e-registrar-decisão-encaminhamento-e-resposta: backlog
+  2-1-manter-informações-institucionais-e-referências-públicas-seg: ready-for-dev
+  2-2-configurar-reuniões-recorrentes-e-identificar-cada-ocorrênci: ready-for-dev
+  2-3-escalar-a-dupla-e-alternar-fala-e-chat-com-histórico: ready-for-dev
+  2-4-encontrar-agenda-e-acesso-à-reunião-sem-login-nem-terceiros: ready-for-dev
+  2-5-enviar-solicitação-geral-receber-protocolo-e-registrar-inten: ready-for-dev
+  2-6-triar-pedidos-e-registrar-decisão-encaminhamento-e-resposta: ready-for-dev
   epic-2-retrospective: optional
 
   epic-3: backlog
-  3-1-catalogar-fontes-e-rotinas-a-partir-de-cópias-autorizadas-ve: backlog
-  3-2-mapear-cada-campo-e-regra-para-destino-ou-tratamento-justifi: backlog
-  3-3-varrer-inconsistências-e-sugerir-correspondências-sem-consol: backlog
-  3-4-registrar-decisões-humanas-e-entregar-diagnóstico-reabrível: backlog
+  3-1-catalogar-fontes-e-rotinas-a-partir-de-cópias-autorizadas-ve: ready-for-dev
+  3-2-mapear-cada-campo-e-regra-para-destino-ou-tratamento-justifi: ready-for-dev
+  3-3-varrer-inconsistências-e-sugerir-correspondências-sem-consol: ready-for-dev
+  3-4-registrar-decisões-humanas-e-entregar-diagnóstico-reabrível: ready-for-dev
   epic-3-retrospective: optional
 
   epic-4: backlog
-  4-1-configurar-e-testar-uma-integração-sem-revelar-seus-segredos: backlog
-  4-2-enviar-uma-mensagem-autorizada-com-resultado-rastreável-e-fa: backlog
-  4-3-versionar-modelos-de-mensagem-e-textos-de-comandos-com-prévi: backlog
-  4-4-programar-lembretes-de-mandato-sem-prolongar-acessos-ou-expo: backlog
-  4-5-divulgar-cada-ocorrência-no-horário-configurado: backlog
-  4-6-diagnosticar-execuções-e-integrações-sem-acessar-conteúdo-pr: backlog
-  4-7-administrar-configurações-e-rotinas-segundo-dono-e-ação-perm: backlog
-  4-8-notificar-privadamente-cg-e-sg-de-cada-protocolo-sem-expor-s: backlog
+  4-1-configurar-e-testar-uma-integração-sem-revelar-seus-segredos: ready-for-dev
+  4-2-enviar-uma-mensagem-autorizada-com-resultado-rastreável-e-fa: ready-for-dev
+  4-3-versionar-modelos-de-mensagem-e-textos-de-comandos-com-prévi: ready-for-dev
+  4-4-programar-lembretes-de-mandato-sem-prolongar-acessos-ou-expo: ready-for-dev
+  4-5-divulgar-cada-ocorrência-no-horário-configurado: ready-for-dev
+  4-6-diagnosticar-execuções-e-integrações-sem-acessar-conteúdo-pr: ready-for-dev
+  4-7-administrar-configurações-e-rotinas-segundo-dono-e-ação-perm: ready-for-dev
+  4-8-notificar-privadamente-cg-e-sg-de-cada-protocolo-sem-expor-s: ready-for-dev
   epic-4-retrospective: optional
 
   epic-5: backlog
-  5-1-abrir-a-ata-de-uma-ocorrência-para-a-dupla-legitimamente-esc: backlog
-  5-2-preencher-contagens-e-valores-da-reunião-com-autossalvamento: backlog
-  5-3-registrar-visitas-ingressos-e-conquistas-preservando-a-ident: backlog
-  5-4-completar-temática-partilhador-campos-históricos-e-observaçõ: backlog
-  5-5-conferir-e-enviar-oficialmente-uma-ata-com-recibo-único: backlog
-  5-6-consultar-e-exportar-o-histórico-autorizado-das-atas: backlog
-  5-7-retificar-ou-anular-ata-enviada-com-versões-e-consequências: backlog
-  5-8-gerar-e-conferir-um-resumo-sanitizado-a-partir-da-ata-oficia: backlog
-  5-9-enviar-ou-reenviar-explicitamente-o-resumo-autorizado-sem-du: backlog
+  5-1-abrir-a-ata-de-uma-ocorrência-para-a-dupla-legitimamente-esc: ready-for-dev
+  5-2-preencher-contagens-e-valores-da-reunião-com-autossalvamento: ready-for-dev
+  5-3-registrar-visitas-ingressos-e-conquistas-preservando-a-ident: ready-for-dev
+  5-4-completar-temática-partilhador-campos-históricos-e-observaçõ: ready-for-dev
+  5-5-conferir-e-enviar-oficialmente-uma-ata-com-recibo-único: ready-for-dev
+  5-6-consultar-e-exportar-o-histórico-autorizado-das-atas: ready-for-dev
+  5-7-retificar-ou-anular-ata-enviada-com-versões-e-consequências: ready-for-dev
+  5-8-gerar-e-conferir-um-resumo-sanitizado-a-partir-da-ata-oficia: ready-for-dev
+  5-9-enviar-ou-reenviar-explicitamente-o-resumo-autorizado-sem-du: ready-for-dev
   epic-5-retrospective: optional
 
   epic-6: backlog
-  6-1-gerar-pendência-única-de-kit-a-partir-do-ingresso-oficial: backlog
-  6-2-proteger-cadastro-contatos-e-fila-exclusiva-do-kit: backlog
-  6-3-solicitar-endereço-pelo-canal-privado-autorizado: backlog
-  6-4-validar-cep-e-movimentar-estados-da-pendência: backlog
-  6-5-registrar-expedição-e-avisar-em-canais-privados: backlog
-  6-6-consultar-correios-por-adaptador-privado-e-registrar-eventos: backlog
-  6-7-concluir-estados-de-entrega-e-consultar-painel-privativo: backlog
+  6-1-gerar-pendência-única-de-kit-a-partir-do-ingresso-oficial: ready-for-dev
+  6-2-proteger-cadastro-contatos-e-fila-exclusiva-do-kit: ready-for-dev
+  6-3-solicitar-endereço-pelo-canal-privado-autorizado: ready-for-dev
+  6-4-validar-cep-e-movimentar-estados-da-pendência: ready-for-dev
+  6-5-registrar-expedição-e-avisar-em-canais-privados: ready-for-dev
+  6-6-consultar-correios-por-adaptador-privado-e-registrar-eventos: ready-for-dev
+  6-7-concluir-estados-de-entrega-e-consultar-painel-privativo: ready-for-dev
   epic-6-retrospective: optional
 
   epic-7: backlog
-  7-1-estruturar-livro-categorias-e-saldo-reprodutível: backlog
-  7-2-efetivar-entrada-ou-saída-manual-e-reserva-prudente: backlog
-  7-3-receber-asaas-autenticado-e-produzir-efeito-financeiro-único: backlog
-  7-4-corrigir-categorizar-estornar-e-excluir-logicamente-lançamen: backlog
-  7-5-analisar-indicadores-financeiros-e-reserva-em-painel-próprio: backlog
-  7-6-publicar-prestação-financeira-sem-identificação-de-contribui: backlog
+  7-1-estruturar-livro-categorias-e-saldo-reprodutível: ready-for-dev
+  7-2-efetivar-entrada-ou-saída-manual-e-reserva-prudente: ready-for-dev
+  7-3-receber-asaas-autenticado-e-produzir-efeito-financeiro-único: ready-for-dev
+  7-4-corrigir-categorizar-estornar-e-excluir-logicamente-lançamen: ready-for-dev
+  7-5-analisar-indicadores-financeiros-e-reserva-em-painel-próprio: ready-for-dev
+  7-6-publicar-prestação-financeira-sem-identificação-de-contribui: ready-for-dev
   epic-7-retrospective: optional
 
   epic-8: backlog
-  8-1-versionar-o-modelo-institucional-de-ata-de-serviço: backlog
-  8-2-abrir-e-retomar-rascunho-de-ata-de-serviço: backlog
-  8-3-registrar-presenças-ausências-justificativas-e-totais-histór: backlog
-  8-4-finalizar-ata-e-arquivar-pdf-privado-no-google-drive: backlog
-  8-5-conferir-corrigir-ou-anular-ata-de-serviço-mantendo-versões: backlog
-  8-6-consultar-histórico-e-publicar-somente-decisões-autorizadas: backlog
+  8-1-versionar-o-modelo-institucional-de-ata-de-serviço: ready-for-dev
+  8-2-abrir-e-retomar-rascunho-de-ata-de-serviço: ready-for-dev
+  8-3-registrar-presenças-ausências-justificativas-e-totais-histór: ready-for-dev
+  8-4-finalizar-ata-e-arquivar-pdf-privado-no-google-drive: ready-for-dev
+  8-5-conferir-corrigir-ou-anular-ata-de-serviço-mantendo-versões: ready-for-dev
+  8-6-consultar-histórico-e-publicar-somente-decisões-autorizadas: ready-for-dev
   epic-8-retrospective: optional
 
   epic-9: backlog
-  9-1-autenticar-webhook-zoom-e-reconhecer-eventos-por-ocorrência: backlog
-  9-2-guardar-identificadores-temporários-cifrados-e-sugerir-dupli: backlog
-  9-3-sugerir-e-permitir-corrigir-total-zoom-na-ata: backlog
-  9-4-restringir-lista-nominal-e-relatório-de-conferência-zoom: backlog
-  9-5-expurgar-eventos-temporários-e-impedir-vigilância-individual: backlog
+  9-1-autenticar-webhook-zoom-e-reconhecer-eventos-por-ocorrência: ready-for-dev
+  9-2-guardar-identificadores-temporários-cifrados-e-sugerir-dupli: ready-for-dev
+  9-3-sugerir-e-permitir-corrigir-total-zoom-na-ata: ready-for-dev
+  9-4-restringir-lista-nominal-e-relatório-de-conferência-zoom: ready-for-dev
+  9-5-expurgar-eventos-temporários-e-impedir-vigilância-individual: ready-for-dev
   epic-9-retrospective: optional
 
   epic-10: backlog
-  10-1-servir-projeções-públicas-autorizadas-com-barreira-de-privac: backlog
-  10-2-publicar-nome-mínimo-de-ingresso-conquista-com-opt-out: backlog
-  10-3-aplicar-retificação-editorial-correlacionada-ao-fale-conosco: backlog
-  10-4-garantir-propagação-histórico-e-revogação-de-publicação: backlog
+  10-1-servir-projeções-públicas-autorizadas-com-barreira-de-privac: ready-for-dev
+  10-2-publicar-nome-mínimo-de-ingresso-conquista-com-opt-out: ready-for-dev
+  10-3-aplicar-retificação-editorial-correlacionada-ao-fale-conosco: ready-for-dev
+  10-4-garantir-propagação-histórico-e-revogação-de-publicação: ready-for-dev
   epic-10-retrospective: optional
 
   epic-11: backlog
-  11-1-oferecer-painel-de-indicadores-com-filtros-e-fórmulas-rastre: backlog
-  11-2-consultar-resumo-e-registros-oficiais-de-reuniões: backlog
-  11-3-analisar-conquistas-ingressos-temáticas-e-visitas: backlog
-  11-4-exibir-quadro-de-serviço-mandatos-e-vagas: backlog
-  11-5-exportar-e-imprimir-relatórios-respeitando-o-mesmo-escopo: backlog
-  11-6-elaborar-conferir-e-arquivar-relatório-bimestral-do-rsg: backlog
+  11-1-oferecer-painel-de-indicadores-com-filtros-e-fórmulas-rastre: ready-for-dev
+  11-2-consultar-resumo-e-registros-oficiais-de-reuniões: ready-for-dev
+  11-3-analisar-conquistas-ingressos-temáticas-e-visitas: ready-for-dev
+  11-4-exibir-quadro-de-serviço-mandatos-e-vagas: ready-for-dev
+  11-5-exportar-e-imprimir-relatórios-respeitando-o-mesmo-escopo: ready-for-dev
+  11-6-elaborar-conferir-e-arquivar-relatório-bimestral-do-rsg: ready-for-dev
   epic-11-retrospective: optional
 
   epic-12: backlog
-  12-1-receber-webhook-evolution-e-identificar-audiência-válida: backlog
-  12-2-interpretar-comandos-e-bloquear-abuso-por-grupo: backlog
-  12-3-servir-catálogo-informativo-do-grupo-de-serviço: backlog
-  12-4-servir-catálogo-informativo-para-membros-sem-dados-internos: backlog
-  12-5-consultar-ata-resumo-saldo-e-relatórios-autorizados-por-coma: backlog
-  12-6-restringir-participantes-e-senha-zoom-por-audiência-e-segred: backlog
-  12-7-administrar-flags-modelos-e-falhas-de-rotinas-autorizadas: backlog
-  12-8-montar-fluxos-declarativos-com-ações-previamente-permitidas: backlog
+  12-1-receber-webhook-evolution-e-identificar-audiência-válida: ready-for-dev
+  12-2-interpretar-comandos-e-bloquear-abuso-por-grupo: ready-for-dev
+  12-3-servir-catálogo-informativo-do-grupo-de-serviço: ready-for-dev
+  12-4-servir-catálogo-informativo-para-membros-sem-dados-internos: ready-for-dev
+  12-5-consultar-ata-resumo-saldo-e-relatórios-autorizados-por-coma: ready-for-dev
+  12-6-restringir-participantes-e-senha-zoom-por-audiência-e-segred: ready-for-dev
+  12-7-administrar-flags-modelos-e-falhas-de-rotinas-autorizadas: ready-for-dev
+  12-8-montar-fluxos-declarativos-com-ações-previamente-permitidas: ready-for-dev
   epic-12-retrospective: optional
 
   epic-13: backlog
-  13-1-configurar-provedor-de-ia-compatível-sem-ativação-implícita: backlog
-  13-2-integrar-notebooklm-py-privado-e-observar-disponibilidade: backlog
-  13-3-cadastrar-notebooks-por-finalidade-e-fontes-permitidas: backlog
-  13-4-responder-consulta-pública-somente-com-literatura-autorizada: backlog
-  13-5-programar-meditação-e-treinamento-para-destinos-permitidos: backlog
-  13-6-habilitar-resumo-de-conversas-apenas-sob-política-específica: backlog
+  13-1-configurar-provedor-de-ia-compatível-sem-ativação-implícita: ready-for-dev
+  13-2-integrar-notebooklm-py-privado-e-observar-disponibilidade: ready-for-dev
+  13-3-cadastrar-notebooks-por-finalidade-e-fontes-permitidas: ready-for-dev
+  13-4-responder-consulta-pública-somente-com-literatura-autorizada: ready-for-dev
+  13-5-programar-meditação-e-treinamento-para-destinos-permitidos: ready-for-dev
+  13-6-habilitar-resumo-de-conversas-apenas-sob-política-específica: ready-for-dev
   epic-13-retrospective: optional
 
   epic-14: backlog
-  14-1-produzir-backup-consistente-do-postgresql-e-verificar-integr: backlog
-  14-2-restaurar-banco-e-dependências-em-ambiente-isolado: backlog
-  14-3-preservar-exportações-e-arquivos-antes-de-cada-lote-de-migra: backlog
-  14-4-documentar-instalação-docker-e-validar-origem-https-isolada: backlog
-  14-5-publicar-orientação-operacional-curta-e-administração-segura: backlog
-  14-6-preparar-fork-limpo-sem-herdar-dados-sessões-ou-segredos: backlog
+  14-1-produzir-backup-consistente-do-postgresql-e-verificar-integr: ready-for-dev
+  14-2-restaurar-banco-e-dependências-em-ambiente-isolado: ready-for-dev
+  14-3-preservar-exportações-e-arquivos-antes-de-cada-lote-de-migra: ready-for-dev
+  14-4-documentar-instalação-docker-e-validar-origem-https-isolada: ready-for-dev
+  14-5-publicar-orientação-operacional-curta-e-administração-segura: ready-for-dev
+  14-6-preparar-fork-limpo-sem-herdar-dados-sessões-ou-segredos: ready-for-dev
   epic-14-retrospective: optional
 
   epic-15: backlog
-  15-1-criar-lote-de-migração-rastreável-com-reprocessamento-contro: backlog
-  15-2-migrar-atas-regulares-preservando-registros-e-versões: backlog
-  15-3-migrar-histórico-kit-sob-segregação-e-sem-contato-indevido: backlog
-  15-4-migrar-tesouraria-e-reserva-prudente-com-saldo-conciliado: backlog
-  15-5-migrar-encargos-escalas-atas-de-serviço-e-documentos: backlog
-  15-6-comprovar-equivalência-de-apps-script-n8n-docs-e-looker: backlog
-  15-7-resolver-divergências-humanas-e-paridade-de-dados-e-relatóri: backlog
-  15-8-realizar-virada-assistida-por-rotina-e-testar-retorno: backlog
+  15-1-criar-lote-de-migração-rastreável-com-reprocessamento-contro: ready-for-dev
+  15-2-migrar-atas-regulares-preservando-registros-e-versões: ready-for-dev
+  15-3-migrar-histórico-kit-sob-segregação-e-sem-contato-indevido: ready-for-dev
+  15-4-migrar-tesouraria-e-reserva-prudente-com-saldo-conciliado: ready-for-dev
+  15-5-migrar-encargos-escalas-atas-de-serviço-e-documentos: ready-for-dev
+  15-6-comprovar-equivalência-de-apps-script-n8n-docs-e-looker: ready-for-dev
+  15-7-resolver-divergências-humanas-e-paridade-de-dados-e-relatóri: ready-for-dev
+  15-8-realizar-virada-assistida-por-rotina-e-testar-retorno: ready-for-dev
   epic-15-retrospective: optional

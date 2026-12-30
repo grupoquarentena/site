@@ -1,0 +1,99 @@
+---
+title: 'Manter informações institucionais e referências públicas seguras'
+type: 'feature'
+created: '2026-12-30'
+status: 'ready-for-dev'
+route: 'dispatch'
+review_loop_iteration: 0
+context: []
+---
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** CG e SG precisam atualizar informações oficiais sem edição técnica nem divulgação acidental de contatos privados.
+
+**Approach:** CG/SG precisa manter conteúdo publicável sem código; tela de configuração com prévia mínima própria, materializando apenas configuração usada e consumível pelo portal.
+
+## Boundaries & Constraints
+
+**Always:** Seguir a [Story 2.1](../planning-artifacts/epics/epic-02.md#story-2-1) e os contratos do [índice](../planning-artifacts/epics.md). CONCERNS aceito na Issue #36 em 30/12/2026. Só 1.1 está autorizada. Esta Story permanece em backlog e depende de autorização expressa do responsável, predecessoras disponíveis e reconferência do escopo antes do build.
+
+**Never:** Extrapolar estes limites — não é landing completa, editor de código, agenda paralela, gestão de segredo de integração, CRUD de Kit ou relatório novo.
+
+**Dependência direta:** 1.6 (autoridade institucional; conta pessoal/trilha transitivas). **RF:** RF-ADMINISTRACAO-001; contribuição RF-PUBLICO-003/005. **RNF:** 01/03–07/13/17/18; **RB:** 10/16/17; **CA:** 01 parcial; **UX:** DR1–3/6–14/25/49–53.
+
+- RF-PUBLICO-003 — 2.1 AC-02. Links apenas de relatórios/dashboard realmente existentes e classificados públicos; RF pendente sem produtor/ensaio real. Nenhum link vazio ou promessa conclui o RF.
+- RF-PUBLICO-005 — 2.1 AC-04. CL-04 nos fluxos públicos/painel; transversal, consumidores posteriores repetem ensaio móvel/acessível em seus painéis antes do aceite global.
+- RF-ADMINISTRACAO-001 — 2.1 AC-01–04. Configuração institucional e agenda como fonte única.
+
+- CL-01 — CG/SG vigente consulta, edita e visualiza a prévia. Revalidar gestão ao bloquear a versão. Para ações restritas testar anônimo, outro encargo, ID adulterado, pessoa/conta inativa, expiração com scheduler parado e cache aquecido, duas sessões e revogação concorrente. Root excepcional só após 1.12, com elevação, motivo, TTL e autoria.
+- CL-02 — Nas mutações comparar versão e revalidar autoridade sob bloqueio. Negócio, trilha redigida e eventual outbox na mesma transação. Registrar ator ou origem pública, módulo, recurso/ID, ação, UTC, correlação, motivo aplicável e IP/agente disponíveis. Auditar negativas e leituras sensíveis separadamente, negar leitura se falhar.
+- CL-03 — Cifrar conteúdo privado e referências sensíveis. Excluir de respostas públicas, logs, cache/CDN, analytics e exportação comum. Preservar histórico. Exclusão lógica não substitui expurgo. Aplicar política por classe decidida na #36, com Zoom 365 dias configuráveis por CG/SG, logs 90 dias e backups 30 dias iniciais sujeitos a homologação operacional.
+- CL-04 — Ensaiar tarefa observada em coluna única a 360/375/768/1024/1440 px e zoom 200%, sem rolagem horizontal essencial. Conferir rótulos, foco, teclado, leitor, contraste AA, movimento reduzido, vazio, carregamento, erro anunciado e sucesso confirmado.
+
+D1 (prova independente e identidade da instalação) — decidido em 30/12/2026 (Issue #36). D2 — decidido em 30/12/2026 (Issue #36). Datas civis em America/Bahia, início inclusivo às 00:00 e término exclusivo às 00:00 do dia seguinte à data final inclusiva. Converter a UTC e contar seis meses ou um ano pelo calendário civil.
+
+- Gate: editorial, contatos e hosts — permanece aberto (aplica-se antes de publicar conteúdo real com conferência registrada).
+- Gate: #30 — permanece aberto (aplica-se antes de usar arte final ou derivados homologados).
+- Gate: produtor de relatório — permanece aberto (aplica-se antes de aceitar RF-PUBLICO-003 com projeção pública real).
+- Gate: E14-recuperacao — permanece aberto (aplica-se antes de usar dados reais após provar expurgo, custódia e restore isolado do escopo).
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|----------|--------------|---------------------------|----------------|
+| Prévia | Texto oficial válido | Mostrar revisão confirmada | Manter anterior se falhar |
+| Referência | Host indevido ou script | Bloquear conteúdo ativo | Indicar campo sem eco inseguro |
+| Disputa | Mesma versão em duas sessões | Uma gravação | Recarregar revisão atual |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `routes/web.php` -- entrada pública, login pessoal e painel. `app/Http/Middleware/UsuarioAtivo.php` verifica conta e pessoa, sem conferir mandato.
+- `app/Models/Usuario.php` e `app/Models/Pessoa.php` -- vínculo pessoal da fundação. `database/migrations/2026_10_20_000002_create_usuarios_table.php` e `database/schema/pgsql-schema.sql` mostram a base atual. Confirmar contratos das predecessoras antes de criar estruturas.
+- `resources/views/layouts/base.blade.php`, `resources/views/inicio.blade.php` e `resources/views/admin/inicio.blade.php` -- layout e entradas SSR.
+- `phpunit.xml`, `tests/Feature/AutenticacaoTest.php` e `tests/Feature/CsrfTest.php` -- suíte Feature e padrões de sessão e proteção. Caminhos, rotas e colunas abaixo são propostas de implementação sujeitas aos gates.
+
+## Tasks & Acceptance
+
+**Execution:**
+- [ ] `database/migrations/2026_12_30_000001_configuracao.php` -- [novo] Aplicar o desenho abaixo com PK bigint id nas novas tabelas, FKs para referências reais, NOT NULL nos obrigatórios, instantes UTC e restrições PostgreSQL -- impedir estados inválidos inclusive por SQL direto.
+- [ ] `app/Models/Configuracao.php` -- [novo] Mapear `configuracoes(chave, versao, valor_publicavel, autor_id, criado_em), UNIQUE(chave, versao). Gravar conjunto institucional coerente por revisão, sem segredos` -- explicitar tabela, casts e campos permitidos sem serializar valores protegidos.
+- [ ] `database/schema/pgsql-schema.sql` -- Executar `./scripts/banco-atualizar.sh` e conferir também `docs/banco/db.md` regenerado -- sincronizar snapshot e catálogo com a migration.
+- [ ] `_bmad-output/planning-artifacts/Arquitetura.md` -- Harmonizar se a decisão aprovada mudar o contrato ou dicionário -- evitar divergência estrutural.
+- [ ] `app/Policies/ConfiguracaoPolicy.php` -- [novo] CG/SG vigente consulta, edita e visualiza a prévia. Revalidar gestão ao bloquear a versão -- validar cada operação no servidor.
+- [ ] `app/Funcionalidades/Comunicacao/ManterConfiguracao.php` -- [novo] Validar textos escapados e referências por esquema e host sem requisição remota. Resolver a classificação atual ao renderizar e salvar revisão com autor -- cumprir os invariantes da matriz.
+- [ ] `app/Http/Controllers/ConfiguracaoController.php` -- [novo] Validar entrada e delegar ao domínio com autorização por ação e resposta só após confirmação -- evitar exposição e sucesso falso.
+- [ ] `routes/web.php` -- GET e PUT /admin/configuracao -- preservar CSRF e agrupar rotas administrativas sob auth e usuario.ativo.
+- [ ] `resources/views/admin/configuracao.blade.php` -- [novo] Renderizar estados da matriz, instrução curta e dados permitidos com escape Blade -- permitir operação móvel e por teclado.
+- [ ] `resources/views/admin/inicio.blade.php` -- Exibir acesso apenas conforme capacidade -- alinhar navegação à autorização.
+- [ ] `tests/Feature/ConfiguracaoTest.php` -- [novo] Com fixtures sintéticas Lia, Rui e lia@example.invalid, testar isoladamente cada linha da matriz e via HTTP salvar e revogar referência pública, rejeitar javascript, redirect, SSRF e contato indevido, simular edição simultânea e falha de auditoria -- comprovar caminhos positivos e negativos.
+- [ ] `tests/Feature/ConfiguracaoPostgresTest.php` -- [novo] Em duas conexões PostgreSQL, disputar gravações, testar FKs e constraints por SQL e injetar falha de trilha -- comprovar consistência no banco real.
+- [ ] `CHANGELOG.md` -- Resumir o incremento efetivamente entregue -- registrar limites de aceite.
+
+**Acceptance Criteria:**
+
+**AC-01.** **Given** gestor vigente; **When** salvar nome do grupo, conteúdo NA/história, textos padrão, contatos institucionais autorizados e links; **Then** persistir versão/trilha e exibir prévia sanitizada após commit; **And** não publicar contato pessoal/Kit por preencher campo administrativo. Agenda é configurada por 2.2, não texto concorrente autoritativo.
+
+**AC-02.** **Given** URL com esquema inseguro, host não autorizado, redirecionamento aberto ou texto com HTML/script ativo; **When** validar configuração/prévia; **Then** rejeitar URL e impedir execução/injeção de conteúdo; **And** nenhum parâmetro do visitante escolhe destino arbitrário. Não buscar URL arbitrária no servidor para montar prévia/testar link; validar a referência sem introduzir SSRF. Relatório só pode receber link quando existir e sua projeção tiver classificação pública comprovada; mudança de classificação/inativação retira a referência da próxima renderização, sem depender só de cópia antiga em configuração/cache. Nunca criar endpoint vazio para alegar RF-PUBLICO-003 atendido.
+
+**AC-03.** **Given** duas edições da mesma versão, falha da trilha ou usuário sem gestão; **When** salvar por tela/endpoint direto; **Then** aplicar CL-01/02, rejeitar revisão obsoleta e preservar versão anterior sem sucesso falso; **And** menu/permissão não concedem acesso Kit/financeiro.
+
+**AC-04.** **Given** celular, teclado/leitor ou configuração incompleta; **When** consultar/editar; **Then** aplicar CL-04 com rótulos/instrução e ausência explícita de informação, sem dados reais inventados; **And** usar identidade existente sem rebranding, #30 condiciona arte final e seus derivados homologados, não esta funcionalidade.
+
+## Implementation Notes
+
+## Spec Change Log
+
+## Review Triage Log
+
+## Verification
+
+**Commands:**
+- `./scripts/banco-atualizar.sh` -- snapshot e catálogo regenerados sem divergências inesperadas.
+- `./scripts/testar.sh` -- suíte Feature verde, incluindo ConfiguracaoTest e regressões de autenticação.
+- `./scripts/testar.sh --postgres` -- ConfiguracaoPostgresTest executado sem falhas nem omissões de concorrência.
+- `git diff --check` -- saída vazia e código zero.
