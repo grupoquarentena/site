@@ -2,6 +2,13 @@
 
 Histórico sintético do projeto. Registrar mudanças relevantes na versão corrente; detalhes e evidências permanecem nas Issues, PRs e commits. **Não** criar changelogs por Story.
 
+## Não lançado — Identidade visual: logo oficial e preservação dos CDR (Issue #30)
+
+- **Decisão (30/12/2026, Issue #30):** a logo oficial do Grupo QuarenteNA é a **variante amarela** (`Logo do QuarenteNA final amarelo.cdr`), padrão aprovado em reunião de serviço desde 2020 — preservar a identidade oficial original, sem mudanças. As variantes `azul e branco` e `final BA` e as conversões/raster não são aprovadas para uso.
+- Os três CDR originais foram versionados em `assets/brand/source/` no commit `8e806b9` (branch `docs/issue-30-logo-oficial`) e removidos do estado atual no commit seguinte; recuperar por `git show 8e806b9:"assets/brand/source/<arquivo>"` — o commit está preservado pela tag **`acervo/marca-cdr`**. Referência registrada em `UX-Design.md` §3, `epics.md` e Issue #30.
+- Versionados em `assets/brand/` (Issue #30): `logo-oficial-old.png` (prévia oficial do CDR, 256×181 — histórico), `logo-oficial-old.svg` (conversão bruta do CDR pelo tracedraw-cli — histórico) e `logo.svg` (logo oficial homologada em 30/12/2026, ex-`logo-oficial-new.svg`: letreiro em curvas com placa/halo e rabicho, IDs únicos, viewBox 272×218 mm com margem; ainda híbrido por conter 3 bitmaps do CDR).
+- Logo homologada em 30/12/2026 (decisão: **SVG híbrido aceito** — 3 bitmaps do CDR; limitação registrada) e integrada ao app: `public/img/logo.svg`, `public/img/logo-512.png`, `public/img/og-image.png` (1200×630) e pacote de favicons em `public/` (gerado com `favicongen`: `favicon.ico`, PNG 16–512, `apple-touch-icon.png`, `icon-maskable-512.png`, `site.webmanifest`); `<head>`/header/rodapé em `resources/views/layouts/base.blade.php` e `public/css/site.css`; PNGs 2048→16 em `tmp/marca/final/png/` (não versionados).
+
 ## Não lançado — Arquivos de Story e contexto de implementação (Issue #43)
 
 - Gerados os 101 arquivos de Story (`_bmad-output/implementation-artifacts/<story_key>.md`) e os 15 `epic-N-context.md` a partir dos detalhes canônicos `epics/epic-01..15.md` com o codex `gpt-6.3-astra` (low): formato `spec-template` (`route: dispatch`, Intent/Boundaries/I-O/Code Map/Tasks & Acceptance com todos os ACs canônicos/Verification/Implementation Notes), endereço `app/Funcionalidades/` + `app/Models/`, `./scripts/banco-atualizar.sh` + `docs/banco/db.md`, compatibilidade com `phpunit.xml`; decisões D1/D2 e política por classe da #36 refletidas e gates abertos preservados.

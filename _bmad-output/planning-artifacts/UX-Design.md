@@ -157,7 +157,7 @@ O Tunnel é um detalhe de infraestrutura: nenhum visitante precisa saber o que �
 ### Identidade e diretrizes
 
 
-O site provisório e o planejamento antigo oferecem uma direção útil (azul profundo, branco e amarelo), mas **o site BMAD antigo nunca foi publicado**. A direção abaixo é **proposta de design**, não uma identidade visual homologada. A marca e o conteúdo oficial de NA precisam de conferência editorial do grupo.
+O site provisório e o planejamento antigo oferecem uma direção útil (azul profundo, branco e amarelo), mas **o site BMAD antigo nunca foi publicado**. A direção abaixo é **proposta de design**; a **identidade visual oficial foi homologada em 30/12/2026** (#30 — ver §3). A marca e o conteúdo oficial de NA seguem sujeitos a conferência editorial do grupo.
 
 
 | Token proposto | Valor ilustrativo | Finalidade | Observação |
@@ -183,7 +183,7 @@ O site provisório e o planejamento antigo oferecem uma direção útil (azul pr
 ### Identidade visual homologada e arquivos de origem
 
 
-A marca existente do Grupo QuarenteNA **deve ser preservada**: escudo, ave/águia, asas, azul predominante, amarelo e lettering conforme os originais CorelDRAW. As variantes fornecidas (`final BA`, `final amarelo`, `azul e branco`) são fontes de design; o screenshot é referência visual, **não arte-final vetorial**. Não propor um rebranding que substitua o símbolo do grupo. Aplicar a marca sobre fundo compatível e ajustar a paleta e espaçamentos do site **ao logotipo**, não o inverso.
+A marca oficial do Grupo QuarenteNA é a **variante amarela** (`Logo do QuarenteNA final amarelo.cdr`), padrão do grupo aprovado em reunião de serviço desde 2020: escudo, ave/águia, asas, azul, amarelo e lettering conforme essa arte. **Decisão registrada em 30/12/2026 (Issue #30):** preservar a identidade oficial original, sem mudanças; **não são aprovadas para uso** as variantes `azul e branco` e `final BA` nem as conversões/raster (`*-previa-raster.svg`, `*-original-preview.png`, `logo-bahia-conversao-vetorial-REVISAR.svg`) — quando existirem, podem ser reproduzidas apenas como referência técnica. Não propor rebranding. Aplicar a marca sobre fundo compatível e ajustar a paleta e espaçamentos do site **ao logotipo**, não o inverso.
 
 
 | Entrega de branding | Origem | Verificação indispensável |
@@ -195,10 +195,10 @@ A marca existente do Grupo QuarenteNA **deve ser preservada**: escudo, ave/águi
 | Uso no site/painel | Logo aprovada | Header desktop/mobile, login, rodapé e OpenGraph |
 
 
-**Nota de produção:** a importação automática dos CDR neste ambiente distorceu parte do texto, provavelmente por substituição de fontes. Os derivados entregues são **pré-visualizações técnicas**, não uma substituição fiel homologada do original. O SVG final deve ser revisado/corrigido em editor vetorial antes de publicação.
+**Nota de produção (histórico):** a importação automática dos CDR neste ambiente distorceu parte do texto, provavelmente por substituição de fontes. Os derivados entregues são **pré-visualizações técnicas**, não uma substituição fiel homologada do original. O SVG final deve ser revisado/corrigido em editor vetorial antes de publicação — **superada pela homologação de 30/12/2026 (ver abaixo)**. Os três CDR originais foram preservados no histórico do Git no commit **8e806b9** (`assets/brand/source/`) e removidos do estado atual no commit seguinte (binários); recuperar com `git show 8e806b9:"assets/brand/source/<arquivo>"` (tag permanente **`acervo/marca-cdr`**) — Issue #30.
 
 
-**Arquivos de marca gerados:** `QuarenteNA-Marca/originais/` preserva os CDR; `png/` utiliza a prévia *incorporada dentro do próprio CDR* (aparência mais fiel do que exportação automática com fontes substituídas); `svg/*-previa-raster.svg` é **container SVG de PNG e não arte vetorial editável**; `svg/logo-bahia-conversao-vetorial-REVISAR.svg` contém conversão para vetores, mas **a tipografia precisa ser corrigida**; `favicon/` traz ICO e PNG pequenos provisórios. Esses ativos devem passar por homologação visual antes de integrar `public/` da aplicação.
+**Arquivos de marca (estado em 30/12/2026 — atualizado):** os CDR originais ficam no histórico do Git (commit `8e806b9`, tag `acervo/marca-cdr`, `assets/brand/source/`; ver Issue #30) e não no estado atual. Versionados em `assets/brand/` nesta branch (Issue #30): `logo-oficial-old.png` (prévia oficial incorporada no CDR, 256×181 — histórico), `logo-oficial-old.svg` (conversão bruta do CDR pelo tracedraw-cli, antes das correções — histórico) e `logo.svg` (logo oficial homologada em 30/12/2026 — ex-`logo-oficial-new.svg`: letreiro QUARENTENA/BA refeito em curvas com placa/halo preto e rabicho, IDs únicos, `viewBox="18 -6 272 218"` com margem; ainda híbrido, com 3 bitmaps do CDR embutidos). Derivados provisórios em `tmp/marca/` (não versionados): `png/` usa a prévia incorporada no CDR (256×181/128×90, não é arte final), `svg/*-previa-raster.svg` é container SVG de PNG e não vetor editável, `svg/logo-bahia-conversao-vetorial-REVISAR.svg` (variante BA, não aprovada) tem tipografia a corrigir, `favicon/` é provisório e corta o lettering/asas. Só a variante **amarela** é oficial. **Decisão (30/12/2026):** o SVG oficial `logo.svg` é **híbrido** (3 bitmaps do CDR embutidos — emblema/asas) e foi **aceito** para preservar a fidelidade máxima, com a limitação registrada; vetorizar o emblema exigiria redesenho manual. Arte homologada em 30/12/2026 e integrada ao app: `public/img/logo.svg`, favicons em `public/` (`favicon.ico`, `favicon-16x16.png`…`favicon-512x512.png`, `apple-touch-icon.png`, `icon-maskable-512.png`, `site.webmanifest`), `public/img/og-image.png` (1200×630) e `public/img/logo-512.png`; `<head>` de `resources/views/layouts/base.blade.php` com links de ícone/manifest/theme-color/og:image e logo no header e rodapé.
 
 
 ### Comparação entre as duas superfícies

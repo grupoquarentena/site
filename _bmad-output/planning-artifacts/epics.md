@@ -602,6 +602,8 @@ Referências de seção são para [Arquitetura.md](Arquitetura.md); não são no
 - `UX-DR62` (complementos): RSG com período bimestral livre, métricas do banco, texto complementar, conferência, prévia/PDF e arquivo referenciado.
 - `UX-DR63` (§2/complementos): migração exclusivamente offline/CLI com IA assistiva, relatório de reconciliação e revisão humana, sem menu/tela de lotes no admin.
 
+> **Decisão 30/12/2026 (#30):** os critérios UX-DR6…9 foram atendidos com a aceitação registrada do SVG **híbrido** (3 bitmaps do CDR em `logo.svg`); arte homologada e integrada em `public/` — ver `UX-Design.md` §3.
+
 ## Baseline técnica e lacunas de implementação
 
 Esta classificação não estima porcentagem funcional. “Parcial” significa algum suporte existente, não requisito integralmente aceito. Resultados de execução são os históricos da #33, não testes reexecutados na #35.
@@ -1217,7 +1219,7 @@ Registro da [conferência na #35](https://github.com/grupoquarentena/site/issues
 | Senha da reunião pública versus segredo de anfitrião/!senha | 2/9/12 | Responsável + Mesa/segurança: distinguir credenciais e audiência; inventário é evidência, não decisão normativa. |
 | Texto genérico de retenção versus default Zoom 365 dias e políticas por classe | 1/4/6/9/10/13/14/15 conforme dado | Mesa/donos de dados + técnico: preservar default explícito, registrar finalidade/guarda/descarte, sem fabricar prazos. |
 | Nomes mínimos em relatórios versus proibição genérica de pessoas no resumo | 5/10/12; 2 mantém triagem sem decidir política editorial | Responsável/editorial: precisar audiência/template sem remover opt-out aprovado nem reintroduzir contato/Z. |
-| Acervo/marca definitiva não presente nesta baseline | 2/14 | #30: reunir/homologar; não bloquear decomposição ou tarefas independentes nem supor reformulação. |
+| Acervo/marca definitiva — **decidido em 30/12/2026 (#30):** logo oficial = variante amarela (`final amarelo`), padrão do grupo desde 2020; preservar sem mudanças; demais variantes/raster não aprovadas para uso; CDR originais no histórico do Git (commit `8e806b9`, tag `acervo/marca-cdr`, `assets/brand/source/`; ver `UX-Design.md` §3) | 2/14 | #30 concluída em 30/12/2026: arte homologada (logo.svg híbrida, PNGs e favicons via favicongen) e integrada em `public/`; não bloqueia decomposição ou tarefas independentes. |
 | Frase residual 62 migrations versus 63 entidades candidatas | Antes de qualquer Story que materialize schema | Correção editorial confirmada; quantidade de entidades não manda gerar migrations em bloco. |
 
 Os 13 parâmetros operacionais continuam na tabela existente, com atribuições ainda propostas. Associar ao detalhamento: 01→2/4; 02→1/2; 03→todos os fluxos que tratam dados pessoais; 04→1; 05→3/5/11/15; 06→2/5/6/8 nos respectivos alvos autorizados; 07→7; 08→2/4/5/12/13; 09→3/15; 10→2/14; 11→medições em cada fluxo e consolidação 14/15; 12→2/9/12; 13→1 e integrações 4/6/7/9/12/13. Nenhuma nomeação, prazo ou decisão operacional foi inferida como aprovada.
