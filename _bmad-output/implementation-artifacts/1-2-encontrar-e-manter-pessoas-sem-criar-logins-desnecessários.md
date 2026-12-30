@@ -120,3 +120,8 @@ Matriz principal — RF-ACESSO-004 AC-01–03/05 · RF-ACESSO-009 AC-04 · RF-AC
 - `./scripts/testar.sh` -- saída zero na suíte Feature, incluindo matriz e regressões da fundação.
 - `./scripts/testar.sh --postgres` -- saída zero com os cenários reais de concorrência, integridade e rollback executados no banco de teste.
 - `git diff --check` -- saída zero e nenhum erro de espaços no diff.
+
+## Retrospectiva (Story 1.2)
+
+- **Funcionou:** busca normalizada + projeção segura; token de confirmação emitido pelo servidor (fim do booleano confiado ao cliente); invalidação de sessões via `versao_autenticacao` com middleware fail-closed; trilha sem PII; leitura de contato bloqueando entrega em falha (503).
+- **A melhorar:** criar o teste de concorrência real (duas conexões) e o ensaio de acessibilidade; considerar cookie-jar no cliente de testes HTTP para vincular confirmação também ao ID de sessão; registrar a negativa de anônimo no middleware.
