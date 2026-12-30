@@ -6,11 +6,23 @@
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>@yield('title', 'Grupo QuarenteNA')</title>
     <link rel="stylesheet" href="{{ asset('css/site.css') }}">
+    <meta name="theme-color" content="#0b192a">
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+    <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('favicon-16x16.png') }}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32x32.png') }}">
+    <link rel="icon" type="image/png" sizes="48x48" href="{{ asset('favicon-48x48.png') }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}">
+    <link rel="manifest" href="{{ asset('site.webmanifest') }}">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Grupo QuarenteNA">
+    <meta property="og:title" content="Grupo QuarenteNA">
+    <meta property="og:image" content="{{ asset('img/og-image.png') }}">
 </head>
 <body>
     <a class="pular" href="#conteudo">Ir para o conteúdo</a>
-    <header><div class="container topo"><a href="{{ route('publico.inicio') }}">Grupo QuarenteNA</a><nav aria-label="Navegação"><a href="{{ route('publico.inicio') }}">Início</a>@auth <a href="{{ route('admin.inicio') }}">Minha área</a>@else <a href="{{ route('entrar.form') }}">Entrar</a>@endauth</nav></div></header>
+    <header><div class="container topo"><a class="marca" href="{{ route('publico.inicio') }}"><img src="{{ asset('img/logo.svg') }}" alt="Grupo QuarenteNA" width="120" height="96"></a><nav aria-label="Navegação"><a href="{{ route('publico.inicio') }}">Início</a>@auth <a href="{{ route('admin.inicio') }}">Minha área</a>@else <a href="{{ route('entrar.form') }}">Entrar</a>@endauth</nav></div></header>
     <main id="conteudo" class="container">@yield('content')</main>
-    <footer class="container"><p>Grupo QuarenteNA — acolhimento, serviço e anonimato.</p></footer>
+    <footer class="container"><p><img class="marca-rodape" src="{{ asset('img/logo.svg') }}" alt="" width="80" height="64"> Grupo QuarenteNA — acolhimento, serviço e anonimato.</p></footer>
 </body>
 </html>
