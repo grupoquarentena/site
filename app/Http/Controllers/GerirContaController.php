@@ -45,12 +45,16 @@ class GerirContaController extends Controller
             'termo' => $termo,
             'pessoas' => $pessoas,
             'criarPessoa' => $criarPessoa,
+            'contasHabilitadas' => (bool) config('identidade.contas_habilitadas', false),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
         $this->autorizar('create', Usuario::class);
+        if (! config('identidade.contas_habilitadas', false)) {
+            abort(503, 'Criação de conta indisponível até a decisão institucional D3 (entrega e ativação de credenciais).');
+        }
         $dados = $request->validate([
             'pessoa_id' => ['required', 'integer', 'min:1', 'exists:pessoas,id'],
             'email' => ['required', 'email', 'max:254'],

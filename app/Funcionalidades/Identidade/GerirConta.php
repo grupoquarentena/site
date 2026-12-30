@@ -148,7 +148,7 @@ class GerirConta
         $atual = Usuario::query()->lockForUpdate()->find($ator->getKey());
         $pessoa = $atual instanceof Usuario ? Pessoa::query()->lockForUpdate()->find($atual->pessoa_id) : null;
         $vigente = $atual instanceof Usuario && $pessoa instanceof Pessoa && $atual->ativo && $pessoa->ativo
-            && ($this->capacidades->temEncargoVigente((int) $atual->pessoa_id, 'CG') || $this->capacidades->temEncargoVigente((int) $atual->pessoa_id, 'SG'));
+            && $this->capacidades->travarEConfirmarVigencia((int) $atual->pessoa_id);
         if (! $vigente) {
             throw new AuthorizationException('Autoridade revogada no momento da operação.');
         }

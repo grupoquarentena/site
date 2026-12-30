@@ -15,6 +15,12 @@ use Tests\TestCase;
 
 class GerirContaTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['identidade.contas_habilitadas' => true]);
+    }
+
     private function pessoa(string $nome, bool $ativo = true): Pessoa
     {
         $pessoa = new Pessoa;
@@ -244,6 +250,24 @@ class GerirContaTest extends TestCase
             'confirmo_perda' => '1',
         ])->assertRedirect();
         $this->assertFalse($gestor->fresh()->ativo);
+    }
+
+    public function test_criacao_de_conta_permanece_indisponivel_sem_decisao_d3(): void
+    {
+        config(['identidade.contas_habilitadas' => false]);
+        $gestor = $this->gestor();
+        $alvo = $this->pessoa('Pessoa D3');
+
+        $this->actingAs($gestor)->get('/admin/contas?q='.urlencode('Pessoa D3'))
+            ->assertOk()->assertSee('D3 pendente')->assertDontSee('Criar conta para esta pessoa');
+
+        $this->actingAs($gestor)->post('/admin/contas', [
+            'pessoa_id' => $alvo->id,
+            'email' => 'd3@example.invalid',
+            'password' => 'uma-senha-inicial-boa',
+            'password_confirmation' => 'uma-senha-inicial-boa',
+        ])->assertStatus(503);
+        $this->assertSame(0, Usuario::query()->where('pessoa_id', $alvo->id)->count());
     }
 
     public function test_conta_sem_mandato_entra_e_sai_com_trilha(): void

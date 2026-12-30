@@ -12,7 +12,11 @@
         <button type="submit">Buscar</button>
     </form>
 
-    @if ($criarPessoa)
+    @if (! $contasHabilitadas)
+        <p role="status"><strong>D3 pendente:</strong> a criação de conta com senha inicial permanece indisponível até a decisão institucional sobre entrega/ativação de credenciais.</p>
+    @endif
+
+    @if ($criarPessoa && $contasHabilitadas)
         <h2>Criar conta para {{ $criarPessoa->nome_exibicao }} (#{{ $criarPessoa->id }})</h2>
         <p>A conta nasce sem poderes: capacidades vêm somente de designação vigente (CG/SG, Mesa).</p>
         <form method="POST" action="{{ route('admin.contas.store') }}">
@@ -37,7 +41,8 @@
                     <strong>{{ $pessoa->nome_exibicao }}</strong> (ID #{{ $pessoa->id }}) — {{ $pessoa->ativo ? 'pessoa ativa' : 'pessoa inativa' }}
                     @if ($pessoa->usuario)
                         @php($conta = $pessoa->usuario)
-                        — conta: {{ $conta->email }} — {{ $conta->ativo ? 'ativa' : 'desativada' }} (revisão {{ $conta->revisao }})
+                        @php($partesEmail = explode('@', (string) $conta->email, 2))
+                        — conta: {{ substr($partesEmail[0], 0, 1) }}***@{{ $partesEmail[1] ?? '' }} — {{ $conta->ativo ? 'ativa' : 'desativada' }} (revisão {{ $conta->revisao }})
                         @can('alterarAtividade', $conta)
                         <form method="POST" action="{{ route('admin.contas.atividade', $conta) }}">
                             @csrf @method('PATCH')
@@ -51,9 +56,13 @@
                         </form>
                         @endcan
                     @elseif ($pessoa->ativo)
-                        @can('create', App\Models\Usuario::class)
-                            <a href="{{ route('admin.contas.index', ['q' => $termo, 'criar' => $pessoa->id]) }}">Criar conta para esta pessoa</a>
-                        @endcan
+                        @if ($contasHabilitadas)
+                            @can('create', App\Models\Usuario::class)
+                                <a href="{{ route('admin.contas.index', ['q' => $termo, 'criar' => $pessoa->id]) }}">Criar conta para esta pessoa</a>
+                            @endcan
+                        @else
+                            — sem conta (criação bloqueada até D3)
+                        @endif
                     @else
                         — sem conta (pessoa inativa)
                     @endif

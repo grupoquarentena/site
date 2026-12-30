@@ -16,6 +16,9 @@ return [
     'ancora_publica' => env('QUARENTENA_ANCORA_PUBLICA'),
     'ancora_id' => env('QUARENTENA_ANCORA_ID', 'ancora-1'),
 
+    /* Gate D3: criação de conta com credencial inicial só é liberada após decisão institucional. */
+    'contas_habilitadas' => (bool) env('QUARENTENA_CONTAS_HABILITADAS', false),
+
     /* Chave de integridade (HMAC) do arquivo de estado da instalação. */
     'estado_chave' => env('QUARENTENA_ESTADO_CHAVE', (string) env('APP_KEY')),
 ];
