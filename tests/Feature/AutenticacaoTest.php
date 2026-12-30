@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Funcionalidades\Identidade\RegistrarAuditoria;
+use App\Models\Auditoria;
 use App\Models\Pessoa;
 use App\Models\Usuario;
 use Illuminate\Support\Facades\DB;
@@ -112,6 +114,69 @@ class AutenticacaoTest extends TestCase
         $this->post('/entrar', ['email' => 'inexistente@example.invalid', 'password' => 'incorreta'])->assertSessionHasErrors($erro);
         $usuario->update(['ativo' => false]);
         $this->post('/entrar', ['email' => 'lia@example.invalid', 'password' => 'uma-senha-segura'])->assertSessionHasErrors($erro);
+        $this->assertGuest();
+    }
+
+    public function test_login_e_logout_geram_eventos_de_auditoria(): void
+    {
+        $this->usuario();
+        $this->post('/entrar', ['email' => 'lia@example.invalid', 'password' => 'uma-senha-segura'])->assertRedirect('/admin');
+
+        $this->assertDatabaseHas('auditorias', [
+            'acao' => 'autenticacao.login.aceito',
+            'modulo' => 'autenticacao',
+            'origem' => 'web',
+        ]);
+
+        $this->post('/sair')->assertRedirect('/');
+        $this->assertDatabaseHas('auditorias', ['acao' => 'autenticacao.logout']);
+    }
+
+    public function test_login_recusado_gera_evento_sem_pii(): void
+    {
+        $this->usuario();
+        $this->post('/entrar', ['email' => 'lia@example.invalid', 'password' => 'incorreta'])->assertSessionHasErrors('email');
+
+        $auditoria = Auditoria::query()->where('acao', 'autenticacao.login.recusado')->firstOrFail();
+        $this->assertNull($auditoria->usuario_id);
+        $this->assertStringNotContainsString('lia@example.invalid', (string) json_encode($auditoria->toArray()));
+    }
+
+    public function test_falha_no_evento_de_login_aceito_nao_deixa_sessao(): void
+    {
+        $this->usuario();
+        $this->app->bind(RegistrarAuditoria::class, fn () => new class extends RegistrarAuditoria
+        {
+            public function registrar(array $dados): Auditoria
+            {
+                if (($dados['acao'] ?? null) === 'autenticacao.login.aceito') {
+                    throw new \RuntimeException('falha simulada');
+                }
+
+                return parent::registrar($dados);
+            }
+        });
+
+        $this->post('/entrar', ['email' => 'lia@example.invalid', 'password' => 'uma-senha-segura'])->assertSessionHasErrors('email');
+        $this->assertGuest();
+    }
+
+    public function test_falha_no_evento_de_logout_ainda_invalida_sessao(): void
+    {
+        $usuario = $this->usuario();
+        $this->app->bind(RegistrarAuditoria::class, fn () => new class extends RegistrarAuditoria
+        {
+            public function registrar(array $dados): Auditoria
+            {
+                if (($dados['acao'] ?? null) === 'autenticacao.logout') {
+                    throw new \RuntimeException('falha simulada');
+                }
+
+                return parent::registrar($dados);
+            }
+        });
+
+        $this->actingAs($usuario)->post('/sair')->assertRedirect('/')->assertSessionHas('aviso');
         $this->assertGuest();
     }
 }

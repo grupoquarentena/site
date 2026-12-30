@@ -4,12 +4,44 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 
 | Tabela | Coluna | Tipo | Nulo |
 |---|---|---|---|
+| auditorias | id | bigint | NO |
+| auditorias | usuario_id | bigint | YES |
+| auditorias | ator_tipo | character varying | NO |
+| auditorias | ator_referencia | character varying | YES |
+| auditorias | correlacao_id | uuid | NO |
+| auditorias | origem | character varying | NO |
+| auditorias | ip_origem | character varying | YES |
+| auditorias | user_agent | text | YES |
+| auditorias | modulo | character varying | NO |
+| auditorias | justificativa | text | YES |
+| auditorias | tipo_acesso | character varying | YES |
+| auditorias | acao | character varying | NO |
+| auditorias | entidade | character varying | YES |
+| auditorias | entidade_id | character varying | YES |
+| auditorias | antes_redigido | jsonb | YES |
+| auditorias | depois_redigido | jsonb | YES |
+| auditorias | ocorrido_em | timestamp with time zone | NO |
 | cache | key | character varying | NO |
 | cache | value | text | NO |
 | cache | expiration | integer | NO |
 | cache_locks | key | character varying | NO |
 | cache_locks | owner | character varying | NO |
 | cache_locks | expiration | integer | NO |
+| designacoes_servico | id | bigint | NO |
+| designacoes_servico | pessoa_id | bigint | NO |
+| designacoes_servico | encargo_id | bigint | NO |
+| designacoes_servico | inicio | timestamp with time zone | NO |
+| designacoes_servico | termino | timestamp with time zone | NO |
+| designacoes_servico | status | character varying | NO |
+| designacoes_servico | created_at | timestamp with time zone | YES |
+| designacoes_servico | updated_at | timestamp with time zone | YES |
+| encargos | id | bigint | NO |
+| encargos | codigo | character varying | NO |
+| encargos | nome | character varying | NO |
+| encargos | tipo | character varying | YES |
+| encargos | ativo | boolean | NO |
+| encargos | created_at | timestamp with time zone | YES |
+| encargos | updated_at | timestamp with time zone | YES |
 | failed_jobs | id | bigint | NO |
 | failed_jobs | uuid | character varying | NO |
 | failed_jobs | connection | text | NO |
@@ -17,6 +49,18 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | failed_jobs | payload | text | NO |
 | failed_jobs | exception | text | NO |
 | failed_jobs | failed_at | timestamp with time zone | NO |
+| inicializacoes | id | bigint | NO |
+| inicializacoes | instalacao_id | character varying | NO |
+| inicializacoes | singleton | boolean | NO |
+| inicializacoes | prova_id | character varying | NO |
+| inicializacoes | consumida_em | timestamp with time zone | NO |
+| inicializacoes | operador_id | bigint | NO |
+| inicializacoes | beneficiario_id | bigint | NO |
+| inicializacoes | designacao_id | bigint | NO |
+| inicializacoes | auditoria_id | bigint | NO |
+| inicializacoes | aprovador | character varying | NO |
+| inicializacoes | referencia | character varying | NO |
+| inicializacoes | digest | character varying | NO |
 | job_batches | id | character varying | NO |
 | job_batches | name | character varying | NO |
 | job_batches | total_jobs | integer | NO |

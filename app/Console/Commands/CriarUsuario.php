@@ -2,6 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Funcionalidades\Identidade\InicializarMesa as InicializarMesaServico;
+use App\Funcionalidades\Identidade\ProvisionamentoEncerradoException;
+use App\Models\Inicializacao;
 use App\Models\Pessoa;
 use App\Models\Usuario;
 use Illuminate\Console\Command;
@@ -63,18 +66,32 @@ class CriarUsuario extends Command
             return self::FAILURE;
         }
 
-        DB::transaction(function () use ($email, $senha, $nome, $pessoaId): void {
-            $pessoa = $pessoaId !== null
-                ? Pessoa::query()->findOrFail($pessoaId)
-                : Pessoa::query()->create(['nome_exibicao' => $nome, 'ativo' => true]);
+        try {
+            DB::transaction(function () use ($email, $senha, $nome, $pessoaId): void {
+                // Mesma serialização global do procedimento inaugural: após o consumo, o provisionamento fecha.
+                if (DB::getDriverName() === 'pgsql') {
+                    DB::select('select pg_advisory_xact_lock(?)', [InicializarMesaServico::LOCK_KEY]);
+                }
+                if (Inicializacao::query()->exists()) {
+                    throw new ProvisionamentoEncerradoException('Provisionamento encerrado após a inicialização da Mesa.');
+                }
 
-            Usuario::query()->create([
-                'pessoa_id' => $pessoa->id,
-                'email' => $email,
-                'password' => $senha,
-                'ativo' => true,
-            ]);
-        });
+                $pessoa = $pessoaId !== null
+                    ? Pessoa::query()->findOrFail($pessoaId)
+                    : Pessoa::query()->create(['nome_exibicao' => $nome, 'ativo' => true]);
+
+                Usuario::query()->create([
+                    'pessoa_id' => $pessoa->id,
+                    'email' => $email,
+                    'password' => $senha,
+                    'ativo' => true,
+                ]);
+            });
+        } catch (ProvisionamentoEncerradoException $e) {
+            $this->error($e->getMessage());
+
+            return self::FAILURE;
+        }
         $this->info('Conta pessoal criada, sem permissão institucional automática.');
 
         return self::SUCCESS;
