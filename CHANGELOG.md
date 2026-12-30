@@ -2,6 +2,11 @@
 
 Histórico sintético do projeto. Registrar mudanças relevantes na versão corrente; detalhes e evidências permanecem nas Issues, PRs e commits. **Não** criar changelogs por Story.
 
+## Não lançado — Implementação da plataforma v2 (Epic 1+)
+
+- **Story 1.1 (#46):** implementa `mesa:inicializar` (prova independente Ed25519 D1, reautenticação por senha oculta + token de uso único, Policy, confirmação), tabelas `encargos`, `designacoes_servico`, `auditorias` (append-only) e `inicializacoes` com CHECKs/UNIQUEs e triggers anti-mutação; estado da instalação fora do PostgreSQL com HMAC; D2 (`Vigencia`/`UtcDatetime`); trilha de login/logout; fechamento de `usuario:criar` após o consumo e lock global.
+- Testes: 63 SQLite (3 skip) e 66 PostgreSQL; Pint/PHPStan PASS; snapshot e `docs/banco/db.md` regenerados. QA e revisão independentes (gemini-web2api-go + herdr GPT-6.3-Astra) triados no Review Triage Log da Story (riscos residuais registrados: proteção DDL/owner e independência do aprovador).
+
 ## Não lançado — Identidade visual: logo oficial e preservação dos CDR (Issue #30)
 
 - **Decisão (30/12/2026, Issue #30):** a logo oficial do Grupo QuarenteNA é a **variante amarela** (`Logo do QuarenteNA final amarelo.cdr`), padrão aprovado em reunião de serviço desde 2020 — preservar a identidade oficial original, sem mudanças. As variantes `azul e branco` e `final BA` e as conversões/raster não são aprovadas para uso.

@@ -2,9 +2,9 @@
 title: 'Registrar a primeira designação da Mesa com autoria auditável'
 type: 'feature'
 created: '2026-12-30'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: []
 ---
 
@@ -129,5 +129,11 @@ Matriz principal — RF-ACESSO-001 AC-13 · RF-ACESSO-002 AC-13 · RF-ACESSO-005
 - `./scripts/testar.sh --postgres` — 65 testes PASS (212 assertions), incluindo triggers de imutabilidade, constraints e unicidade.
 - `./scripts/banco-atualizar.sh` — snapshot e catálogo regenerados após `./scripts/artisan.sh migrate --force`.
 - `git diff --check` — saída zero.
+
+## Retrospectiva (Story 1.1)
+
+- **Funcionou:** D1 (Ed25519 + JSON canônico), estado externo com HMAC/`flock` e transação única com lock global + rollback; QA/revisão independentes acharam lacunas reais (HMAC, token de reautenticação, janela estrita, revalidação de pessoa) que foram corrigidas antes do merge.
+- **A melhorar:** rodar QA/revisão com o diff congelado (os subagentes executaram testes em paralelo e colidiram no `postgres_test`); incluir desde o início um ensaio de concorrência real (duas conexões PostgreSQL) e a segregação de privilégios DDL; evitar prometer no AC o que depende de infraestrutura externa sem registrá-lo como gate operacional.
+- **Ações (open):** (1) ensaio de concorrência com duas conexões e privilégios separados (Epic 14/operação); (2) aprovador independente com vínculo institucional verificável (evoluir D1 quando a instituição definir identidade do aprovador).
 
 
