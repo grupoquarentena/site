@@ -6,7 +6,7 @@ Histórico sintético do projeto. Registrar mudanças relevantes na versão corr
 
 - Runtime revalidado no node hermes (Linux) a partir do clone canônico `~/github/grupoquarentena/site` em `dev`: imagem de desenvolvimento construída, PostgreSQL 17 e volumes criados (`--inicializar`), `testar.sh` e `testar.sh --postgres` com 32 testes aprovados em ambas as bases e MCP do Laravel Boost respondendo (10 ferramentas).
 - `instalar.sh --preparar` interrompe em `composer audit --locked` por avisos publicados após o lockfile (novembro/dezembro de 2026, 16 pacotes); lockfile não alterado — correção depende de atualização autorizada em branch própria. A APP_KEY inicial foi gerada pelo comando equivalente do script.
-- GitHub Pages legacy (`main:/`) segue ativo e bloqueia a promoção #38: a desativação via API falhou porque a conta tem permissão de escrita, sem administração do repositório; pendente de ação de administrador.
+- GitHub Pages legacy (`main:/`) desativado em 30/12/2026 pela conta administradora do repositório (origem do branch definida como `None`): a API `repos/grupoquarentena/site/pages` e a URL pública retornam 404; a promoção #38 fica destravada. A tentativa anterior via API, com a conta `cirinho` (permissão de escrita), havia retornado 404 por falta de administração.
 - Documentação de continuidade atualizada (README e Issue #36) para o node hermes; limpeza das branches obsoletas `chore/issue-33-fundacao-laravel` e `bmad/issue-35-epics-stories-sprint` (local e remota) e dos worktrees órfãos do nó Windows; `opencode.json` local criado com o MCP `laravel-boost`.
 
 ## Não lançado — Planejamento pós-fundação (Issue #35)
