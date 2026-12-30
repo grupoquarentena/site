@@ -4,12 +4,14 @@ namespace App\Console\Commands;
 
 use App\Funcionalidades\Identidade\InicializarMesa as InicializarMesaServico;
 use App\Funcionalidades\Identidade\ProvisionamentoEncerradoException;
+use App\Funcionalidades\Identidade\RegistrarAuditoria;
 use App\Models\Inicializacao;
 use App\Models\Pessoa;
 use App\Models\Usuario;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 class CriarUsuario extends Command
 {
@@ -17,7 +19,7 @@ class CriarUsuario extends Command
 
     protected $description = 'Cria conta humana vinculada a pessoa, sem permissão de encargo automática';
 
-    public function handle(): int
+    public function handle(RegistrarAuditoria $auditoria): int
     {
         $email = mb_strtolower(trim((string) $this->argument('email')));
         $opcaoPessoa = $this->option('pessoa');
@@ -94,6 +96,18 @@ class CriarUsuario extends Command
                 ]);
             });
         } catch (ProvisionamentoEncerradoException $e) {
+            try {
+                $auditoria->registrar([
+                    'ator_tipo' => 'sistema',
+                    'correlacao_id' => (string) Str::uuid(),
+                    'origem' => 'console',
+                    'modulo' => 'identidade',
+                    'acao' => 'usuario.criacao.recusada',
+                    'justificativa' => $e->getMessage(),
+                ]);
+            } catch (\Throwable) {
+                // A recusa não depende da trilha.
+            }
             $this->error($e->getMessage());
 
             return self::FAILURE;

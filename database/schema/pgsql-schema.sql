@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict 4HTndTchGffO57Ps9CPq900AdhsE1DgfFokmMSVs8k9ZagxrRhjxY019GRBFZkZ
+\restrict CnvhHJuYg4zlkwGr9Nern65znKfH6G1JKvDeqbFlfRJAbZGORwJqgOxCnOUmht6
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -353,7 +353,13 @@ CREATE TABLE public.pessoas (
     ativo boolean DEFAULT true NOT NULL,
     notas_restritas text,
     created_at timestamp(0) with time zone,
-    updated_at timestamp(0) with time zone
+    updated_at timestamp(0) with time zone,
+    telefone_cipher text,
+    email_cipher text,
+    estado character varying(2),
+    pais character varying(60),
+    revisao bigint DEFAULT '1'::bigint NOT NULL,
+    CONSTRAINT pessoas_revisao_check CHECK ((revisao >= 1))
 );
 
 
@@ -402,7 +408,11 @@ CREATE TABLE public.usuarios (
     ativo boolean DEFAULT true NOT NULL,
     remember_token character varying(100),
     created_at timestamp(0) with time zone,
-    updated_at timestamp(0) with time zone
+    updated_at timestamp(0) with time zone,
+    versao_autenticacao bigint DEFAULT '1'::bigint NOT NULL,
+    revisao bigint DEFAULT '1'::bigint NOT NULL,
+    CONSTRAINT usuarios_revisao_check CHECK ((revisao >= 1)),
+    CONSTRAINT usuarios_versao_autenticacao_check CHECK ((versao_autenticacao >= 1))
 );
 
 
@@ -831,13 +841,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 4HTndTchGffO57Ps9CPq900AdhsE1DgfFokmMSVs8k9ZagxrRhjxY019GRBFZkZ
+\unrestrict CnvhHJuYg4zlkwGr9Nern65znKfH6G1JKvDeqbFlfRJAbZGORwJqgOxCnOUmht6
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict Ma6nfVUP5zsBgSOGEjrDgmqpa4i7FbElfDa37ra36w49aNxz7tVhDXj2didkj5f
+\restrict oYwzSPAfAZ3mKSSJ8WQ90UHdKpT7OChsWqP9anybbNCO2Cjtcf3fI6ZXRFqAsuD
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -863,6 +873,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 2	2026_10_20_000002_create_usuarios_table	1
 3	2026_10_20_000003_create_laravel_runtime_tables	1
 4	2026_12_30_000001_inicializar_mesa	2
+5	2026_12_30_000002_proteger_pessoas	3
 \.
 
 
@@ -870,11 +881,11 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 4, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 5, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict Ma6nfVUP5zsBgSOGEjrDgmqpa4i7FbElfDa37ra36w49aNxz7tVhDXj2didkj5f
+\unrestrict oYwzSPAfAZ3mKSSJ8WQ90UHdKpT7OChsWqP9anybbNCO2Cjtcf3fI6ZXRFqAsuD

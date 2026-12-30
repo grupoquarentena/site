@@ -13,6 +13,7 @@ use App\Models\Usuario;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\ExigePostgres;
 use Tests\Support\ProvaSintetica;
 use Tests\TestCase;
 
@@ -21,6 +22,8 @@ use Tests\TestCase;
  */
 class InicializarMesaPostgresTest extends TestCase
 {
+    use ExigePostgres;
+
     private string $dir;
 
     private Usuario $operador;
@@ -30,9 +33,6 @@ class InicializarMesaPostgresTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        if (DB::getDriverName() !== 'pgsql') {
-            $this->markTestSkipped('Requer PostgreSQL (use ./scripts/testar.sh --postgres).');
-        }
         $this->dir = storage_path('framework/testing/estado-'.Str::random(8));
         ProvaSintetica::configurar($this->dir);
         ProvaSintetica::prepararEstado($this->dir);
@@ -89,6 +89,9 @@ class InicializarMesaPostgresTest extends TestCase
 
     public function test_trilha_e_marca_sao_imutaveis_por_sql_direto(): void
     {
+        if (! $this->exigirPostgres()) {
+            return;
+        }
         $this->inicializar();
         $this->assertSame(1, Inicializacao::query()->count());
         $this->assertGreaterThan(0, Auditoria::query()->count());
@@ -117,6 +120,9 @@ class InicializarMesaPostgresTest extends TestCase
 
     public function test_constraints_de_dominio_sao_efetivas_no_postgres(): void
     {
+        if (! $this->exigirPostgres()) {
+            return;
+        }
         $encargo = Encargo::query()->create(['codigo' => 'CG', 'nome' => 'Coordenador Geral', 'tipo' => 'mesa', 'ativo' => true]);
 
         try {
@@ -148,6 +154,9 @@ class InicializarMesaPostgresTest extends TestCase
 
     public function test_unicidade_da_marca_impede_segunda_insercao(): void
     {
+        if (! $this->exigirPostgres()) {
+            return;
+        }
         $this->inicializar();
         $original = Inicializacao::query()->firstOrFail();
 

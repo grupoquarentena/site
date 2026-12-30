@@ -91,6 +91,11 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | pessoas | notas_restritas | text | YES |
 | pessoas | created_at | timestamp with time zone | YES |
 | pessoas | updated_at | timestamp with time zone | YES |
+| pessoas | telefone_cipher | text | YES |
+| pessoas | email_cipher | text | YES |
+| pessoas | estado | character varying | YES |
+| pessoas | pais | character varying | YES |
+| pessoas | revisao | bigint | NO |
 | sessions | id | character varying | NO |
 | sessions | user_id | bigint | YES |
 | sessions | ip_address | character varying | YES |
@@ -105,3 +110,5 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | usuarios | remember_token | character varying | YES |
 | usuarios | created_at | timestamp with time zone | YES |
 | usuarios | updated_at | timestamp with time zone | YES |
+| usuarios | versao_autenticacao | bigint | NO |
+| usuarios | revisao | bigint | NO |
