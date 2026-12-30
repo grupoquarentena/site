@@ -5,9 +5,14 @@ Histórico sintético do projeto. Registrar mudanças relevantes na versão corr
 ## Não lançado — Migração do ambiente para o node hermes (Issue #36)
 
 - Runtime revalidado no node hermes (Linux) a partir do clone canônico `~/github/grupoquarentena/site` em `dev`: imagem de desenvolvimento construída, PostgreSQL 17 e volumes criados (`--inicializar`), `testar.sh` e `testar.sh --postgres` com 32 testes aprovados em ambas as bases e MCP do Laravel Boost respondendo (10 ferramentas).
-- `instalar.sh --preparar` interrompe em `composer audit --locked` por avisos publicados após o lockfile (novembro/dezembro de 2026, 16 pacotes); lockfile não alterado — correção depende de atualização autorizada em branch própria. A APP_KEY inicial foi gerada pelo comando equivalente do script.
+- `instalar.sh --preparar` interrompe em `composer audit --locked` por avisos publicados após o lockfile (novembro/dezembro de 2026, 16 pacotes); lockfile não alterado — correção feita na Issue #40. A APP_KEY inicial foi gerada pelo comando equivalente do script.
 - GitHub Pages legacy (`main:/`) desativado em 30/12/2026 pela conta administradora do repositório (origem do branch definida como `None`): a API `repos/grupoquarentena/site/pages` e a URL pública retornam 404; a promoção #38 fica destravada. A tentativa anterior via API, com a conta `cirinho` (permissão de escrita), havia retornado 404 por falta de administração.
 - Documentação de continuidade atualizada (README e Issue #36) para o node hermes; limpeza das branches obsoletas `chore/issue-33-fundacao-laravel` e `bmad/issue-35-epics-stories-sprint` (local e remota) e dos worktrees órfãos do nó Windows; `opencode.json` local criado com o MCP `laravel-boost`.
+
+## Não lançado — Atualização de dependências do Composer (Issue #40)
+
+- `composer update` no container alterou 67 entradas do lockfile (62 pacotes atualizados, 3 adicionados e 2 removidos; Laravel 13.38→13.50, Symfony 8.1→8.2, Guzzle 8.3→8.9, PHPUnit 12.5.40→12.5.52, Boost 2.10.3→2.11.2, entre outros) e zerou o `composer audit --locked`, que falhava por 16 pacotes com avisos publicados após o lock de outubro/2026.
+- Gates locais reexecutados com o novo lock: `testar.sh` (SQLite, 32 testes/103 asserções) e `testar.sh --postgres` (32 testes/104 asserções) aprovados.
 
 ## Não lançado — Planejamento pós-fundação (Issue #35)
 
