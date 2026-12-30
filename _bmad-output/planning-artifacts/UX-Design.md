@@ -157,7 +157,7 @@ O Tunnel é um detalhe de infraestrutura: nenhum visitante precisa saber o que �
 ### Identidade e diretrizes
 
 
-O site provisório e o planejamento antigo oferecem uma direção útil (azul profundo, branco e amarelo), mas **o site BMAD antigo nunca foi publicado**. A direção abaixo é **proposta de design**, não uma identidade visual homologada. A marca e o conteúdo oficial de NA precisam de conferência editorial do grupo.
+O site provisório e o planejamento antigo oferecem uma direção útil (azul profundo, branco e amarelo), mas **o site BMAD antigo nunca foi publicado**. A direção abaixo é **proposta de design**; a **identidade visual oficial foi homologada em 30/12/2026** (#30 — ver §3). A marca e o conteúdo oficial de NA seguem sujeitos a conferência editorial do grupo.
 
 
 | Token proposto | Valor ilustrativo | Finalidade | Observação |

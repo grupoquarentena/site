@@ -602,6 +602,8 @@ Referências de seção são para [Arquitetura.md](Arquitetura.md); não são no
 - `UX-DR62` (complementos): RSG com período bimestral livre, métricas do banco, texto complementar, conferência, prévia/PDF e arquivo referenciado.
 - `UX-DR63` (§2/complementos): migração exclusivamente offline/CLI com IA assistiva, relatório de reconciliação e revisão humana, sem menu/tela de lotes no admin.
 
+> **Decisão 30/12/2026 (#30):** os critérios UX-DR6…9 foram atendidos com a aceitação registrada do SVG **híbrido** (3 bitmaps do CDR em `logo.svg`); arte homologada e integrada em `public/` — ver `UX-Design.md` §3.
+
 ## Baseline técnica e lacunas de implementação
 
 Esta classificação não estima porcentagem funcional. “Parcial” significa algum suporte existente, não requisito integralmente aceito. Resultados de execução são os históricos da #33, não testes reexecutados na #35.
