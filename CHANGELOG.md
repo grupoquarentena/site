@@ -2,6 +2,12 @@
 
 Histórico sintético do projeto. Registrar mudanças relevantes na versão corrente; detalhes e evidências permanecem nas Issues, PRs e commits. **Não** criar changelogs por Story.
 
+## Não lançado — Identidade visual: logo oficial e preservação dos CDR (Issue #30)
+
+- **Decisão (30/12/2026, Issue #30):** a logo oficial do Grupo QuarenteNA é a **variante amarela** (`Logo do QuarenteNA final amarelo.cdr`), padrão aprovado em reunião de serviço desde 2020 — preservar a identidade oficial original, sem mudanças. As variantes `azul e branco` e `final BA` e as conversões/raster não são aprovadas para uso.
+- Os três CDR originais foram versionados em `assets/brand/source/` no commit `8e806b9` (branch `docs/issue-30-logo-oficial`) e removidos do estado atual no commit seguinte; recuperar por `git show 8e806b9:"assets/brand/source/<arquivo>"`. Referência registrada em `UX-Design.md` §3, `epics.md` e Issue #30.
+- Pendente: arte final da logo oficial (SVG vetorial, PNG 1024/512/256/128/64 e favicon); o favicon atual corta o letreiro/asas — revisão em andamento.
+
 ## Não lançado — Arquivos de Story e contexto de implementação (Issue #43)
 
 - Gerados os 101 arquivos de Story (`_bmad-output/implementation-artifacts/<story_key>.md`) e os 15 `epic-N-context.md` a partir dos detalhes canônicos `epics/epic-01..15.md` com o codex `gpt-6.3-astra` (low): formato `spec-template` (`route: dispatch`, Intent/Boundaries/I-O/Code Map/Tasks & Acceptance com todos os ACs canônicos/Verification/Implementation Notes), endereço `app/Funcionalidades/` + `app/Models/`, `./scripts/banco-atualizar.sh` + `docs/banco/db.md`, compatibilidade com `phpunit.xml`; decisões D1/D2 e política por classe da #36 refletidas e gates abertos preservados.

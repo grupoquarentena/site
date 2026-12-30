@@ -183,7 +183,7 @@ O site provisório e o planejamento antigo oferecem uma direção útil (azul pr
 ### Identidade visual homologada e arquivos de origem
 
 
-A marca existente do Grupo QuarenteNA **deve ser preservada**: escudo, ave/águia, asas, azul predominante, amarelo e lettering conforme os originais CorelDRAW. As variantes fornecidas (`final BA`, `final amarelo`, `azul e branco`) são fontes de design; o screenshot é referência visual, **não arte-final vetorial**. Não propor um rebranding que substitua o símbolo do grupo. Aplicar a marca sobre fundo compatível e ajustar a paleta e espaçamentos do site **ao logotipo**, não o inverso.
+A marca oficial do Grupo QuarenteNA é a **variante amarela** (`Logo do QuarenteNA final amarelo.cdr`), padrão do grupo aprovado em reunião de serviço desde 2020: escudo, ave/águia, asas, azul, amarelo e lettering conforme essa arte. **Decisão registrada em 30/12/2026 (Issue #30):** preservar a identidade oficial original, sem mudanças; **não são aprovadas para uso** as variantes `azul e branco` e `final BA` nem as conversões/raster (`*-previa-raster.svg`, `*-original-preview.png`, `logo-bahia-conversao-vetorial-REVISAR.svg`) — quando existirem, podem ser reproduzidas apenas como referência técnica. Não propor rebranding. Aplicar a marca sobre fundo compatível e ajustar a paleta e espaçamentos do site **ao logotipo**, não o inverso.
 
 
 | Entrega de branding | Origem | Verificação indispensável |
@@ -195,10 +195,10 @@ A marca existente do Grupo QuarenteNA **deve ser preservada**: escudo, ave/águi
 | Uso no site/painel | Logo aprovada | Header desktop/mobile, login, rodapé e OpenGraph |
 
 
-**Nota de produção:** a importação automática dos CDR neste ambiente distorceu parte do texto, provavelmente por substituição de fontes. Os derivados entregues são **pré-visualizações técnicas**, não uma substituição fiel homologada do original. O SVG final deve ser revisado/corrigido em editor vetorial antes de publicação.
+**Nota de produção:** a importação automática dos CDR neste ambiente distorceu parte do texto, provavelmente por substituição de fontes. Os derivados entregues são **pré-visualizações técnicas**, não uma substituição fiel homologada do original. O SVG final deve ser revisado/corrigido em editor vetorial antes de publicação. Os três CDR originais foram preservados no histórico do Git no commit **8e806b9** (`assets/brand/source/`) e removidos do estado atual no commit seguinte (binários); recuperar com `git show 8e806b9:"assets/brand/source/<arquivo>"` — Issue #30.
 
 
-**Arquivos de marca gerados:** `QuarenteNA-Marca/originais/` preserva os CDR; `png/` utiliza a prévia *incorporada dentro do próprio CDR* (aparência mais fiel do que exportação automática com fontes substituídas); `svg/*-previa-raster.svg` é **container SVG de PNG e não arte vetorial editável**; `svg/logo-bahia-conversao-vetorial-REVISAR.svg` contém conversão para vetores, mas **a tipografia precisa ser corrigida**; `favicon/` traz ICO e PNG pequenos provisórios. Esses ativos devem passar por homologação visual antes de integrar `public/` da aplicação.
+**Arquivos de marca (estado em 30/12/2026):** os CDR originais ficam no histórico do Git (commit `8e806b9`, `assets/brand/source/`; ver Issue #30) e não no estado atual. Derivados provisórios em `tmp/marca/` (não versionados): `png/` usa a prévia incorporada no CDR (256×181/128×90, não é arte final), `svg/*-previa-raster.svg` é container SVG de PNG e não vetor editável, `svg/logo-bahia-conversao-vetorial-REVISAR.svg` (variante BA, não aprovada) tem tipografia a corrigir, `favicon/` é provisório e corta o lettering/asas. Só a variante **amarela** é oficial; a arte final (SVG vetorial, PNG 1024/512/256/128/64 e favicon) precisa ser homologada antes de integrar `public/`.
 
 
 ### Comparação entre as duas superfícies
