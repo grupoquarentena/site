@@ -299,8 +299,9 @@ class ManterPessoaTest extends TestCase
             'nome_exibicao' => 'Pessoa Notas',
             'notas_restritas' => 'tentativa de escrita',
             'revisao' => 1,
-        ])->assertRedirect();
+        ])->assertSessionHasErrors('notas_restritas');
         $this->assertSame('Anotação sigilosa XYZ', $pessoa->fresh()->notas_restritas);
+        $this->assertSame(1, $pessoa->fresh()->revisao);
     }
 
     public function test_leitura_de_contato_registra_evento_sem_valores(): void

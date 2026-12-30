@@ -4,6 +4,7 @@ Histórico sintético do projeto. Registrar mudanças relevantes na versão corr
 
 ## Não lançado — Implementação da plataforma v2 (Epic 1+)
 
+- **Story 1.2 (#48):** busca normalizada de pessoas sem expor contatos; cadastro sem login com confirmação de busca emitida pelo servidor (token vinculado a termo/lista/operador), revisão otimista sob lock, inativação com motivo e confirmação de perda (própria pessoa/última autoridade CG/SG), invalidação de sessões por `versao_autenticacao`/`remember_token` com middleware fail-closed, Policy CG/SG revalidada na transação, leitura de contato auditada sem valores (falha → 503), contatos cifrados e `notas_restritas` proibida no payload.
 - **Story 1.1 (#46):** implementa `mesa:inicializar` (prova independente Ed25519 D1, reautenticação por senha oculta + token de uso único, Policy, confirmação), tabelas `encargos`, `designacoes_servico`, `auditorias` (append-only) e `inicializacoes` com CHECKs/UNIQUEs e triggers anti-mutação; estado da instalação fora do PostgreSQL com HMAC; D2 (`Vigencia`/`UtcDatetime`); trilha de login/logout; fechamento de `usuario:criar` após o consumo e lock global.
 - Testes: 63 SQLite (3 skip) e 66 PostgreSQL; Pint/PHPStan PASS; snapshot e `docs/banco/db.md` regenerados. QA e revisão independentes (gemini-web2api-go + herdr GPT-6.3-Astra) triados no Review Triage Log da Story (riscos residuais registrados: proteção DDL/owner e independência do aprovador).
 

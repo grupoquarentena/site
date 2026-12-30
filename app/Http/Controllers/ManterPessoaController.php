@@ -37,7 +37,7 @@ class ManterPessoaController extends Controller
         $novo = $request->boolean('novo') && $termo !== '';
         $buscaToken = $termo === ''
             ? null
-            : $this->confirmacaoBusca->emitir($termo, $resultados->pluck('id')->map(fn ($id) => (int) $id)->all());
+            : $this->confirmacaoBusca->emitir($termo, $resultados->pluck('id')->map(fn ($id) => (int) $id)->all(), $this->ator($request)->getKey());
 
         return view('admin.pessoas.index', [
             'termo' => $termo,
@@ -58,6 +58,7 @@ class ManterPessoaController extends Controller
             'pais' => ['nullable', 'string', 'max:60'],
             'termo_busca' => ['nullable', 'string', 'max:150'],
             'busca_token' => ['nullable', 'string', 'max:64'],
+            'notas_restritas' => ['prohibited'],
         ]);
 
         try {
@@ -100,6 +101,7 @@ class ManterPessoaController extends Controller
             'revisao' => ['required', 'integer', 'min:1'],
             'motivo' => ['nullable', 'string', 'max:500'],
             'confirmo_perda' => ['nullable', 'boolean'],
+            'notas_restritas' => ['prohibited'],
         ]);
 
         try {

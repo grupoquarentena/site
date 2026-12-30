@@ -2,9 +2,9 @@
 title: 'Encontrar e manter pessoas sem criar logins desnecessários'
 type: 'feature'
 created: '2026-12-30'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: []
 ---
 
@@ -92,11 +92,28 @@ Matriz principal — RF-ACESSO-004 AC-01–03/05 · RF-ACESSO-009 AC-04 · RF-AC
 
 ## Implementation Notes
 
+- Migration `2026_12_30_000002_proteger_pessoas`: colunas cifradas/estado/pais/revisao em `pessoas`, `versao_autenticacao`/`revisao` em `usuarios`, CHECKs no PostgreSQL e backfill de `nome_busca`.
+- `NomeBusca` (NFKD sem diacríticos + colapso de espaços + casefold) e fallback para `nome_busca` nulo; projeção restrita a colunas seguras (sem contatos/notas).
+- `ConfirmacaoBusca`: token de uso único (10 min) vinculado ao termo, à lista exata de IDs semelhantes e ao operador; cadastro revalida a lista no momento do commit.
+- `ManterPessoa`: cadastro sem conta, revisão otimista sob `lockForUpdate`, revalidação de autoridade CG/SG na transação, inativação com motivo (confirmação de perda para própria pessoa/última autoridade), trilha sem PII (flags/revisão); `InvalidarAutenticacao` incrementa `versao_autenticacao` e limpa `remember_token`.
+- `LeituraSensivel`: `pessoa.contato.revelado` antes de exibir contatos; falha → 503 sem entrega.
+- Rotas `/admin/pessoas` (GET/POST/GET{id}/PATCH) com `PessoaPolicy` e negativa `pessoa.acesso.negado` sanitizada; `notas_restritas` `prohibited`; views Blade com CSRF e escape.
+- `UsuarioAtivo` compara `auth_versao` da sessão (fail-closed) e login grava a versão; `usuario:criar` registra `usuario.criacao.recusada`.
+
 ## Spec Change Log
+
+- Normalização de busca usa NFKD sem diacríticos (mais permissiva que NFKC) para que "JOAO" encontre "João"; a identidade continua sendo o ID estável, sem fusão de homônimos.
 
 ## Review Triage Log
 
+- QA independente (carbon/neon CONCERNS; hydrogen FAIL por colisão de execuções concorrentes no PostgreSQL; reexecução isolada passou) → corrigidos: middleware fail-closed para sessões sem `auth_versao`; confirmação de busca por token vinculado ao servidor (termo/ids/operador, uso único, revalidação da lista), removida a confiança no booleano; revalidação de autoridade sob lock; nome/motivo retirados da trilha (motivo truncado a 200); testes de sessão sem versão, token forjado/lista alterada e autoridade revogada. Pendências assumidas: corrida real entre duas conexões PostgreSQL e ensaio de acessibilidade em dispositivo/leitor.
+- Revisão independente (18 modelos gemini-web2api-go: 16 CONCERNS, 1 FAIL, 1 sem veredito legível; herdr GPT-6.3-Astra low: CONCERNS) → corrigidos: busca projeta só colunas seguras; `notas_restritas` rejeitada (`prohibited`); token de busca vinculado ao operador; motivo truncado na trilha; docs (Arquitetura/CHANGELOG) atualizados. Não adotado: vínculo do token ao ID de sessão (inviável de forma estável no cliente de testes HTTP sem cookie jar; vínculo ao operador + termo + IDs mantido); anônimo continua redirecionado pelo middleware antes do controller (negativa registrada apenas para autenticados).
+
 ## Verification
+
+- `./scripts/testar.sh` — Pint PASS, PHPStan PASS, 86 testes PASS (291 assertions), exit 0.
+- `./scripts/testar.sh --postgres` — 86 testes PASS (306 assertions) em schema direct e snapshot, exit 0.
+- `./scripts/banco-atualizar.sh` — snapshot e catálogo regenerados; `git diff --check` ok.
 
 **Commands:**
 - `./scripts/banco-atualizar.sh` -- saída zero, snapshot e catálogo reproduzíveis no PostgreSQL migrado, sem dados de negócio.

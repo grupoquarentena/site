@@ -30,6 +30,7 @@ class ManterPessoa
         $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $normalizado).'%';
 
         return Pessoa::query()
+            ->select(['id', 'nome_exibicao', 'nome_busca', 'ativo', 'revisao'])
             ->where(function ($q) use ($like): void {
                 $q->whereRaw("nome_busca LIKE ? ESCAPE '\\'", [$like])
                     ->orWhere(function ($q2) use ($like): void {
@@ -58,7 +59,7 @@ class ManterPessoa
         if ($tokenBusca === '') {
             throw new SemelhancaNaoConfirmadaException('É obrigatório buscar antes de cadastrar e confirmar que nenhum semelhante corresponde à pessoa.');
         }
-        $confirmacao = $this->confirmacaoBusca->resgatar($tokenBusca);
+        $confirmacao = $this->confirmacaoBusca->resgatar($tokenBusca, $ator->getKey());
         $idsAtuais = $this->buscar($confirmacao['termo'], 50)->pluck('id')->map(fn ($id) => (int) $id)->sort()->implode(',');
         if ($idsAtuais !== $confirmacao['ids']) {
             throw new SemelhancaNaoConfirmadaException('A lista de semelhantes mudou desde a busca. Refaça a busca antes de cadastrar.');
@@ -159,7 +160,7 @@ class ManterPessoa
                 'origem' => 'web',
                 'modulo' => 'identidade',
                 'acao' => $inativando ? 'pessoa.inativada' : 'pessoa.actualizada',
-                'justificativa' => $inativando ? trim((string) $motivo) : null,
+                'justificativa' => $inativando ? mb_substr(trim((string) $motivo), 0, 200) : null,
                 'entidade' => 'pessoas',
                 'entidade_id' => (string) $pessoa->getKey(),
                 'antes' => $antes,
