@@ -2,6 +2,13 @@
 
 Histórico sintético do projeto. Registrar mudanças relevantes na versão corrente; detalhes e evidências permanecem nas Issues, PRs e commits. **Não** criar changelogs por Story.
 
+## Não lançado — Migração do ambiente para o node hermes (Issue #36)
+
+- Runtime revalidado no node hermes (Linux) a partir do clone canônico `~/github/grupoquarentena/site` em `dev`: imagem de desenvolvimento construída, PostgreSQL 17 e volumes criados (`--inicializar`), `testar.sh` e `testar.sh --postgres` com 32 testes aprovados em ambas as bases e MCP do Laravel Boost respondendo (10 ferramentas).
+- `instalar.sh --preparar` interrompe em `composer audit --locked` por avisos publicados após o lockfile (novembro/dezembro de 2026, 16 pacotes); lockfile não alterado — correção depende de atualização autorizada em branch própria. A APP_KEY inicial foi gerada pelo comando equivalente do script.
+- GitHub Pages legacy (`main:/`) segue ativo e bloqueia a promoção #38: a desativação via API falhou porque a conta tem permissão de escrita, sem administração do repositório; pendente de ação de administrador.
+- Documentação de continuidade atualizada (README e Issue #36) para o node hermes; limpeza das branches obsoletas `chore/issue-33-fundacao-laravel` e `bmad/issue-35-epics-stories-sprint` (local e remota) e dos worktrees órfãos do nó Windows; `opencode.json` local criado com o MCP `laravel-boost`.
+
 ## Não lançado — Planejamento pós-fundação (Issue #35)
 
 - Encerrada a elaboração documental: responsável aprovou os Epics 6–15 em 24/10/2026, totalizando 15 Epics/101 Stories/483 AC/236 RF com planejamento condicionado. Conciliados PRD/Arquitetura e avisos vigentes, sem alterar corpos das Stories; validação formal permanece CONCERNS/draft pelos gates abertos, sem sprint, build, runtime homologado ou deploy. Integração por PR para dev e promoção específica para main autorizadas separadamente, sem mudança permanente da governança.
