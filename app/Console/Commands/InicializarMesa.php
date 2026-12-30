@@ -6,6 +6,8 @@ use App\Funcionalidades\Identidade\EstadoInstalacaoException;
 use App\Funcionalidades\Identidade\InicializacaoRecusadaException;
 use App\Funcionalidades\Identidade\InicializarMesa as InicializarMesaServico;
 use App\Funcionalidades\Identidade\ProvaInvalidaException;
+use App\Funcionalidades\Identidade\Reautenticacao;
+use App\Funcionalidades\Identidade\ReautenticacaoRecusadaException;
 use App\Funcionalidades\Identidade\RegistrarAuditoria;
 use App\Models\Inicializacao;
 use App\Models\Pessoa;
@@ -13,7 +15,6 @@ use App\Models\Usuario;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -95,14 +96,10 @@ class InicializarMesa extends Command
         }
 
         $senha = (string) $this->secret('Senha do operador (reautenticação)');
-        if ($senha === '' || ! Hash::check($senha, (string) $operador->password)) {
-            $this->registrar($auditoria, $correlacao, $operador->id, 'mesa.reautenticacao.recusada', 'Senha ausente ou incorreta.');
-            $this->error('Reautenticação recusada.');
-
-            return self::FAILURE;
-        }
-        if (! $operador->ativo || ! $operador->pessoa?->ativo) {
-            $this->registrar($auditoria, $correlacao, $operador->id, 'mesa.reautenticacao.recusada', 'Operador ou pessoa inativos.');
+        try {
+            $tokenReauth = app(Reautenticacao::class)->emitir($operador, $senha);
+        } catch (ReautenticacaoRecusadaException) {
+            $this->registrar($auditoria, $correlacao, $operador->id, 'mesa.reautenticacao.recusada', 'Senha ausente ou incorreta, ou operador inativo.');
             $this->error('Reautenticação recusada.');
 
             return self::FAILURE;
@@ -132,8 +129,9 @@ class InicializarMesa extends Command
                 'termino' => $termino,
                 'motivo' => $motivo,
                 'prova' => $conteudoProva,
+                'token' => $tokenReauth,
             ]);
-        } catch (ProvaInvalidaException|InicializacaoRecusadaException|EstadoInstalacaoException $e) {
+        } catch (ProvaInvalidaException|InicializacaoRecusadaException|EstadoInstalacaoException|ReautenticacaoRecusadaException $e) {
             $this->error($e->getMessage());
 
             return self::FAILURE;
@@ -162,8 +160,9 @@ class InicializarMesa extends Command
     {
         try {
             $auditoria->registrar([
-                'usuario_id' => $usuarioId,
-                'ator_tipo' => $usuarioId !== null ? 'usuario' : 'sistema',
+                'usuario_id' => null,
+                'ator_tipo' => 'sistema',
+                'ator_referencia' => $usuarioId !== null ? 'operador_alegado:'.$usuarioId : null,
                 'correlacao_id' => $correlacao,
                 'origem' => 'console',
                 'modulo' => 'identidade',

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Funcionalidades\Identidade\InicializarMesa;
+use App\Funcionalidades\Identidade\Reautenticacao;
 use App\Models\Auditoria;
 use App\Models\DesignacaoServico;
 use App\Models\Encargo;
@@ -82,6 +83,7 @@ class InicializarMesaPostgresTest extends TestCase
             'termino' => '2027-05-31',
             'motivo' => 'Teste sintético da primeira designação',
             'prova' => $prova,
+            'token' => app(Reautenticacao::class)->emitir($this->operador, 'senha-de-teste-exemplo'),
         ]);
     }
 

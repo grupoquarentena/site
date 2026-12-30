@@ -8,6 +8,8 @@ use App\Funcionalidades\Identidade\EstadoInstalacaoException;
 use App\Funcionalidades\Identidade\InicializacaoRecusadaException;
 use App\Funcionalidades\Identidade\InicializarMesa;
 use App\Funcionalidades\Identidade\ProvaInvalidaException;
+use App\Funcionalidades\Identidade\Reautenticacao;
+use App\Funcionalidades\Identidade\ReautenticacaoRecusadaException;
 use App\Funcionalidades\Identidade\RegistrarAuditoria;
 use App\Models\Auditoria;
 use App\Models\DesignacaoServico;
@@ -83,6 +85,7 @@ class InicializarMesaTest extends TestCase
             'termino' => '2027-05-31',
             'motivo' => self::MOTIVO,
             'prova' => $prova,
+            'token' => app(Reautenticacao::class)->emitir($this->operador, 'senha-de-teste-exemplo'),
         ];
     }
 
@@ -375,7 +378,14 @@ class InicializarMesaTest extends TestCase
     {
         $this->operador->update(['ativo' => false]);
         $arquivo = $this->dir.'/prova.json';
-        file_put_contents($arquivo, $this->entrada()['prova']);
+        file_put_contents($arquivo, ProvaSintetica::prova([
+            'operador_id' => $this->operador->id,
+            'beneficiario_id' => $this->beneficiario->id,
+            'encargo' => 'CG',
+            'inicio' => '2026-12-01',
+            'termino' => '2027-05-31',
+            'motivo' => self::MOTIVO,
+        ]));
 
         $this->artisan('mesa:inicializar', [
             '--operador' => (string) $this->operador->id,
@@ -411,6 +421,20 @@ class InicializarMesaTest extends TestCase
             'termino' => '2027-05-31',
             'motivo' => self::MOTIVO,
             'prova' => $prova,
+            'token' => app(Reautenticacao::class)->emitir($this->operador, 'senha-de-teste-exemplo'),
         ]);
+    }
+
+    public function test_servico_exige_token_de_reautenticacao(): void
+    {
+        $entrada = $this->entrada();
+        $entrada['token'] = 'token-invalido';
+
+        $this->expectException(ReautenticacaoRecusadaException::class);
+        try {
+            app(InicializarMesa::class)->executar($entrada);
+        } finally {
+            $this->assertSame(0, DesignacaoServico::query()->count());
+        }
     }
 }

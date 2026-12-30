@@ -175,12 +175,19 @@ class EstadoInstalacao
     private function escreverNo($fp, array $dados): void
     {
         $dados['hmac'] = $this->assinatura($dados);
-        ftruncate($fp, 0);
+        $conteudo = json_encode($dados, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        if (! ftruncate($fp, 0)) {
+            throw new EstadoInstalacaoException('Falha ao truncar a evidência da instalação.');
+        }
         rewind($fp);
-        fwrite($fp, json_encode($dados, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
-        fflush($fp);
-        if (function_exists('fsync')) {
-            fsync($fp);
+        if (fwrite($fp, $conteudo) !== strlen($conteudo)) {
+            throw new EstadoInstalacaoException('Falha ao gravar a evidência da instalação.');
+        }
+        if (! fflush($fp)) {
+            throw new EstadoInstalacaoException('Falha ao sincronizar a evidência da instalação.');
+        }
+        if (function_exists('fsync') && ! fsync($fp)) {
+            throw new EstadoInstalacaoException('Falha ao sincronizar a evidência da instalação.');
         }
     }
 

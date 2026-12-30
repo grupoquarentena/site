@@ -26,10 +26,11 @@ class InicializarMesa
     public function __construct(
         private readonly VerificarProva $verificarProva,
         private readonly RegistrarAuditoria $auditoria,
+        private readonly Reautenticacao $reautenticacao,
     ) {}
 
     /**
-     * @param  array{operador_id: int, beneficiario_id: int, encargo: string, inicio: string, termino: string, motivo: string, prova: string}  $entrada
+     * @param  array{operador_id: int, beneficiario_id: int, encargo: string, inicio: string, termino: string, motivo: string, prova: string, token: string}  $entrada
      */
     public function executar(array $entrada): ResultadoInicializacao
     {
@@ -37,9 +38,10 @@ class InicializarMesa
         $operador = Usuario::query()->find($entrada['operador_id']);
 
         try {
+            $this->reautenticacao->consumir($entrada['token'], $entrada['operador_id']);
             $prova = $this->verificarProva->verificar($entrada['prova']);
             $this->conferirEntrada($entrada, $prova, $operador);
-        } catch (ProvaInvalidaException $e) {
+        } catch (ProvaInvalidaException|ReautenticacaoRecusadaException $e) {
             $this->registrarRecusa('mesa.inicializacao.recusada', $e->getMessage(), $operador?->id, $correlacao);
 
             throw $e;
@@ -85,6 +87,10 @@ class InicializarMesa
             }
             if (! $beneficiario instanceof Pessoa || ! $beneficiario->ativo) {
                 throw new InicializacaoRecusadaException('Beneficiário inexistente ou inativo.');
+            }
+            $contaBeneficiario = Usuario::query()->where('pessoa_id', $beneficiario->id)->first();
+            if (! $contaBeneficiario instanceof Usuario || ! $contaBeneficiario->ativo) {
+                throw new InicializacaoRecusadaException('Beneficiário sem conta pessoal ativa.');
             }
 
             $encargo = Encargo::query()->where('codigo', $prova->encargo)->lockForUpdate()->first();
@@ -160,10 +166,18 @@ class InicializarMesa
             DB::commit();
             $resultado = new ResultadoInicializacao($designacao->id, $inicializacao->id, $auditoria->id, $correlacao);
         } catch (Throwable $e) {
+            $rollbackConfirmado = false;
             if (DB::transactionLevel() > 0) {
-                DB::rollBack();
+                try {
+                    DB::rollBack();
+                    $rollbackConfirmado = true;
+                } catch (Throwable) {
+                    $rollbackConfirmado = false;
+                }
+            } else {
+                $rollbackConfirmado = true;
             }
-            if ($reserva !== null) {
+            if ($reserva !== null && $rollbackConfirmado) {
                 try {
                     $estado->liberarReserva($reserva);
                 } catch (Throwable) {
@@ -186,7 +200,7 @@ class InicializarMesa
     }
 
     /**
-     * @param  array{operador_id: int, beneficiario_id: int, encargo: string, inicio: string, termino: string, motivo: string, prova: string}  $entrada
+     * @param  array{operador_id: int, beneficiario_id: int, encargo: string, inicio: string, termino: string, motivo: string, prova: string, token: string}  $entrada
      */
     private function conferirEntrada(array $entrada, ProvaVerificada $prova, ?Usuario $operador): void
     {
@@ -220,8 +234,9 @@ class InicializarMesa
     {
         try {
             $this->auditoria->registrar([
-                'usuario_id' => $usuarioId,
-                'ator_tipo' => $usuarioId !== null ? 'usuario' : 'sistema',
+                'usuario_id' => null,
+                'ator_tipo' => 'sistema',
+                'ator_referencia' => $usuarioId !== null ? 'operador_alegado:'.$usuarioId : null,
                 'correlacao_id' => $correlacao,
                 'origem' => 'console',
                 'modulo' => 'identidade',

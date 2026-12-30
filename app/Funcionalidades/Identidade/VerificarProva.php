@@ -72,9 +72,13 @@ class VerificarProva
             throw new ProvaInvalidaException('Prova destinada a outra instalação.');
         }
 
+        $formato = '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/';
+        if (! preg_match($formato, $dados['valido_de']) || ! preg_match($formato, $dados['valido_ate'])) {
+            throw new ProvaInvalidaException('Janela de validade inválida.');
+        }
         try {
-            $validoDe = CarbonImmutable::parse($dados['valido_de'])->utc();
-            $validoAte = CarbonImmutable::parse($dados['valido_ate'])->utc();
+            $validoDe = CarbonImmutable::instance(new \DateTimeImmutable($dados['valido_de']))->utc();
+            $validoAte = CarbonImmutable::instance(new \DateTimeImmutable($dados['valido_ate']))->utc();
         } catch (\Throwable) {
             throw new ProvaInvalidaException('Janela de validade inválida.');
         }

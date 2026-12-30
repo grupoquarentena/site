@@ -109,14 +109,25 @@ Matriz principal — RF-ACESSO-001 AC-13 · RF-ACESSO-002 AC-13 · RF-ACESSO-005
 
 ## Implementation Notes
 
+- Migration `2026_12_30_000001_inicializar_mesa` cria `encargos`, `designacoes_servico` (CHECK status/intervalo), `auditorias` (append-only), `inicializacoes` (`instalacao_id` UNIQUE, `singleton` UNIQUE+CHECK, `prova_id` UNIQUE, `designacao_id` UNIQUE, `digest`). Em PostgreSQL: triggers `quarentena_bloqueia_mutacao` (BEFORE UPDATE/DELETE/TRUNCATE) em `auditorias` e `inicializacoes` e `REVOKE UPDATE, DELETE, TRUNCATE ... FROM PUBLIC`; em SQLite triggers equivalentes para os testes.
+- D1: `App\Funcionalidades\Identidade\VerificarProva` valida assinatura destacada Ed25519 (JSON canônico ordenado) contra âncora pública (`config/identidade.php`), emissor, instalação, janela `valido_de`/`valido_ate` e vínculo ao período/encargo; `EstadoInstalacao` mantém evidência JSON (HMAC-SHA256 com `identidade.estado_chave`) em diretório fora do PostgreSQL (`identidade.estado_dir`), com `flock`, reserva antes do commit e confirmação após.
+- `InicializarMesa` (serviço) + comando `mesa:inicializar`: Policy `InicializacaoPolicy`, confirmação explícita, senha por `secret()` (nunca argumento/ambiente), `pg_advisory_xact_lock(2026123001)` independente de argumentos, revalidação sob `lockForUpdate` de usuário, pessoa do operador e beneficiário, reverificação da prova dentro da transação, criação mínima auditada de encargo, designação + auditoria + inclusão em `inicializacoes` na mesma transação, rollback e liberação da reserva em falha.
+- `usuario:criar`: mesmo lock global; recusa após existência de `inicializacoes`; revalida pessoa ativa sob lock.
+- D2: `App\Funcionalidades\Servico\Vigencia` (00:00 America/Bahia → UTC; término civil inclusivo vira limite exclusivo 00:00 do dia seguinte; `App\Casts\UtcDatetime` lê/grava UTC).
+- `RegistrarAuditoria` redige chaves sensíveis; `AutenticacaoController` registra `autenticacao.login.aceito` (falha encerra sessão), `autenticacao.login.recusado` e `autenticacao.logout` (falha não restaura acesso e avisa).
+- `Arquitetura.md` §4 atualizado com o registro de implementação.
+
 ## Spec Change Log
 
 ## Review Triage Log
 
+- QA independente (gemini-4-carbon/neon/hydrogen) — FAIL: (a) BLOCKER DDL/privilégios: triggers/`REVOKE` não cobrem owner/DDL; aceito residualmente dentro da fronteira declarada (superusuário/host comprometido fora; DDL completo exigiria segregação de papéis de infraestrutura) — registrado em `Arquitetura.md` §4; (b) estado externo sem integridade → **corrigido**: HMAC-SHA256 + `fsync`; (c) operador/pessoa sob lock e reverificação de prova na transação → **corrigido**; (d) `usuario:criar` revalida pessoa ativa sob lock → **corrigido**; (e) testes D2 (fronteiras/mês curto/bissexto) e rollback por falha de trilha → **adicionados**; (f) e-mail do operador não é mais impresso → **corrigido**; (g) corrida entre duas conexões PostgreSQL e privilégios separados ficam como ensaio operacional pendente (não simulado em PHPUnit single-process).
+
 ## Verification
 
-**Commands:**
-- `./scripts/banco-atualizar.sh` -- saída zero, snapshot e catálogo reproduzíveis no PostgreSQL migrado, sem dados de negócio.
-- `./scripts/testar.sh` -- saída zero na suíte Feature, incluindo matriz e regressões da fundação.
-- `./scripts/testar.sh --postgres` -- saída zero com os cenários reais de concorrência, integridade e rollback executados no banco de teste.
-- `git diff --check` -- saída zero e nenhum erro de espaços no diff.
+- `./scripts/testar.sh` — Pint PASS (61 arquivos), PHPStan PASS, 62 testes PASS / 3 skip (SQLite) — 200 assertions.
+- `./scripts/testar.sh --postgres` — 65 testes PASS (212 assertions), incluindo triggers de imutabilidade, constraints e unicidade.
+- `./scripts/banco-atualizar.sh` — snapshot e catálogo regenerados após `./scripts/artisan.sh migrate --force`.
+- `git diff --check` — saída zero.
+
+
