@@ -2,9 +2,9 @@
 title: 'Redefinir senha pessoal por recuperação administrativa auditada'
 type: 'feature'
 created: '2026-12-30'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: []
 ---
 
@@ -79,13 +79,23 @@ Matriz principal — RF-ACESSO-001 AC-02 · RF-ACESSO-003 AC-01–05 · RF-ACESS
 
 ## Implementation Notes
 
+- `RecuperacaoPolicy` registrada via `Gate::define('redefinir-senha', ...)` (CG/SG vigente); `RecuperarSenha` revalida autoridade e atividade sob lock (`travarEConfirmarVigencia` com `FOR UPDATE` nas designações).
+- Gate D3 no serviço, controller e tela (`identidade.contas_habilitadas`, default false → 503 / aviso “D3 pendente”): recuperação com nova credencial indisponível até a decisão institucional.
+- `RecuperarSenha::redefinir`: valida senha (12+ caracteres, ≤72 bytes UTF-8 inclusive multibyte; rejeita reutilizar a senha atual), motivo obrigatório, destinatário confirmado, revisão otimista (`ConflitoRevisaoException`), alvo conta/pessoa ativa; na mesma transação troca o hash, incrementa `revisao`, invalida sessões/`remember_token` (`InvalidarAutenticacao::invalidarDaPessoa` → `versao_autenticacao`) e apaga `password_reset_tokens` do e-mail; audita `senha.redefinida` (sem senha/hash/e-mail; motivo truncado em 200).
+- `RecuperarSenhaController`: rotas `/admin/recuperacao/{usuario}` (GET formulário/POST), CSRF, `papel`/`poderes` proibidos, senha nunca em flash/HTML, autorredefinição encerra a sessão atual e redireciona ao login com aviso; negativa sanitizada `recuperacao.acesso.negado`; view `admin/recuperacao/index.blade.php` com conta mascarada, explicação de que não recupera root/MFA e aviso de invalidação de sessões; link em `/admin/contas`; aviso de status no login.
+- Sem migration (reuso `usuarios(password, remember_token, revisao, versao_autenticacao)` e `password_reset_tokens`).
+
 ## Spec Change Log
+
+- D3 permanece aberto; o fluxo positivo fica desabilitado por padrão (mesmo gate de 1.3).
 
 ## Review Triage Log
 
+- QA independente (carbon/neon/hydrogen — CONCERNS): alvo inativo gerava erro no campo `motivo` → **corrigido** (erro no campo `conta`); teste de senha multibyte acima de 72 bytes → **adicionado**; confirmação do destinatário por checkbox é autodeclaração limitada (D3 aberto; fluxo bloqueado por padrão) e falha da trilha de negativa não altera a negativa → assumidos e documentados. Concorrência real entre duas conexões PostgreSQL e duas sessões persistentes independentes permanecem como ensaio operacional pendente (mesma pendência de 1.2/1.3).
+- Revisão independente (18 modelos gemini-web2api-go: 14 CONCERNS, 1 FAIL por colisão de execuções concorrentes no PG de teste, 3 sem resposta por timeout; herdr GPT-6.3-Astra low: CONCERNS) → **corrigidos**: nova senha não pode reutilizar a atual; aviso de status exibido no login; docs atualizados. Pendências assumidas: validação de reautenticação do operador por senha (o vínculo é pela sessão + Policy + revalidação de autoridade sob lock) e ensaios de concorrência/interface.
+
 ## Verification
 
-**Commands:**
-- `./scripts/testar.sh` -- saída zero na suíte Feature, incluindo matriz e regressões da fundação.
-- `./scripts/testar.sh --postgres` -- saída zero com os cenários reais de concorrência, integridade e rollback executados no banco de teste.
-- `git diff --check` -- saída zero e nenhum erro de espaços no diff.
+- `./scripts/testar.sh` — Pint PASS, PHPStan PASS, 108 testes PASS (442 assertions), exit 0.
+- `./scripts/testar.sh --postgres` — 108 testes PASS (472 assertions) em schema direct e snapshot, exit 0.
+- `git diff --check` ok.
