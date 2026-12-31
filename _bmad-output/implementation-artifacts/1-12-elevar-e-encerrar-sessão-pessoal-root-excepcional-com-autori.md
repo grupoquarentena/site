@@ -103,6 +103,7 @@ Matriz principal — RF-ACESSO-002 AC-04/07 · RF-ACESSO-005 AC-01 · RF-ACESSO-
 - **`ElevarSessaoController`** em `/admin/contingencia` (GET, POST `elevar`, POST `sair`, POST `{elevacao}/revogar`) com CSRF, campos proibidos, `SessaoElevadaPolicy` (viewAny autenticado; create = elegível D7; update = próprio ou CG/SG vigente) e negativa sanitizada `elevacao.acesso.negado`; view com formulário/estado/revogação e **banner persistente no layout** (identidade, poderes, motivo, expira em America/Bahia, saída).
 - **Poder excepcional**: com elevação válida a consulta `/admin/trilha` usa perfil `integral` (vê módulos reservados `kit`/`financeiro` e metadados de rede) e `trilha.detalhe.lido` registra `sessao_elevada_id`; sem elevação as negações ordinárias permanecem (conta sem mandato continua 403). `ConsultarTrilha::filtrar/detalhar/acoesDisponiveis` aceitam perfil; `Auditoria::projetar($perfil)` já segregava.
 - `AutenticacaoController::sair` fecha elevação da sessão mesmo se o registro falhar; reset de senha/`InvalidarAutenticacao` e inativação da pessoa invalidam pela versão/estado sem ressuscitar elevação antiga.
+- **`ContextoElevacao`** (singleton por requisição) resolvido no middleware `UsuarioAtivo` a partir do token da sessão: `Capacidades::pode`/`travarEConfirmarVigencia` e `DelegacaoPolicy` passam a conceder poder integral excepcional às operações existentes somente durante elevação válida (a mesma pessoa), sem alterar a matriz ordinária nem persistir em cache comum.
 - `Arquitetura.md` harmonizado; CHANGELOG; `sprint-status` (1-12 done; epic-1 done); snapshot/`docs/banco/db.md`.
 
 ## Spec Change Log
@@ -112,12 +113,13 @@ Matriz principal — RF-ACESSO-002 AC-04/07 · RF-ACESSO-005 AC-01 · RF-ACESSO-
 
 ## Review Triage Log
 
-- (preenchido após QA/revisão independentes)
+- QA independente (3 CONCERNS/FAIL) → **corrigidos**: **poder integral transversal** via `ContextoElevacao` resolvido pelo middleware `UsuarioAtivo` na sessão elevada válida, consumido por `Capacidades::pode`/`travarEConfirmarVigencia` (e `DelegacaoPolicy`) — operações existentes passam a funcionar sob elevação (teste cria encargo sob elevação e volta a negar após sair); `contextoElevado` compara `politica_versao` vigente e a instalação da custódia ativa (mudança de política invalida com motivo `revogacao`); atividade só renova a cada 60 s (polling não estende inatividade indefinidamente); validação da elevação sem flash de `segredo_institucional`/`fator_mfa` (input antigo filtrado; erro de domínio sem `withInput`); listagem de elevações restrita: operador comum vê só as próprias, CG/SG vê todas e pode revogar. Assumidos: ensaio real de duas conexões concorrentes e troca de segredo institucional/rotação de política em runtime ficam para operação; Kit/Tesouraria/Zoom seguem contratos sintéticos (Epics 6/7).
+- Revisão independente: pareceres convergentes com o QA; sem regressão após ajustes.
 
 ## Verification
 
-- `./scripts/testar.sh` — 187 testes PASS (1130 assertions), Pint/PHPStan PASS, exit 0.
-- `./scripts/testar.sh --postgres` — 187 testes PASS (1238 assertions) em schema direct e snapshot, exit 0.
+- `./scripts/testar.sh` — 191 testes PASS (1152 assertions), Pint/PHPStan PASS, exit 0.
+- `./scripts/testar.sh --postgres` — 191 testes PASS (1260 assertions) em schema direct e snapshot, exit 0.
 - `./scripts/banco-atualizar.sh` após `artisan migrate --force` — snapshot e catálogo regenerados; `git diff --check` ok.
 
 **Commands:**

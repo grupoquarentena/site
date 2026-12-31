@@ -2,17 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Funcionalidades\Identidade\Capacidades;
+use App\Funcionalidades\Identidade\ContextoElevacao;
 use App\Funcionalidades\Identidade\CustodiaIndisponivelException;
 use App\Funcionalidades\Identidade\ElevarSessao;
 use App\Funcionalidades\Identidade\RegistrarAuditoria;
 use App\Models\Custodia;
 use App\Models\SessaoElevada;
 use App\Models\Usuario;
+use App\Policies\SessaoElevadaPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Throwable;
@@ -38,8 +42,19 @@ class ElevarSessaoController extends Controller
             $d7Pendente = $e->getMessage();
         }
 
+        $podeVerTodas = $ator->ativo && $this->podeAdministrar($ator);
+        $ativas = SessaoElevada::query()
+            ->with('usuario.pessoa')
+            ->whereNull('encerrado_em')
+            ->when(! $podeVerTodas, fn ($q) => $q->where('usuario_id', $ator->getKey()))
+            ->orderByDesc('id')
+            ->limit(50)
+            ->get();
+
         return view('admin.contingencia.index', [
             'elevacao' => $elevacao,
+            'ativas' => $ativas,
+            'podeVerTodas' => $podeVerTodas,
             'podeElevar' => Gate::forUser($ator)->allows('create', SessaoElevada::class),
             'custodia' => $custodia,
             'd7' => $d7,
@@ -51,7 +66,8 @@ class ElevarSessaoController extends Controller
     public function elevar(Request $request): RedirectResponse
     {
         $this->autorizar($request, 'create', SessaoElevada::class);
-        $dados = $request->validate([
+        // Validação sem persistir segredo/fator no input antigo da sessão (flash).
+        $validador = Validator::make($request->all(), [
             'segredo_institucional' => ['required', 'string', 'max:200'],
             'fator_mfa' => ['required', 'string', 'max:200'],
             'justificativa' => ['required', 'string', 'max:500'],
@@ -59,6 +75,10 @@ class ElevarSessaoController extends Controller
             'papel' => ['prohibited'],
             'poderes' => ['prohibited'],
         ]);
+        if ($validador->fails()) {
+            return back()->withErrors($validador)->withInput($request->except(['segredo_institucional', 'fator_mfa']));
+        }
+        $dados = $validador->validated();
 
         // Renova o ID da sessão antes de vincular a elevação (proteção contra fixação) e cria token
         // aleatório da sessão resultante: só este contexto pessoal resolve a elevação (nunca por usuario_id).
@@ -90,7 +110,7 @@ class ElevarSessaoController extends Controller
                 default => 'segredo_institucional',
             };
 
-            return back()->withInput()->withErrors([$chave => $e->getMessage()]);
+            return back()->withErrors([$chave => $e->getMessage()]);
         }
 
         $expira = $elevacao->getAttribute('expira_em');
@@ -110,6 +130,7 @@ class ElevarSessaoController extends Controller
             $this->servico->sair($ator, $token);
         }
         $request->session()->forget('elevacao_token');
+        app(ContextoElevacao::class)->limpar();
         $request->session()->regenerate();
 
         return redirect()->route('admin.contingencia.index')->with('status', 'Elevação encerrada; login pessoal preservado.');
@@ -132,6 +153,12 @@ class ElevarSessaoController extends Controller
         }
 
         return redirect()->route('admin.contingencia.index')->with('status', 'Elevação revogada; autoridade removida imediatamente na próxima operação.');
+    }
+
+    private function podeAdministrar(Usuario $ator): bool
+    {
+        return (new SessaoElevadaPolicy(app(Capacidades::class)))
+            ->update($ator, new SessaoElevada(['usuario_id' => -1]));
     }
 
     private function ator(Request $request): Usuario

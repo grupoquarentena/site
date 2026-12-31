@@ -294,6 +294,72 @@ class ElevarSessaoTest extends TestCase
         $this->assertDatabaseHas('auditorias', ['acao' => 'elevacao.encerrada', 'usuario_id' => $adm->id]);
     }
 
+    public function test_elevacao_da_poder_integral_transversal_nas_operacoes_existentes(): void
+    {
+        $usuario = $this->conta($this->pessoa('Custodiante Poder'), 'contingencia-poder@example.invalid');
+        $this->habilitarD7($usuario);
+        $this->custodiar($usuario);
+
+        $this->actingAs($usuario)->get('/admin/encargos')->assertForbidden();
+
+        $this->post('/admin/contingencia/elevar', $this->payloadElevar())->assertRedirect();
+        $this->get('/admin/encargos')->assertOk();
+        $this->post('/admin/encargos', [
+            'codigo' => 'TST',
+            'nome' => 'Encargo sob elevacao',
+            'tipo' => 'mesa',
+            'responsabilidades' => 'Criado durante elevação excepcional',
+            'duracao_quantidade' => '1',
+            'duracao_unidade' => 'ano',
+            'decisao_ref' => 'DELIB-ELEV-1',
+            'motivo' => 'Provisionamento emergencial',
+        ])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('encargos', ['codigo' => 'TST']);
+        $this->assertDatabaseHas('auditorias', ['acao' => 'encargo.criado']);
+
+        $this->post('/admin/contingencia/sair')->assertRedirect(route('admin.contingencia.index'));
+        $this->get('/admin/encargos')->assertForbidden();
+    }
+
+    public function test_mudanca_de_politica_d7_e_de_instalacao_invalidam_elevacao(): void
+    {
+        $usuario = $this->conta($this->pessoa('Custodiante Politica'), 'contingencia-politica@example.invalid');
+        $this->habilitarD7($usuario);
+        $this->custodiar($usuario);
+        $this->actingAs($usuario)->post('/admin/contingencia/elevar', $this->payloadElevar())->assertRedirect();
+        $elevacao = SessaoElevada::query()->firstOrFail();
+
+        config(['identidade.custodia_politica_versao' => 'D7-v2']);
+        $this->get('/admin/contingencia')->assertOk()->assertDontSee('MODO ELEVADO');
+        $this->assertSame('revogacao', $elevacao->fresh()->encerrado_motivo);
+    }
+
+    public function test_segredo_e_fator_nao_vao_para_input_antigo_da_sessao(): void
+    {
+        $usuario = $this->conta($this->pessoa('Custodiante Sigilo'), 'contingencia-sigilo@example.invalid');
+        $this->habilitarD7($usuario);
+        $this->custodiar($usuario);
+
+        $this->actingAs($usuario)->post('/admin/contingencia/elevar', $this->payloadElevar(['fator_mfa' => 'FATOR-ERRADO']))
+            ->assertSessionHasErrors('fator_mfa');
+        $this->assertNull(session()->getOldInput('segredo_institucional'));
+        $this->assertNull(session()->getOldInput('fator_mfa'));
+        $this->assertStringNotContainsString('SEGREDO-INST-1', json_encode(session()->all()));
+        $this->assertStringNotContainsString('FATOR-ERRADO', json_encode(session()->all()));
+    }
+
+    public function test_listagem_de_elevacoes_restrita_ao_proprio_operador_sem_cg(): void
+    {
+        $usuario = $this->conta($this->pessoa('Custodiante Lista'), 'contingencia-lista@example.invalid');
+        $outro = $this->conta($this->pessoa('Outro Custodiante'), 'outro-lista-elev@example.invalid');
+        $this->habilitarD7($usuario, $outro);
+        $this->custodiar($usuario);
+        $this->custodiar($outro);
+        $this->actingAs($outro)->post('/admin/contingencia/elevar', $this->payloadElevar())->assertRedirect();
+
+        $this->actingAs($usuario)->get('/admin/contingencia')->assertOk()->assertDontSee('Outro Custodiante');
+    }
+
     public function test_contexto_e_vinculado_ao_token_da_sessao_e_nao_ao_usuario(): void
     {
         $usuario = $this->conta($this->pessoa('Custodiante Sessao'), 'contingencia-sessao@example.invalid');

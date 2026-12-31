@@ -32,7 +32,6 @@ class DelegacaoPolicy
         }
         $pessoaId = (int) $usuario->pessoa_id;
 
-        return $this->capacidades->temEncargoVigente($pessoaId, 'CG')
-            || $this->capacidades->temEncargoVigente($pessoaId, 'SG');
+        return $this->capacidades->pode($pessoaId, 'gestao_designacoes');
     }
 }

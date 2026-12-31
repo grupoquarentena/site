@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Funcionalidades\Identidade\ContextoElevacao;
 use App\Models\Auditoria;
 use App\Models\DesignacaoServico;
 use App\Models\Encargo;
@@ -47,6 +48,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(PermissaoUsuario::class, DelegacaoPolicy::class);
         Gate::policy(Auditoria::class, AuditoriaPolicy::class);
         Gate::policy(SessaoElevada::class, SessaoElevadaPolicy::class);
+        $this->app->singleton(ContextoElevacao::class);
         Gate::define('encerrar-mandato', [EncerramentoPolicy::class, 'encerrar']);
         Gate::define('manutencao', [ManutencaoPolicy::class, 'gerenciar']);
         Gate::define('custodia', [CustodiaPolicy::class, 'atuar']);

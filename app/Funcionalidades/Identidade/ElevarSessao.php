@@ -170,8 +170,20 @@ class ElevarSessao
             return null;
         }
         try {
-            $this->exigirD7Elevacao();
+            $d7 = $this->exigirD7Elevacao();
         } catch (CustodiaIndisponivelException) {
+            $this->encerrarRegistro($registro, 'revogacao', null);
+
+            return null;
+        }
+        if ($d7['politica'] !== (string) $registro->politica_versao) {
+            $this->encerrarRegistro($registro, 'revogacao', null);
+
+            return null;
+        }
+        try {
+            $instalacaoAtual = EstadoInstalacao::atual()->identificacao();
+        } catch (\Throwable) {
             $this->encerrarRegistro($registro, 'revogacao', null);
 
             return null;
@@ -187,7 +199,7 @@ class ElevarSessao
             return null;
         }
         $custodia = Custodia::query()->where('usuario_id', $usuario->getKey())->where('estado', 'ativa')->first();
-        if (! $custodia instanceof Custodia || (int) $custodia->versao !== (int) $registro->versao_custodia) {
+        if (! $custodia instanceof Custodia || (int) $custodia->versao !== (int) $registro->versao_custodia || $custodia->instalacao_id !== $instalacaoAtual) {
             $this->encerrarRegistro($registro, 'revogacao', null);
 
             return null;
@@ -206,8 +218,11 @@ class ElevarSessao
             return null;
         }
 
-        $registro->ultima_atividade_em = $agora;
-        $registro->save();
+        // Atividade conta em janela mínima (60 s): polling/requisições automáticas não renovam inatividade indefinidamente.
+        if (($agora->getTimestamp() - $atividade->getTimestamp()) >= 60) {
+            $registro->ultima_atividade_em = $agora;
+            $registro->save();
+        }
 
         return $registro->refresh();
     }

@@ -44,8 +44,7 @@
         <thead><tr><th>#</th><th>Operador</th><th>Aberta em</th><th>Expira em</th><th>Última atividade</th><th>Justificativa</th><th>Revogar</th></tr></thead>
         <tbody>
         @php
-            $ativas = \App\Models\SessaoElevada::query()->with('usuario.pessoa')->whereNull('encerrado_em')->orderByDesc('id')->limit(50)->get();
-            $canRevokeOthers = auth()->user() && \Illuminate\Support\Facades\Gate::forUser(auth()->user())->allows('update', new \App\Models\SessaoElevada(['usuario_id' => -1]));
+            $canRevokeOthers = $podeVerTodas;
         @endphp
         @forelse ($ativas as $ativa)
             <tr>
