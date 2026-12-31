@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-30-2026 07:26
-last_updated: 12-31-2026 13:00
+last_updated: 12-31-2026 14:30
 project: quarentena
 project_key: NOKEY
 tracking_system: file-system
@@ -55,7 +55,7 @@ development_status:
   2-2-configurar-reuniões-recorrentes-e-identificar-cada-ocorrênci: done
   2-3-escalar-a-dupla-e-alternar-fala-e-chat-com-histórico: done
   2-4-encontrar-agenda-e-acesso-à-reunião-sem-login-nem-terceiros: done
-  2-5-enviar-solicitação-geral-receber-protocolo-e-registrar-inten: ready-for-dev
+  2-5-enviar-solicitação-geral-receber-protocolo-e-registrar-inten: done
   2-6-triar-pedidos-e-registrar-decisão-encaminhamento-e-resposta: ready-for-dev
   epic-2-retrospective: optional
 

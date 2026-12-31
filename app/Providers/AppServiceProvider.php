@@ -26,6 +26,7 @@ use App\Policies\EscalaReuniaoPolicy;
 use App\Policies\InicializacaoPolicy;
 use App\Policies\ManutencaoPolicy;
 use App\Policies\PessoaPolicy;
+use App\Policies\RecepcaoPolicy;
 use App\Policies\RecuperacaoPolicy;
 use App\Policies\SessaoElevadaPolicy;
 use App\Policies\UsuarioPolicy;
@@ -63,6 +64,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('escala.substituir', fn (Usuario $usuario): bool => app(EscalaReuniaoPolicy::class)->substituir($usuario));
         Gate::define('escala.viewOcorrencia', fn (Usuario $usuario, OcorrenciaReuniao $ocorrencia): bool => app(EscalaReuniaoPolicy::class)->viewOcorrencia($usuario, $ocorrencia));
         Gate::define('escala.alternar', fn (Usuario $usuario, OcorrenciaReuniao $ocorrencia): bool => app(EscalaReuniaoPolicy::class)->alternar($usuario, $ocorrencia));
+        Gate::define('recepcao.ver', fn (Usuario $usuario): bool => app(RecepcaoPolicy::class)->ver($usuario));
+        Gate::define('recepcao.controlar', fn (Usuario $usuario): bool => app(RecepcaoPolicy::class)->controlar($usuario));
         Gate::define('encerrar-mandato', [EncerramentoPolicy::class, 'encerrar']);
         Gate::define('manutencao', [ManutencaoPolicy::class, 'gerenciar']);
         Gate::define('custodia', [CustodiaPolicy::class, 'atuar']);

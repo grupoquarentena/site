@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict ixZDQbN7GGeF77rah96WsEtUnCicPYfnHdIyxqGklPdqzcmzwG9parKevNFiiyO
+\restrict whGEm59ekSThPMBLxHaHoCtCSbkCwQbLnqoKWLWafwUDjEYaaPB9Zeq5j4jALhT
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -91,7 +91,7 @@ CREATE TABLE public.auditorias (
     depois_redigido jsonb,
     ocorrido_em timestamp(0) with time zone NOT NULL,
     sessao_elevada_id bigint,
-    CONSTRAINT auditorias_ator_tipo_check CHECK (((ator_tipo)::text = ANY ((ARRAY['usuario'::character varying, 'integracao'::character varying, 'job'::character varying, 'sistema'::character varying])::text[])))
+    CONSTRAINT auditorias_ator_tipo_check CHECK (((ator_tipo)::text = ANY ((ARRAY['usuario'::character varying, 'integracao'::character varying, 'job'::character varying, 'sistema'::character varying, 'publico'::character varying])::text[])))
 );
 
 
@@ -398,6 +398,48 @@ CREATE SEQUENCE public.escalas_reuniao_id_seq
 --
 
 ALTER SEQUENCE public.escalas_reuniao_id_seq OWNED BY public.escalas_reuniao.id;
+
+
+--
+-- Name: eventos_outbox; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.eventos_outbox (
+    id bigint NOT NULL,
+    tipo character varying(60) NOT NULL,
+    versao_contrato character varying(20) NOT NULL,
+    chave_evento character varying(128) NOT NULL,
+    solicitacao_id bigint NOT NULL,
+    ocorrido_em timestamp(0) with time zone NOT NULL,
+    correlacao character varying(64) NOT NULL,
+    categoria character varying(60) NOT NULL,
+    finalidade character varying(60) NOT NULL,
+    intencoes jsonb NOT NULL,
+    estado character varying(20) DEFAULT 'pendente'::character varying NOT NULL,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone,
+    CONSTRAINT outbox_estado_check CHECK (((estado)::text = 'pendente'::text)),
+    CONSTRAINT outbox_intencoes_check CHECK (((jsonb_typeof(intencoes) = 'array'::text) AND (jsonb_array_length(intencoes) = 2) AND (((intencoes -> 0) ->> 'papel'::text) = 'CG'::text) AND (((intencoes -> 1) ->> 'papel'::text) = 'SG'::text) AND (COALESCE(((intencoes -> 0) ->> 'chave'::text), ''::text) <> ''::text) AND (COALESCE(((intencoes -> 1) ->> 'chave'::text), ''::text) <> ''::text) AND (((intencoes -> 0) ->> 'chave'::text) <> ((intencoes -> 1) ->> 'chave'::text))))
+);
+
+
+--
+-- Name: eventos_outbox_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.eventos_outbox_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: eventos_outbox_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.eventos_outbox_id_seq OWNED BY public.eventos_outbox.id;
 
 
 --
@@ -950,6 +992,52 @@ ALTER SEQUENCE public.sessoes_elevadas_id_seq OWNED BY public.sessoes_elevadas.i
 
 
 --
+-- Name: solicitacoes_atendimento; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.solicitacoes_atendimento (
+    id bigint NOT NULL,
+    protocolo character varying(40) NOT NULL,
+    categoria character varying(60) NOT NULL,
+    assunto_cifrado text,
+    relato_cifrado text NOT NULL,
+    contato_cifrado text,
+    chave_ref character varying(100) NOT NULL,
+    contexto_protegido character varying(64) NOT NULL,
+    submissao_protegida character varying(64) NOT NULL,
+    identidade_operacao_protegida text NOT NULL,
+    estado character varying(20) DEFAULT 'recebida'::character varying NOT NULL,
+    versao bigint DEFAULT '1'::bigint NOT NULL,
+    correlacao character varying(64) NOT NULL,
+    recebida_em timestamp(0) with time zone NOT NULL,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone,
+    CONSTRAINT solicitacoes_estado_check CHECK (((estado)::text = 'recebida'::text)),
+    CONSTRAINT solicitacoes_relato_check CHECK ((relato_cifrado <> ''::text)),
+    CONSTRAINT solicitacoes_versao_check CHECK ((versao >= 1))
+);
+
+
+--
+-- Name: solicitacoes_atendimento_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.solicitacoes_atendimento_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: solicitacoes_atendimento_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.solicitacoes_atendimento_id_seq OWNED BY public.solicitacoes_atendimento.id;
+
+
+--
 -- Name: tipos_reuniao; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1076,6 +1164,13 @@ ALTER TABLE ONLY public.escalas_reuniao ALTER COLUMN id SET DEFAULT nextval('pub
 
 
 --
+-- Name: eventos_outbox id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.eventos_outbox ALTER COLUMN id SET DEFAULT nextval('public.eventos_outbox_id_seq'::regclass);
+
+
+--
 -- Name: failed_jobs id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1164,6 +1259,13 @@ ALTER TABLE ONLY public.reunioes ALTER COLUMN id SET DEFAULT nextval('public.reu
 --
 
 ALTER TABLE ONLY public.sessoes_elevadas ALTER COLUMN id SET DEFAULT nextval('public.sessoes_elevadas_id_seq'::regclass);
+
+
+--
+-- Name: solicitacoes_atendimento id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.solicitacoes_atendimento ALTER COLUMN id SET DEFAULT nextval('public.solicitacoes_atendimento_id_seq'::regclass);
 
 
 --
@@ -1274,6 +1376,30 @@ ALTER TABLE ONLY public.encargos
 
 ALTER TABLE ONLY public.escalas_reuniao
     ADD CONSTRAINT escalas_reuniao_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: eventos_outbox eventos_outbox_chave_evento_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.eventos_outbox
+    ADD CONSTRAINT eventos_outbox_chave_evento_unique UNIQUE (chave_evento);
+
+
+--
+-- Name: eventos_outbox eventos_outbox_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.eventos_outbox
+    ADD CONSTRAINT eventos_outbox_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: eventos_outbox eventos_outbox_solicitacao_tipo_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.eventos_outbox
+    ADD CONSTRAINT eventos_outbox_solicitacao_tipo_unique UNIQUE (solicitacao_id, tipo);
 
 
 --
@@ -1474,6 +1600,30 @@ ALTER TABLE ONLY public.sessoes_elevadas
 
 ALTER TABLE ONLY public.sessoes_elevadas
     ADD CONSTRAINT sessoes_elevadas_sessao_id_unique UNIQUE (sessao_id);
+
+
+--
+-- Name: solicitacoes_atendimento solicitacoes_atendimento_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.solicitacoes_atendimento
+    ADD CONSTRAINT solicitacoes_atendimento_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: solicitacoes_atendimento solicitacoes_atendimento_protocolo_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.solicitacoes_atendimento
+    ADD CONSTRAINT solicitacoes_atendimento_protocolo_unique UNIQUE (protocolo);
+
+
+--
+-- Name: solicitacoes_atendimento solicitacoes_contexto_submissao_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.solicitacoes_atendimento
+    ADD CONSTRAINT solicitacoes_contexto_submissao_unique UNIQUE (contexto_protegido, submissao_protegida);
 
 
 --
@@ -1843,6 +1993,14 @@ ALTER TABLE ONLY public.escalas_reuniao
 
 
 --
+-- Name: eventos_outbox eventos_outbox_solicitacao_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.eventos_outbox
+    ADD CONSTRAINT eventos_outbox_solicitacao_id_foreign FOREIGN KEY (solicitacao_id) REFERENCES public.solicitacoes_atendimento(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: horarios_reuniao horarios_reuniao_encargo_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1990,13 +2148,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict ixZDQbN7GGeF77rah96WsEtUnCicPYfnHdIyxqGklPdqzcmzwG9parKevNFiiyO
+\unrestrict whGEm59ekSThPMBLxHaHoCtCSbkCwQbLnqoKWLWafwUDjEYaaPB9Zeq5j4jALhT
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict OVAP48TLMhXcgPSscvLB5zhOgUPy2gmn957fw52PuGVwXogOTLoxNf5hWKnmFbd
+\restrict JonBfbTaHYeGxPPwaIQs4PjqR86nc7QHghBVVC9R8n2xuM4hRgB3V8gL1KmiZYs
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -2039,6 +2197,9 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 19	2026_12_31_000016_versoes_na_ocorrencia	17
 20	2026_12_31_000017_escala	18
 21	2026_12_31_000018_integridade_escala	19
+22	2026_12_31_000019_recepcao	20
+23	2026_12_31_000020_ator_publico_auditoria	21
+24	2026_12_31_000021_reforcar_intencoes_outbox	22
 \.
 
 
@@ -2046,11 +2207,11 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 21, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 24, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict OVAP48TLMhXcgPSscvLB5zhOgUPy2gmn957fw52PuGVwXogOTLoxNf5hWKnmFbd
+\unrestrict JonBfbTaHYeGxPPwaIQs4PjqR86nc7QHghBVVC9R8n2xuM4hRgB3V8gL1KmiZYs

@@ -14,10 +14,14 @@ use App\Http\Controllers\GerirContaController;
 use App\Http\Controllers\ManterEncargoController;
 use App\Http\Controllers\ManterPessoaController;
 use App\Http\Controllers\PortalController;
+use App\Http\Controllers\RecepcaoController;
 use App\Http\Controllers\RecuperarSenhaController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PortalController::class, 'index'])->name('publico.inicio');
+
+Route::get('/fale-conosco', [RecepcaoController::class, 'form'])->name('publico.faleconosco');
+Route::post('/fale-conosco', [RecepcaoController::class, 'store'])->name('publico.faleconosco.enviar');
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/entrar', [AutenticacaoController::class, 'form'])->name('entrar.form');
@@ -73,6 +77,8 @@ Route::middleware(['auth', 'usuario.ativo'])->group(function (): void {
     Route::post('/admin/contingencia/sair', [ElevarSessaoController::class, 'sair'])->name('admin.contingencia.sair');
     Route::post('/admin/contingencia/{elevacao}/revogar', [ElevarSessaoController::class, 'revogar'])->whereNumber('elevacao')->name('admin.contingencia.revogar');
 
+    Route::get('/admin/atendimento/recepcao', [RecepcaoController::class, 'adminIndex'])->name('admin.recepcao.index');
+    Route::put('/admin/atendimento/recepcao', [RecepcaoController::class, 'adminUpdate'])->name('admin.recepcao.update');
     Route::get('/admin/configuracao', [ConfiguracaoController::class, 'index'])->name('admin.configuracao.index');
     Route::put('/admin/configuracao', [ConfiguracaoController::class, 'update'])->name('admin.configuracao.update');
     Route::post('/admin/configuracao/referencias', [ConfiguracaoController::class, 'storeReferencia'])->name('admin.configuracao.referencias.store');
