@@ -116,3 +116,7 @@ Matriz principal — RF-ACESSO-005 AC-01/06 · RF-ACESSO-007 AC-02/03 · RF-ACES
 - `./scripts/testar.sh` — 130 testes PASS (607 assertions), Pint/PHPStan PASS, exit 0.
 - `./scripts/testar.sh --postgres` — 130 testes PASS (653 assertions) em schema direct e snapshot, exit 0.
 - `./scripts/banco-atualizar.sh` após `artisan migrate --force` — snapshot e catálogo regenerados; `git diff --check` ok.
+## Retrospectiva (Story 1.6)
+
+- **Funcionou:** D2 na vigência das designações (limite exclusivo UTC derivado do término civil), bloqueio de sobreposição por encargo como regra segura diante de D4 aberto, substituição explícita via `substitui_id`, encerramento preservando o término previsto com `encerrada_em`, matriz de capacidades por código estável e vagas derivadas sem linha VAGO.
+- **A melhorar:** provar concorrência real entre duas conexões PostgreSQL e considerar constraint de exclusão (`EXCLUDE USING gist`) quando D4 fechar; exibir capacidades e confirmação explícita na tela (AC-07); definir suplência/acumulação/reativação com D4.
