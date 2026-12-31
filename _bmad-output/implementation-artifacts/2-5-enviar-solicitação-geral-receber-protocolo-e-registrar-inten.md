@@ -131,3 +131,8 @@ CL-05 — 4.8 consome o evento de 2.5 via 4.2 após commit. Revalidar flags, aut
 - `./scripts/testar.sh` -- suíte Feature verde, incluindo RecepcaoTest e regressões de autenticação.
 - `./scripts/testar.sh --postgres` -- RecepcaoPostgresTest executado sem falhas nem omissões de concorrência.
 - `git diff --check` -- saída vazia e código zero.
+
+## Retrospectiva (Story 2.5)
+
+- **Funcionou:** protocolo exibido somente após commit com tudo (solicitação cifrada + outbox + trilha) na mesma transação; replay idempotente por contexto anônimo de sessão + chave de submissão HMAC (mesmo protocolo/evento, divergência conflita, outro visitante não recupera); outbox com chave estável e duas intenções distintas CG/SG garantidas também por CHECK PostgreSQL reforçado (papeis em ordem, chaves distintas não vazias); conteúdo sensível fora de listas/trilha/log/flash/HTML; trilha pública sem IP/UA; Cache-Control no-store; gate desligado por padrão com habilitação auditada e POST desabilitado 503; rate limit; admin somente metadados sanitizados.
+- **A melhorar:** gates E2-K/finalidade/antiabuso/chaves e parâmetros 03/11 seguem abertos (recepção real desligada; nada real coletado); avisos privados reais a CG/SG ficam para 4.8/4.2 (RF-ATENDIMENTO-001 parcial); E14-recuperação aberto; disputa real entre duas conexões não exercida no teste PG; triagem/caixa completa e resposta ao solicitante ficam para 2.6 e integrações posteriores.
