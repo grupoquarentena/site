@@ -356,7 +356,7 @@ class ManterPessoaTest extends TestCase
     private function seedInicializacaoConsumida(): void
     {
         $pessoa = $this->pessoa('Pessoa Base');
-        $encargo = Encargo::query()->create(['codigo' => 'CG', 'nome' => 'Coordenador Geral', 'tipo' => 'mesa', 'ativo' => true]);
+        $encargo = Encargo::query()->firstOrCreate(['codigo' => 'CG'], ['nome' => 'Coordenador Geral', 'tipo' => 'mesa', 'ativo' => true]);
         $designacao = DesignacaoServico::query()->create([
             'pessoa_id' => $pessoa->id,
             'encargo_id' => $encargo->id,

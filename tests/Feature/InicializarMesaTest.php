@@ -347,6 +347,7 @@ class InicializarMesaTest extends TestCase
 
     public function test_rollback_por_falha_na_trilha_nao_concede_nem_consome(): void
     {
+        $encargosAntes = Encargo::query()->count();
         $this->app->bind(RegistrarAuditoria::class, fn () => new class extends RegistrarAuditoria
         {
             public function registrar(array $dados): Auditoria
@@ -368,7 +369,7 @@ class InicializarMesaTest extends TestCase
 
         $this->assertSame(0, DesignacaoServico::query()->count());
         $this->assertSame(0, Inicializacao::query()->count());
-        $this->assertSame(0, Encargo::query()->count());
+        $this->assertSame($encargosAntes, Encargo::query()->count());
         $estado = EstadoInstalacao::atual()->ler();
         $this->assertFalse($estado['inicializada']);
         $this->assertArrayNotHasKey('reserva', $estado);

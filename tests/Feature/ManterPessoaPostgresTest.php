@@ -32,7 +32,7 @@ class ManterPessoaPostgresTest extends TestCase
             'password' => 'uma-senha-segura',
             'ativo' => true,
         ]);
-        $encargo = Encargo::query()->create(['codigo' => 'CG', 'nome' => 'Coordenador Geral', 'tipo' => 'mesa', 'ativo' => true]);
+        $encargo = Encargo::query()->firstOrCreate(['codigo' => 'CG'], ['nome' => 'Coordenador Geral', 'tipo' => 'mesa', 'ativo' => true]);
         DesignacaoServico::query()->create([
             'pessoa_id' => $gestora->id,
             'encargo_id' => $encargo->id,

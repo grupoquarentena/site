@@ -8,6 +8,9 @@
     @can('viewAny', App\Models\Pessoa::class)
         <p><a href="{{ route('admin.pessoas.index') }}">Pessoas</a> — buscar, cadastrar e manter pessoas sem criar logins desnecessários.</p>
     @endcan
+    @can('viewAny', App\Models\Encargo::class)
+        <p><a href="{{ route('admin.encargos.index') }}">Encargos</a> — catálogo institucional de encargos, responsabilidades e duração civil.</p>
+    @endcan
     @can('viewAny', App\Models\Usuario::class)
         <p><a href="{{ route('admin.contas.index') }}">Contas pessoais</a> — criar, ativar e desativar contas vinculadas sem poderes implícitos.</p>
     @endcan
