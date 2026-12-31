@@ -113,3 +113,7 @@ Matriz principal — RF-SERVIDORES-001 AC-01–05 · RF-SERVIDORES-003 AC-01–0
 - `./scripts/testar.sh` — 117 testes PASS (507 assertions), Pint/PHPStan PASS, exit 0.
 - `./scripts/testar.sh --postgres` — 117 testes PASS (548 assertions) em schema direct e snapshot, exit 0.
 - `./scripts/banco-atualizar.sh` após `artisan migrate --force` — snapshot e catálogo regenerados; `git diff --check` ok.
+## Retrospectiva (Story 1.5)
+
+- **Funcionou:** duração civil D2 (quantidade+unidade) substituindo `duracao_dias`; catálogo seed idempotente reaproveitado por migration e testes; revisão sob lock e bloqueio de inativação de encargo em uso; defaults de criação no modelo para caminhos legados após NOT NULL.
+- **A melhorar:** o snapshot do schema não carrega dados de seed — testes de catálogo precisam chamar `CatalogoEncargos::garantir()`; validar `decisao_ref` contra um registro institucional real (parâmetro 02) e criar ensaio de concorrência real.
