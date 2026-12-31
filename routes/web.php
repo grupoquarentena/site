@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AutenticacaoController;
+use App\Http\Controllers\ConciliarMandatosController;
 use App\Http\Controllers\DesignarTitularController;
 use App\Http\Controllers\EncerrarMandatoController;
 use App\Http\Controllers\GerirContaController;
@@ -45,4 +46,11 @@ Route::middleware(['auth', 'usuario.ativo'])->group(function (): void {
 
     Route::get('/admin/encerramentos/{designacao}', [EncerrarMandatoController::class, 'form'])->name('admin.encerramentos.form');
     Route::post('/admin/encerramentos/{designacao}', [EncerrarMandatoController::class, 'store'])->name('admin.encerramentos.store');
+
+    Route::get('/admin/manutencao', [ConciliarMandatosController::class, 'index'])->name('admin.manutencao.index');
+    Route::post('/admin/manutencao/confirmacoes', [ConciliarMandatosController::class, 'storeConfirmacao'])->name('admin.manutencao.confirmacoes.store');
+    Route::post('/admin/manutencao/executar', [ConciliarMandatosController::class, 'executar'])->name('admin.manutencao.executar');
+    Route::patch('/admin/manutencao/regras/{regra}', [ConciliarMandatosController::class, 'patchRegra'])->name('admin.manutencao.regras.update');
+    Route::post('/admin/manutencao/{confirmacao}/cancelar', [ConciliarMandatosController::class, 'cancelar'])->name('admin.manutencao.cancelar');
+    Route::post('/admin/manutencao/{confirmacao}/reprocessar', [ConciliarMandatosController::class, 'reprocessar'])->name('admin.manutencao.reprocessar');
 });

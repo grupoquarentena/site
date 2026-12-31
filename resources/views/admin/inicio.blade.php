@@ -8,6 +8,9 @@
     @can('viewAny', App\Models\Pessoa::class)
         <p><a href="{{ route('admin.pessoas.index') }}">Pessoas</a> — buscar, cadastrar e manter pessoas sem criar logins desnecessários.</p>
     @endcan
+    @can('manutencao')
+        <p><a href="{{ route('admin.manutencao.index') }}">Manutenção</a> — concluir mandatos vencidos e registrar confirmações institucionais (D5).</p>
+    @endcan
     @can('viewAny', App\Models\DesignacaoServico::class)
         <p><a href="{{ route('admin.designacoes.index') }}">Designações</a> — designar titulares, consultar vagas e histórico de mandatos.</p>
     @endcan

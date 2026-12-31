@@ -2,9 +2,9 @@
 title: 'Conciliar términos e aplicar consequências de fatos confirmados sem duplicação'
 type: 'feature'
 created: '2026-12-30'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: []
 ---
 
@@ -91,11 +91,27 @@ Matriz principal — RF-ACESSO-011 AC-01/02 · RF-AUDITORIA-001 AC-01/03–06 ·
 
 ## Implementation Notes
 
+- Migration `2026_12_30_000008_registrar_confirmacoes`: `regras_servico` (`chave` única, `habilitada` default false, `revisao`, `autor_id`) e `confirmacoes_servico` (`designacao_id`, `regra_id`, `versao_regra`, `confirmador_ref`, `registrado_por_usuario_id`, `motivo`, `referencia`, `correlacao_id`, `estado`, `revisao`, `processado_em`), CHECKs de estado/revisão/versão e **índice único parcial** `(designacao_id, regra_id, versao_regra) WHERE estado='aplicada'` no PostgreSQL; regra `destituicao_duas_faltas_recaida` criada **desabilitada**.
+- `ConciliarMandatos` (serviço): conclusão de vencidos por término (D2) via `EncerrarMandato::encerrarPorSistema` (ator técnico `job`/`job:conciliar-mandatos`, sem usuário fictício; `efetivo_em` = fronteira prevista e `registrado_em` = execução tardia); confirmações vinculadas à designação e versão da regra, exigindo regra habilitada com decisão registrada, **autoridade confirmadora D5 homologada** (`identidade.confirmadores_d5`, default vazio ⇒ nenhuma aceita) e distinta do registrador (**autoconfirmação negada**), referência restrita mínima e motivo; aplicação idempotente com revalidação sob lock (regra habilitada/revisão = versão da confirmação, designação ativa e não vencida), obsoletas canceladas sem efeito, cancelamento só de pendentes; falha de trilha reverte tentativa e retomada aplica uma única vez.
+- `EncerrarMandato::encerrarPorSistema` reutiliza a transição com ator `job`, mantendo separados confirmador institucional, operador registrador e executor; `ConciliarMandatosJob` (ShouldQueue, 3 tentativas) chama `concluirVencidos` + `processarPendentes` e está agendado a cada 5 min em `routes/console.php` (`withoutOverlapping`); após registrar confirmação o job é despachado com `afterCommit` e confirmações sem dispatch são recuperáveis por `POST /admin/manutencao/executar` ou `/{confirmacao}/reprocessar`.
+- `ManutencaoPolicy` (gate `manutencao`, CG/SG vigente) com negativa sanitizada `manutencao.acesso.negado`; `ConciliarMandatosController` em `/admin/manutencao` (GET, POST `confirmacoes`, PATCH `regras/{regra}`, POST `executar`, POST `{confirmacao}/cancelar`, POST `{confirmacao}/reprocessar`) com CSRF, `papel`/`poderes` proibidos, erros por campo; view `admin/manutencao/index.blade.php` e link no painel. Capacidades negam por data em cada operação mesmo com scheduler parado (cache não concede poder).
+- `Arquitetura.md` §6.4 harmonizado com o dicionário/invariantes de confirmação e processamento tardio.
+
 ## Spec Change Log
+
+- D5 permanece aberto: autoridades confirmadoras são uma lista homologada vazia por padrão; sem homologação a confirmação é negada. A regra inicia desabilitada e habilitação exige decisão institucional registrada e ciência.
+- Worker/scheduler permanecem a homologar no runtime antes de efeitos reais; a solução usa o scheduler Laravel existente, sem Redis nem outbox obrigatório — confirmação sem dispatch é recuperável pelo mecanismo autorizado (AC-05/AC-07).
 
 ## Review Triage Log
 
+- QA independente (carbon/hydrogen/neon — 3 CONCERNS) → **corrigidos**: autoridade D5 é revalidada na aplicação (`autoridadeConfirmadoraValida`: ainda homologada e distinta do registrador; senão confirmação obsoleta é cancelada sem efeito), leitura das referências restritas na tela é auditada sem conteúdo (`manutencao.leitura_sensivel`), referência restrita não vai ao payload da trilha (`[restrita]`), contagem de pendências processadas só conta aplicações efetivas. Assumidos: ensaio com dois workers/conexões simultâneas permanece pendente (mesmo padrão das Stories anteriores; locks `FOR UPDATE` + índice único parcial no PostgreSQL).
+- Revisão independente: pareceres convergentes com o QA; sem regressão após ajustes.
+
 ## Verification
+
+- `./scripts/testar.sh` — 151 testes PASS (791 assertions), Pint/PHPStan PASS, exit 0.
+- `./scripts/testar.sh --postgres` — 151 testes PASS (865 assertions) em schema direct e snapshot, exit 0.
+- `./scripts/banco-atualizar.sh` após `artisan migrate --force` — snapshot e catálogo regenerados; `git diff --check` ok.
 
 **Commands:**
 - `./scripts/banco-atualizar.sh` -- saída zero, snapshot e catálogo reproduzíveis no PostgreSQL migrado, sem dados de negócio.

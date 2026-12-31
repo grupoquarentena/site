@@ -27,6 +27,20 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | cache_locks | key | character varying | NO |
 | cache_locks | owner | character varying | NO |
 | cache_locks | expiration | integer | NO |
+| confirmacoes_servico | id | bigint | NO |
+| confirmacoes_servico | designacao_id | bigint | NO |
+| confirmacoes_servico | regra_id | bigint | NO |
+| confirmacoes_servico | versao_regra | bigint | NO |
+| confirmacoes_servico | confirmador_ref | character varying | NO |
+| confirmacoes_servico | registrado_por_usuario_id | bigint | NO |
+| confirmacoes_servico | motivo | character varying | NO |
+| confirmacoes_servico | referencia | character varying | NO |
+| confirmacoes_servico | correlacao_id | uuid | NO |
+| confirmacoes_servico | estado | character varying | NO |
+| confirmacoes_servico | revisao | bigint | NO |
+| confirmacoes_servico | processado_em | timestamp with time zone | YES |
+| confirmacoes_servico | created_at | timestamp with time zone | YES |
+| confirmacoes_servico | updated_at | timestamp with time zone | YES |
 | designacoes_servico | id | bigint | NO |
 | designacoes_servico | pessoa_id | bigint | NO |
 | designacoes_servico | encargo_id | bigint | NO |
@@ -111,6 +125,13 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | pessoas | estado | character varying | YES |
 | pessoas | pais | character varying | YES |
 | pessoas | revisao | bigint | NO |
+| regras_servico | id | bigint | NO |
+| regras_servico | chave | character varying | NO |
+| regras_servico | habilitada | boolean | NO |
+| regras_servico | revisao | bigint | NO |
+| regras_servico | autor_id | bigint | YES |
+| regras_servico | created_at | timestamp with time zone | YES |
+| regras_servico | updated_at | timestamp with time zone | YES |
 | sessions | id | character varying | NO |
 | sessions | user_id | bigint | YES |
 | sessions | ip_address | character varying | YES |

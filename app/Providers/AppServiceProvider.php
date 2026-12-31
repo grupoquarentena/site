@@ -11,6 +11,7 @@ use App\Policies\DesignacaoServicoPolicy;
 use App\Policies\EncargoPolicy;
 use App\Policies\EncerramentoPolicy;
 use App\Policies\InicializacaoPolicy;
+use App\Policies\ManutencaoPolicy;
 use App\Policies\PessoaPolicy;
 use App\Policies\RecuperacaoPolicy;
 use App\Policies\UsuarioPolicy;
@@ -37,5 +38,6 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Encargo::class, EncargoPolicy::class);
         Gate::policy(DesignacaoServico::class, DesignacaoServicoPolicy::class);
         Gate::define('encerrar-mandato', [EncerramentoPolicy::class, 'encerrar']);
+        Gate::define('manutencao', [ManutencaoPolicy::class, 'gerenciar']);
     }
 }

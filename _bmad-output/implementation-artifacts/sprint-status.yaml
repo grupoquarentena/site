@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-30-2026 07:26
-last_updated: 12-31-2026 01:25
+last_updated: 12-31-2026 02:30
 project: quarentena
 project_key: NOKEY
 tracking_system: file-system
@@ -43,7 +43,7 @@ development_status:
   1-5-gerir-o-catálogo-institucional-de-encargos-e-suas-responsabi: done
   1-6-designar-titulares-com-capacidades-limitadas-à-vigência: done
   1-7-registrar-encerramento-entrega-e-destituição-com-revogação-i: done
-  1-8-conciliar-términos-e-aplicar-consequências-de-fatos-confirma: ready-for-dev
+  1-8-conciliar-términos-e-aplicar-consequências-de-fatos-confirma: done
   1-9-delegar-capacidades-excepcionais-com-prazo-e-segregação: ready-for-dev
   1-10-consultar-a-trilha-institucional-sem-revelar-conteúdo-de-out: ready-for-dev
   1-11-preparar-a-custódia-e-recuperação-segura-da-contingência-ins: ready-for-dev
