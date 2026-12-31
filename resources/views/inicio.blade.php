@@ -11,7 +11,7 @@
     <h2 id="titulo-agenda">Agenda confirmada</h2>
     @if ($indisponivel)
         <div role="alert">
-            <p>Agenda temporariamente indisponível. O conteúdo institucional local continua disponível.</p>
+            <p>Agenda temporariamente indisponível. Tente novamente em instantes.</p>
             <p><a href="{{ route('publico.inicio') }}">Tentar novamente</a></p>
         </div>
     @else
@@ -89,9 +89,6 @@
 <section class="painel" aria-labelledby="titulo-apoio">
     <h2 id="titulo-apoio">Apoio</h2>
     <p>Se você precisa de ajuda com drogas ou quer conversar, procure uma reunião de NA ou ligue para a linha de ajuda oficial. Reuniões são gratuitas e não pedem cadastro.</p>
-    @if (! empty($configuracoes['contato_institucional']))
-        <p>Contato institucional: {{ $configuracoes['contato_institucional'] }}</p>
-    @endif
     @if ($referencias->isEmpty())
         <p>Nenhuma referência pública publicada até o momento.</p>
     @else

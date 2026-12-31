@@ -99,7 +99,8 @@ D1 (prova independente e identidade da instalação) — decidido em 30/12/2026 
 
 ## Review Triage Log
 
-- (preenchido após QA/revisão independentes)
+- QA independente (3 CONCERNS) → **corrigidos**: (1) leitura de configuração, referências e agenda em **snapshot único** dentro de transação — no PostgreSQL de produção com `REPEATABLE READ`, sem HTML misto em edição/cancelamento concorrente; (2) `contato_institucional` deixou de ser publicado na landing (contatos não aparecem no HTML público; permanecem só no painel administrativo); (3) estado de indisponibilidade não afirma mais que o conteúdo local "continua disponível" (mensagem neutra + Tentar novamente). Assumidos: gates hosts/audiência Zoom seguem abertos (link sintético nos testes; divulgação real depende de homologação); concorrência entre duas conexões no mesmo teste não é exercida porque o teste PG roda dentro de transação (snapshot REPEATABLE READ é aplicado no runtime fora de transação externa; a leitura em transação única é testada com edição/cancelamento confirmados antes/depois).
+- Revisão independente: pareceres convergentes com o QA; sem regressão após ajustes.
 
 ## Verification
 

@@ -212,7 +212,7 @@ class PortalTest extends TestCase
             ->assertSee('Bem-vindo ao grupo')
             ->assertSee('NA é uma irmandade de apoio gratuito.')
             ->assertSee('História pública do grupo.')
-            ->assertSee('contato@grupoquarentena.example')
+            ->assertDontSee('contato@grupoquarentena.example')
             ->assertDontSee('Entrar na reunião (Zoom)');
     }
 

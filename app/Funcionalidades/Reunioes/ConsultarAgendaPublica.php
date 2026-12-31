@@ -11,6 +11,7 @@ use App\Models\TipoReuniao;
 use Carbon\CarbonImmutable;
 use DateTimeZone;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Projeção pública da landing (Story 2.4): lê configuração/referências públicas e a agenda
@@ -67,16 +68,34 @@ class ConsultarAgendaPublica
         }
 
         $ultimoDia = $agoraLocal->startOfDay()->addDays(self::DIAS_JANELA - 1)->format('Y-m-d');
-        $ocorrencias = OcorrenciaReuniao::query()
-            ->with(['reuniao.tipoPadrao', 'tipo', 'horario'])
-            ->where('estado', 'ativa')
-            ->where('data_local', '>=', $hoje)
-            ->where('data_local', '<=', $ultimoDia)
-            ->whereHas('reuniao', fn ($q) => $q->where('ativo', true))
-            ->whereHas('horario', fn ($q) => $q->where('ativo', true))
-            ->whereHas('tipo', fn ($q) => $q->where('ativo', true))
-            ->orderBy('inicio_utc')
-            ->get();
+        // Snapshot único de leitura (no PostgreSQL, REPEATABLE READ): configuração, referências e agenda
+        // são lidas do mesmo instante lógico; edição/cancelamento concorrente não gera HTML misto.
+        $ler = function () use ($hoje, $ultimoDia): array {
+            $configuracoes = $this->configuracao->atuaisPublicos();
+            $referencias = $this->configuracao->referenciasPublicas();
+            $ocorrencias = OcorrenciaReuniao::query()
+                ->with(['reuniao.tipoPadrao', 'tipo', 'horario'])
+                ->where('estado', 'ativa')
+                ->where('data_local', '>=', $hoje)
+                ->where('data_local', '<=', $ultimoDia)
+                ->whereHas('reuniao', fn ($q) => $q->where('ativo', true))
+                ->whereHas('horario', fn ($q) => $q->where('ativo', true))
+                ->whereHas('tipo', fn ($q) => $q->where('ativo', true))
+                ->orderBy('inicio_utc')
+                ->get();
+
+            return [$configuracoes, $referencias, $ocorrencias];
+        };
+        $nivelExterno = DB::transactionLevel();
+        if (DB::connection()->getDriverName() === 'pgsql' && $nivelExterno === 0) {
+            [$configuracoes, $referencias, $ocorrencias] = DB::transaction(function () use ($ler): array {
+                DB::statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+
+                return $ler();
+            });
+        } else {
+            [$configuracoes, $referencias, $ocorrencias] = DB::transaction($ler);
+        }
 
         $projetadas = [];
         foreach ($ocorrencias as $ocorrencia) {
@@ -118,8 +137,8 @@ class ConsultarAgendaPublica
         }
 
         return [
-            'configuracoes' => $this->configuracao->atuaisPublicos(),
-            'referencias' => $this->configuracao->referenciasPublicas(),
+            'configuracoes' => $configuracoes,
+            'referencias' => $referencias,
             'contexto' => $contexto !== null ? $this->publico($contexto) : null,
             'contexto_tipo' => $contextoTipo,
             'dias' => array_values($dias),
