@@ -113,3 +113,8 @@ D1 (prova independente e identidade da instalação) — decidido em 30/12/2026 
 - `./scripts/testar.sh` -- suíte Feature verde, incluindo ConfiguracaoTest e regressões de autenticação.
 - `./scripts/testar.sh --postgres` -- ConfiguracaoPostgresTest executado sem falhas nem omissões de concorrência.
 - `git diff --check` -- saída vazia e código zero.
+
+## Retrospectiva (Story 2.1)
+
+- **Funcionou:** separação entre textos versionados (puro, sem HTML) e referências públicas com classificação; URL https validada estaticamente (host exato, sem credenciais/IP/porta, bloqueio de redirecionador) sem requisição ao host; URL cifrada em repouso; versão otimista sob lock; autoridade CG/SG revalidada sob lock das designações; trilha redigida sem texto/URL e atômica; revogação de referência retirando da home na próxima renderização; prévia sanitizada escapada.
+- **A melhorar:** gates editorial/contatos/hosts e #30 (publicar conteúdo/arte real), RF-PUBLICO-003 aguardando produtor/classificação; acessibilidade fina (CT-05) repetida nos próximos painéis; considerar histórico de referências (hoje revisão/ativa) quando 2.2/2.5 exigirem trilha pública.
