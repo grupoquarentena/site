@@ -28,6 +28,12 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | cache_locks | key | character varying | NO |
 | cache_locks | owner | character varying | NO |
 | cache_locks | expiration | integer | NO |
+| configuracoes | id | bigint | NO |
+| configuracoes | chave | character varying | NO |
+| configuracoes | versao | bigint | NO |
+| configuracoes | valor_publicavel | jsonb | NO |
+| configuracoes | autor_id | bigint | NO |
+| configuracoes | criado_em | timestamp with time zone | NO |
 | confirmacoes_servico | id | bigint | NO |
 | confirmacoes_servico | designacao_id | bigint | NO |
 | confirmacoes_servico | regra_id | bigint | NO |
@@ -159,6 +165,15 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | pessoas | estado | character varying | YES |
 | pessoas | pais | character varying | YES |
 | pessoas | revisao | bigint | NO |
+| referencias_publicas | id | bigint | NO |
+| referencias_publicas | rotulo | character varying | NO |
+| referencias_publicas | url | text | NO |
+| referencias_publicas | classificacao | character varying | NO |
+| referencias_publicas | ativa | boolean | NO |
+| referencias_publicas | revisao | bigint | NO |
+| referencias_publicas | autor_id | bigint | NO |
+| referencias_publicas | created_at | timestamp with time zone | YES |
+| referencias_publicas | updated_at | timestamp with time zone | YES |
 | regras_servico | id | bigint | NO |
 | regras_servico | chave | character varying | NO |
 | regras_servico | habilitada | boolean | NO |

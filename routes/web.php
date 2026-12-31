@@ -1,7 +1,9 @@
 <?php
 
+use App\Funcionalidades\Comunicacao\ManterConfiguracao;
 use App\Http\Controllers\AutenticacaoController;
 use App\Http\Controllers\ConciliarMandatosController;
+use App\Http\Controllers\ConfiguracaoController;
 use App\Http\Controllers\ConsultarTrilhaController;
 use App\Http\Controllers\DelegarCapacidadeController;
 use App\Http\Controllers\DesignarTitularController;
@@ -13,7 +15,14 @@ use App\Http\Controllers\ManterPessoaController;
 use App\Http\Controllers\RecuperarSenhaController;
 use Illuminate\Support\Facades\Route;
 
-Route::view('/', 'inicio')->name('publico.inicio');
+Route::get('/', function () {
+    $servico = app(ManterConfiguracao::class);
+
+    return view('inicio', [
+        'configuracoes' => $servico->atuaisPublicos(),
+        'referencias' => $servico->referenciasPublicas(),
+    ]);
+})->name('publico.inicio');
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/entrar', [AutenticacaoController::class, 'form'])->name('entrar.form');
@@ -68,4 +77,9 @@ Route::middleware(['auth', 'usuario.ativo'])->group(function (): void {
     Route::post('/admin/contingencia/elevar', [ElevarSessaoController::class, 'elevar'])->name('admin.contingencia.elevar');
     Route::post('/admin/contingencia/sair', [ElevarSessaoController::class, 'sair'])->name('admin.contingencia.sair');
     Route::post('/admin/contingencia/{elevacao}/revogar', [ElevarSessaoController::class, 'revogar'])->whereNumber('elevacao')->name('admin.contingencia.revogar');
+
+    Route::get('/admin/configuracao', [ConfiguracaoController::class, 'index'])->name('admin.configuracao.index');
+    Route::put('/admin/configuracao', [ConfiguracaoController::class, 'update'])->name('admin.configuracao.update');
+    Route::post('/admin/configuracao/referencias', [ConfiguracaoController::class, 'storeReferencia'])->name('admin.configuracao.referencias.store');
+    Route::post('/admin/configuracao/referencias/{referencia}/revogar', [ConfiguracaoController::class, 'revogarReferencia'])->whereNumber('referencia')->name('admin.configuracao.referencias.revogar');
 });
