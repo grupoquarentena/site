@@ -112,3 +112,7 @@ Matriz principal — RF-ACESSO-011 AC-01/02/05 · RF-AUDITORIA-007 AC-01/05 · R
 - `./scripts/testar.sh` — 140 testes PASS (684 assertions), Pint/PHPStan PASS, exit 0.
 - `./scripts/testar.sh --postgres` — 140 testes PASS (737 assertions) em schema direct e snapshot, exit 0.
 - `./scripts/banco-atualizar.sh` após `artisan migrate --force` — snapshot e catálogo regenerados; `git diff --check` ok.
+## Retrospectiva (Story 1.7)
+
+- **Funcionou:** separação entre fim previsto, efetivo (`efetivo_em`) e registro (`registrado_em`); conclusão somente após o fim (D2) com efetivo na fronteira; entrega/destituição com revogação imediata via `status`/`Capacidades` sem logout nem afetar outros mandatos; D5 fechado por padrão e fundamento restrito; idempotência restrita a pedido idêntico; trava de transição no PATCH de designações.
+- **A melhorar:** definir D5 (autoridade confirmadora/prova mínima) antes de habilitar a flag; ensaio real de concorrência e de duas sessões independentes com cache/scheduler; simplificar a repetição idempotente com chave explícita de requisição.
