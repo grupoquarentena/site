@@ -11,7 +11,7 @@ class UsuarioPolicy
 
     public function viewAny(Usuario $usuario): bool
     {
-        return $this->gestorVigente($usuario);
+        return $this->gestorVigente($usuario, 'leitura');
     }
 
     public function create(Usuario $usuario): bool
@@ -24,13 +24,13 @@ class UsuarioPolicy
         return $this->gestorVigente($usuario);
     }
 
-    private function gestorVigente(Usuario $usuario): bool
+    private function gestorVigente(Usuario $usuario, string $escopo = 'gestao_completa'): bool
     {
         if (! $usuario->ativo || ! $usuario->pessoa?->ativo) {
             return false;
         }
         $pessoaId = (int) $usuario->pessoa_id;
 
-        return $this->capacidades->pode($pessoaId, 'gestao_contas');
+        return $this->capacidades->pode($pessoaId, 'gestao_contas', null, $escopo);
     }
 }

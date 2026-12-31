@@ -92,7 +92,7 @@ class DelegarCapacidadeTest extends TestCase
             'permissao_chave' => $chave,
             'inicio' => '2026-12-01',
             'termino' => '2026-12-31',
-            'escopo' => 'Apoio pontual na gestão de pessoas',
+            'escopo' => 'leitura',
             'motivo' => 'Necessidade temporária aprovada pela Mesa',
             'confirmo_ciencia' => '1',
         ], $extra);
@@ -135,12 +135,12 @@ class DelegarCapacidadeTest extends TestCase
         $limite = CarbonImmutable::parse('2027-01-01 00:00', 'America/Bahia');
         $meio = CarbonImmutable::parse('2026-12-15 12:00', 'America/Bahia');
 
-        $this->assertFalse($capacidades->pode($destinatario->pessoa_id, 'gestao_pessoas', $inicio->subSecond()));
-        $this->assertTrue($capacidades->pode($destinatario->pessoa_id, 'gestao_pessoas', $inicio));
-        $this->assertTrue($capacidades->pode($destinatario->pessoa_id, 'gestao_pessoas', $meio));
-        $this->assertTrue($capacidades->pode($destinatario->pessoa_id, 'gestao_pessoas', $limite->subSecond()));
-        $this->assertFalse($capacidades->pode($destinatario->pessoa_id, 'gestao_pessoas', $limite));
-        $this->assertFalse($capacidades->pode($destinatario->pessoa_id, 'gestao_designacoes', $meio));
+        $this->assertFalse($capacidades->pode($destinatario->pessoa_id, 'gestao_pessoas', $inicio->subSecond(), 'leitura'));
+        $this->assertTrue($capacidades->pode($destinatario->pessoa_id, 'gestao_pessoas', $inicio, 'leitura'));
+        $this->assertTrue($capacidades->pode($destinatario->pessoa_id, 'gestao_pessoas', $meio, 'leitura'));
+        $this->assertTrue($capacidades->pode($destinatario->pessoa_id, 'gestao_pessoas', $limite->subSecond(), 'leitura'));
+        $this->assertFalse($capacidades->pode($destinatario->pessoa_id, 'gestao_pessoas', $limite, 'leitura'));
+        $this->assertFalse($capacidades->pode($destinatario->pessoa_id, 'gestao_designacoes', $meio, 'leitura'));
         $this->assertFalse($capacidades->pode($destinatario->pessoa_id, 'tesouraria', $meio));
         // Concessor mantém a própria fonte legítima (encargo).
         $this->assertTrue($capacidades->pode((int) $gestor->pessoa_id, 'gestao_pessoas', $meio));
@@ -199,8 +199,8 @@ class DelegarCapacidadeTest extends TestCase
         $designacao->forceFill(['revisao' => 1])->save();
 
         $servico = app(DelegarCapacidade::class);
-        $delegacao = $servico->criar($destinatario->id, 'gestao_pessoas', '2026-12-01', '2026-12-31', 'Apoio', 'Necessidade temporária', true, $gestor);
-        $this->assertTrue(app(Capacidades::class)->pode($destino->id, 'gestao_pessoas'));
+        $delegacao = $servico->criar($destinatario->id, 'gestao_pessoas', '2026-12-01', '2026-12-31', 'leitura', 'Necessidade temporária', true, $gestor);
+        $this->assertTrue(app(Capacidades::class)->pode($destino->id, 'gestao_pessoas', null, 'leitura'));
 
         $this->actingAs($gestor)->post('/admin/delegacoes/'.$delegacao->id.'/revogar', ['motivo' => 'Fim da necessidade'])
             ->assertRedirect(route('admin.delegacoes.index'));
@@ -213,7 +213,7 @@ class DelegarCapacidadeTest extends TestCase
         $this->assertDatabaseHas('auditorias', ['acao' => 'delegacao.revogada', 'entidade_id' => (string) $delegacao->id]);
 
         $capacidades = app(Capacidades::class);
-        $this->assertFalse($capacidades->pode($destino->id, 'gestao_pessoas'));
+        $this->assertFalse($capacidades->pode($destino->id, 'gestao_pessoas', null, 'leitura'));
         $this->assertTrue($capacidades->pode($destino->id, 'tesouraria'));
         $this->assertTrue(Gate::forUser($destinatario)->allows('viewAny', Pessoa::class) === false);
 
@@ -222,11 +222,11 @@ class DelegarCapacidadeTest extends TestCase
             ->assertSessionHasErrors('motivo');
 
         // Conceder novamente é novo registro legítimo (a revogada permanece revogada).
-        $nova = $servico->criar($destinatario->id, 'gestao_pessoas', '2026-12-01', '2026-12-31', 'Novo apoio', 'Nova necessidade', true, $gestor);
+        $nova = $servico->criar($destinatario->id, 'gestao_pessoas', '2026-12-01', '2026-12-31', 'leitura', 'Nova necessidade', true, $gestor);
         $this->assertNotSame($delegacao->id, $nova->id);
         $this->assertNotNull($delegacao->fresh()->revogada_em);
         $this->assertNull($nova->revogada_em);
-        $this->assertTrue($capacidades->pode($destino->id, 'gestao_pessoas'));
+        $this->assertTrue($capacidades->pode($destino->id, 'gestao_pessoas', null, 'leitura'));
 
         // Login pessoal continua funcionando após revogação.
         $this->post('/sair');
@@ -240,22 +240,22 @@ class DelegarCapacidadeTest extends TestCase
         $destino = $this->pessoa('Pessoa Fina');
         $destinatario = $this->conta($destino, 'fina@example.invalid');
         $servico = app(DelegarCapacidade::class);
-        $servico->criar($destinatario->id, 'gestao_designacoes', '2026-12-01', '2026-12-31', 'Apoio', 'Necessidade', true, $gestor);
+        $servico->criar($destinatario->id, 'gestao_designacoes', '2026-12-01', '2026-12-31', 'leitura', 'Necessidade', true, $gestor);
         $capacidades = app(Capacidades::class);
         $meio = CarbonImmutable::parse('2026-12-15 12:00', 'America/Bahia');
 
-        $this->assertTrue($capacidades->pode($destino->id, 'gestao_designacoes', $meio));
+        $this->assertTrue($capacidades->pode($destino->id, 'gestao_designacoes', $meio, 'leitura'));
         $this->assertTrue(Gate::forUser($destinatario)->allows('viewAny', DesignacaoServico::class));
 
         $destinatario->update(['ativo' => false]);
-        $this->assertFalse($capacidades->pode($destino->id, 'gestao_designacoes', $meio));
+        $this->assertFalse($capacidades->pode($destino->id, 'gestao_designacoes', $meio, 'leitura'));
         $destinatario->update(['ativo' => true]);
-        $this->assertTrue($capacidades->pode($destino->id, 'gestao_designacoes', $meio));
+        $this->assertTrue($capacidades->pode($destino->id, 'gestao_designacoes', $meio, 'leitura'));
 
         // Fim da autoridade do concedente (CG encerrado) corta a delegação e não herda por pessoa.
         $cg = DesignacaoServico::query()->where('pessoa_id', $gestor->pessoa_id)->firstOrFail();
         $cg->update(['status' => 'entregue']);
-        $this->assertFalse($capacidades->pode($destino->id, 'gestao_designacoes', $meio));
+        $this->assertFalse($capacidades->pode($destino->id, 'gestao_designacoes', $meio, 'leitura'));
         $this->assertFalse(Gate::forUser($destinatario)->allows('viewAny', DesignacaoServico::class));
     }
 
@@ -271,12 +271,12 @@ class DelegarCapacidadeTest extends TestCase
         $this->assertDatabaseHas('auditorias', ['acao' => 'delegacao.acesso.negado', 'usuario_id' => $comum->id]);
 
         $destinatario = $this->conta($this->pessoa('Pessoa Listada'), 'listada@example.invalid');
-        app(DelegarCapacidade::class)->criar($destinatario->id, 'gestao_pessoas', '2026-12-01', '2026-12-31', 'Escopo X', 'Motivo Y', true, $gestor);
+        app(DelegarCapacidade::class)->criar($destinatario->id, 'gestao_pessoas', '2026-12-01', '2026-12-31', 'leitura', 'Motivo Y', true, $gestor);
 
         $this->actingAs($gestor)->get('/admin/delegacoes')->assertOk()
             ->assertSee('Pessoa Listada')
             ->assertSee('gestao_pessoas')
-            ->assertSee('Escopo X')
+            ->assertSee('leitura')
             ->assertSee('Motivo Y');
         $this->assertSame(1, Auditoria::query()->where('acao', 'delegacao.concedida')->count());
     }

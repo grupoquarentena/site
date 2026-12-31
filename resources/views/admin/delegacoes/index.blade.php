@@ -28,7 +28,9 @@
             </select></label></p>
             <p><label>Início (AAAA-MM-DD) <input name="inicio" value="{{ old('inicio') }}" maxlength="10" required></label>
                <label>Término civil (incluído) <input name="termino" value="{{ old('termino') }}" maxlength="10" required></label></p>
-            <p><label>Escopo delimitado <input name="escopo" value="{{ old('escopo') }}" maxlength="200" required></label></p>
+            <p><label>Escopo (fechado) <select name="escopo" required>
+                <option value="leitura" @selected(old('escopo') === 'leitura')>leitura — consulta somente (escrita delegada depende de D6)</option>
+            </select></label></p>
             <p><label>Motivo <input name="motivo" value="{{ old('motivo') }}" maxlength="500" required></label></p>
             <p><label><input type="checkbox" name="confirmo_ciencia" value="1" required> Confirmo ciência do prazo, do escopo e da origem excepcional.</label></p>
             <button type="submit">Conceder delegação</button>
@@ -53,8 +55,8 @@
                 <td>{{ $d->validade?->timezone('America/Bahia')->format('d/m/Y H:i') }}</td>
                 <td>{{ $situacao }}</td>
                 <td>{{ $d->concedente?->pessoa?->nome_exibicao }}</td>
-                <td>{{ $d->motivo }}</td>
-                <td>{{ $d->revogada_em ? $d->revogada_em->timezone('America/Bahia')->format('d/m/Y H:i').' por '.($d->revogador?->pessoa?->nome_exibicao ?? '—').' — '.($d->motivo_revogacao ?? '') : '—' }}</td>
+                <td>{{ \Illuminate\Support\Str::limit($d->motivo, 120) }}</td>
+                <td>{{ $d->revogada_em ? $d->revogada_em->timezone('America/Bahia')->format('d/m/Y H:i').' por '.($d->revogador?->pessoa?->nome_exibicao ?? '—').' — '.\Illuminate\Support\Str::limit($d->motivo_revogacao ?? '', 120) : '—' }}</td>
                 <td>
                     @if (! $d->revogada_em)
                         <form method="POST" action="{{ route('admin.delegacoes.revogar', $d) }}">

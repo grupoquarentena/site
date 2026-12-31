@@ -107,17 +107,17 @@ class DelegarCapacidadePostgresTest extends TestCase
         });
 
         try {
-            app(DelegarCapacidade::class)->criar($destinatario->id, 'gestao_pessoas', '2026-12-01', '2026-12-31', 'Escopo', 'Motivo', true, $gestor);
+            app(DelegarCapacidade::class)->criar($destinatario->id, 'gestao_pessoas', '2026-12-01', '2026-12-31', 'leitura', 'Motivo', true, $gestor);
             $this->fail('Falha de trilha deveria reverter a concessão.');
         } catch (\RuntimeException) {
             $this->addToAssertionCount(1);
         }
         $this->assertSame(0, PermissaoUsuario::query()->count());
-        $this->assertFalse(app(Capacidades::class)->pode($destino->id, 'gestao_pessoas'));
+        $this->assertFalse(app(Capacidades::class)->pode($destino->id, 'gestao_pessoas', null, 'leitura'));
 
         $this->app->bind(RegistrarAuditoria::class, fn () => $original);
-        $delegacao = app(DelegarCapacidade::class)->criar($destinatario->id, 'gestao_pessoas', '2026-12-01', '2026-12-31', 'Escopo', 'Motivo', true, $gestor);
-        $this->assertTrue(app(Capacidades::class)->pode($destino->id, 'gestao_pessoas'));
+        $delegacao = app(DelegarCapacidade::class)->criar($destinatario->id, 'gestao_pessoas', '2026-12-01', '2026-12-31', 'leitura', 'Motivo', true, $gestor);
+        $this->assertTrue(app(Capacidades::class)->pode($destino->id, 'gestao_pessoas', null, 'leitura'));
 
         $this->app->bind(RegistrarAuditoria::class, fn () => new class extends RegistrarAuditoria
         {
@@ -139,12 +139,12 @@ class DelegarCapacidadePostgresTest extends TestCase
         $delegacao->refresh();
         $this->assertNull($delegacao->revogada_em);
         $this->assertSame(1, $delegacao->revisao);
-        $this->assertTrue(app(Capacidades::class)->pode($destino->id, 'gestao_pessoas'));
+        $this->assertTrue(app(Capacidades::class)->pode($destino->id, 'gestao_pessoas', null, 'leitura'));
 
         $this->app->bind(RegistrarAuditoria::class, fn () => $original);
         app(DelegarCapacidade::class)->revogar($delegacao->id, 'Revogar', $gestor);
         $this->assertNotNull($delegacao->fresh()->revogada_em);
-        $this->assertFalse(app(Capacidades::class)->pode($destino->id, 'gestao_pessoas'));
+        $this->assertFalse(app(Capacidades::class)->pode($destino->id, 'gestao_pessoas', null, 'leitura'));
     }
 
     public function test_constraints_de_delegacao_no_postgres(): void
@@ -154,7 +154,7 @@ class DelegarCapacidadePostgresTest extends TestCase
         }
         $gestor = $this->gestor();
         $destinatario = $this->conta($this->pessoa('Pessoa PG Constraint Del'), 'constraint-pg-del@example.invalid');
-        $delegacao = app(DelegarCapacidade::class)->criar($destinatario->id, 'gestao_pessoas', '2026-12-01', '2026-12-31', 'Escopo', 'Motivo', true, $gestor);
+        $delegacao = app(DelegarCapacidade::class)->criar($destinatario->id, 'gestao_pessoas', '2026-12-01', '2026-12-31', 'leitura', 'Motivo', true, $gestor);
 
         foreach ([
             ['revisao' => 0],

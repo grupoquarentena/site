@@ -39,7 +39,10 @@ class Capacidades
     /** Barreiras ordinárias: nunca delegáveis, nem por payload direto (AC-02). */
     public const NUNCA_DELEGAVEIS = ['kit_ingresso', 'tesouraria', 'root'];
 
-    public function pode(int $pessoaId, string $capacidade, ?CarbonInterface $em = null): bool
+    /** Escopos fechados de delegação homologados hoje: somente leitura (escrita delegada depende de D6). */
+    public const ESCOPOS_DELEGAVEIS = ['leitura'];
+
+    public function pode(int $pessoaId, string $capacidade, ?CarbonInterface $em = null, string $escopoNecessario = 'gestao_completa'): bool
     {
         $codigos = self::MATRIZ[$capacidade] ?? [];
         foreach ($codigos as $codigo) {
@@ -48,7 +51,7 @@ class Capacidades
             }
         }
 
-        return $this->podePorDelegacao($pessoaId, $capacidade, $em);
+        return $this->podePorDelegacao($pessoaId, $capacidade, $em, $escopoNecessario);
     }
 
     /**
@@ -56,8 +59,12 @@ class Capacidades
      * conta pessoal ativa vinculada a pessoa ativa, prazo vigente, escopo persistido e concedente ainda CG/SG vigente.
      * Preserva outras fontes legítimas (encargo) e nunca cobre capacidades reservadas a outro encargo.
      */
-    public function podePorDelegacao(int $pessoaId, string $capacidade, ?CarbonInterface $em = null): bool
+    public function podePorDelegacao(int $pessoaId, string $capacidade, ?CarbonInterface $em = null, string $escopoNecessario = 'leitura'): bool
     {
+        // Escopo fechado: delegação vigente só cobre leitura; escrita delegada exige homologação D6 própria.
+        if ($escopoNecessario !== 'leitura') {
+            return false;
+        }
         if (! (bool) config('identidade.delegacoes_habilitadas', false)) {
             return false;
         }
@@ -82,6 +89,7 @@ class Capacidades
             ->whereNull('revogada_em')
             ->where('inicio', '<=', $agora)
             ->where('validade', '>', $agora)
+            ->where('escopo', 'leitura')
             ->whereHas('permissao', fn ($q) => $q->where('chave', $capacidade))
             ->get();
         foreach ($delegacoes as $delegacao) {

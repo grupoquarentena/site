@@ -88,8 +88,8 @@ class DelegarCapacidade
         }
         $escopo = trim($escopo);
         $motivo = trim($motivo);
-        if ($escopo === '') {
-            throw new \InvalidArgumentException('Informe o escopo delimitado da delegação.');
+        if ($escopo === '' || ! in_array($escopo, Capacidades::ESCOPOS_DELEGAVEIS, true)) {
+            throw new \InvalidArgumentException('Escopo inválido: somente o escopo fechado "leitura" está homologado (escrita delegada depende de D6).');
         }
         if ($motivo === '') {
             throw new \InvalidArgumentException('Informe o motivo da delegação.');
