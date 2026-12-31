@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict 5gbhzrCOoShojrvdTLGffafWcathNxN7uaVvSudMj9v31ddcc692IADsfOzeqvF
+\restrict jAIHI7yfMUoaQIK3l5nUIPnBeVchIfqSghazv0TmFfgKcZ3CZw3EMwvcxjYuJei
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -366,6 +366,47 @@ ALTER SEQUENCE public.failed_jobs_id_seq OWNED BY public.failed_jobs.id;
 
 
 --
+-- Name: horarios_reuniao; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.horarios_reuniao (
+    id bigint NOT NULL,
+    reuniao_id bigint NOT NULL,
+    encargo_id bigint NOT NULL,
+    dia_semana smallint NOT NULL,
+    inicio_local time(0) without time zone NOT NULL,
+    fim_local time(0) without time zone NOT NULL,
+    fuso character varying(64) DEFAULT 'America/Bahia'::character varying NOT NULL,
+    ativo boolean DEFAULT true NOT NULL,
+    versao bigint DEFAULT '1'::bigint NOT NULL,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone,
+    CONSTRAINT horarios_dia_check CHECK (((dia_semana >= 1) AND (dia_semana <= 7))),
+    CONSTRAINT horarios_intervalo_check CHECK ((fim_local > inicio_local)),
+    CONSTRAINT horarios_versao_check CHECK ((versao >= 1))
+);
+
+
+--
+-- Name: horarios_reuniao_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.horarios_reuniao_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: horarios_reuniao_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.horarios_reuniao_id_seq OWNED BY public.horarios_reuniao.id;
+
+
+--
 -- Name: inicializacoes; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -486,6 +527,55 @@ CREATE SEQUENCE public.migrations_id_seq
 --
 
 ALTER SEQUENCE public.migrations_id_seq OWNED BY public.migrations.id;
+
+
+--
+-- Name: ocorrencias_reuniao; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ocorrencias_reuniao (
+    id bigint NOT NULL,
+    horario_reuniao_id bigint NOT NULL,
+    reuniao_id bigint NOT NULL,
+    tipo_reuniao_id bigint NOT NULL,
+    origem character varying(64) DEFAULT 'recorrente'::character varying NOT NULL,
+    data_local date NOT NULL,
+    fuso character varying(64) NOT NULL,
+    inicio_utc timestamp(0) with time zone NOT NULL,
+    fim_utc timestamp(0) with time zone NOT NULL,
+    estado character varying(16) DEFAULT 'ativa'::character varying NOT NULL,
+    motivo_cancelamento character varying(500),
+    versao bigint DEFAULT '1'::bigint NOT NULL,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone,
+    tipo_versao bigint DEFAULT '1'::bigint NOT NULL,
+    reuniao_versao bigint DEFAULT '1'::bigint NOT NULL,
+    CONSTRAINT ocorrencias_estado_check CHECK (((estado)::text = ANY ((ARRAY['ativa'::character varying, 'cancelada'::character varying])::text[]))),
+    CONSTRAINT ocorrencias_intervalo_check CHECK ((fim_utc > inicio_utc)),
+    CONSTRAINT ocorrencias_motivo_check CHECK ((((estado)::text <> 'cancelada'::text) OR ((motivo_cancelamento IS NOT NULL) AND ((motivo_cancelamento)::text <> ''::text)))),
+    CONSTRAINT ocorrencias_reuniao_versao_check CHECK ((reuniao_versao >= 1)),
+    CONSTRAINT ocorrencias_tipo_versao_check CHECK ((tipo_versao >= 1)),
+    CONSTRAINT ocorrencias_versao_check CHECK ((versao >= 1))
+);
+
+
+--
+-- Name: ocorrencias_reuniao_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.ocorrencias_reuniao_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: ocorrencias_reuniao_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.ocorrencias_reuniao_id_seq OWNED BY public.ocorrencias_reuniao.id;
 
 
 --
@@ -690,6 +780,45 @@ ALTER SEQUENCE public.regras_servico_id_seq OWNED BY public.regras_servico.id;
 
 
 --
+-- Name: reunioes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.reunioes (
+    id bigint NOT NULL,
+    tipo_padrao_id bigint NOT NULL,
+    nome character varying(120) NOT NULL,
+    ativo boolean DEFAULT true NOT NULL,
+    zoom_url_publica character varying(500),
+    zoom_id_publico character varying(60),
+    orientacao_publica character varying(500),
+    versao bigint DEFAULT '1'::bigint NOT NULL,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone,
+    CONSTRAINT reunioes_versao_check CHECK ((versao >= 1)),
+    CONSTRAINT reunioes_zoom_url_check CHECK (((zoom_url_publica IS NULL) OR ((zoom_url_publica)::text ~~ 'https://%'::text)))
+);
+
+
+--
+-- Name: reunioes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.reunioes_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: reunioes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.reunioes_id_seq OWNED BY public.reunioes.id;
+
+
+--
 -- Name: sessions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -749,6 +878,44 @@ CREATE SEQUENCE public.sessoes_elevadas_id_seq
 --
 
 ALTER SEQUENCE public.sessoes_elevadas_id_seq OWNED BY public.sessoes_elevadas.id;
+
+
+--
+-- Name: tipos_reuniao; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tipos_reuniao (
+    id bigint NOT NULL,
+    nome character varying(80) NOT NULL,
+    formato character varying(20) DEFAULT 'online'::character varying NOT NULL,
+    elegibilidade character varying(20) DEFAULT 'aberta'::character varying NOT NULL,
+    ativo boolean DEFAULT true NOT NULL,
+    versao bigint DEFAULT '1'::bigint NOT NULL,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone,
+    CONSTRAINT tipos_elegibilidade_check CHECK (((elegibilidade)::text = ANY ((ARRAY['aberta'::character varying, 'fechada'::character varying, 'estudo'::character varying])::text[]))),
+    CONSTRAINT tipos_formato_check CHECK (((formato)::text = ANY ((ARRAY['online'::character varying, 'presencial'::character varying, 'hibrida'::character varying])::text[]))),
+    CONSTRAINT tipos_versao_check CHECK ((versao >= 1))
+);
+
+
+--
+-- Name: tipos_reuniao_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.tipos_reuniao_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: tipos_reuniao_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.tipos_reuniao_id_seq OWNED BY public.tipos_reuniao.id;
 
 
 --
@@ -840,6 +1007,13 @@ ALTER TABLE ONLY public.failed_jobs ALTER COLUMN id SET DEFAULT nextval('public.
 
 
 --
+-- Name: horarios_reuniao id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.horarios_reuniao ALTER COLUMN id SET DEFAULT nextval('public.horarios_reuniao_id_seq'::regclass);
+
+
+--
 -- Name: inicializacoes id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -858,6 +1032,13 @@ ALTER TABLE ONLY public.jobs ALTER COLUMN id SET DEFAULT nextval('public.jobs_id
 --
 
 ALTER TABLE ONLY public.migrations ALTER COLUMN id SET DEFAULT nextval('public.migrations_id_seq'::regclass);
+
+
+--
+-- Name: ocorrencias_reuniao id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ocorrencias_reuniao ALTER COLUMN id SET DEFAULT nextval('public.ocorrencias_reuniao_id_seq'::regclass);
 
 
 --
@@ -896,10 +1077,24 @@ ALTER TABLE ONLY public.regras_servico ALTER COLUMN id SET DEFAULT nextval('publ
 
 
 --
+-- Name: reunioes id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reunioes ALTER COLUMN id SET DEFAULT nextval('public.reunioes_id_seq'::regclass);
+
+
+--
 -- Name: sessoes_elevadas id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.sessoes_elevadas ALTER COLUMN id SET DEFAULT nextval('public.sessoes_elevadas_id_seq'::regclass);
+
+
+--
+-- Name: tipos_reuniao id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tipos_reuniao ALTER COLUMN id SET DEFAULT nextval('public.tipos_reuniao_id_seq'::regclass);
 
 
 --
@@ -1014,6 +1209,14 @@ ALTER TABLE ONLY public.failed_jobs
 
 
 --
+-- Name: horarios_reuniao horarios_reuniao_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.horarios_reuniao
+    ADD CONSTRAINT horarios_reuniao_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: inicializacoes inicializacoes_designacao_id_unique; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1075,6 +1278,22 @@ ALTER TABLE ONLY public.jobs
 
 ALTER TABLE ONLY public.migrations
     ADD CONSTRAINT migrations_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ocorrencias_reuniao ocorrencias_reuniao_horario_reuniao_id_data_local_origem_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ocorrencias_reuniao
+    ADD CONSTRAINT ocorrencias_reuniao_horario_reuniao_id_data_local_origem_unique UNIQUE (horario_reuniao_id, data_local, origem);
+
+
+--
+-- Name: ocorrencias_reuniao ocorrencias_reuniao_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ocorrencias_reuniao
+    ADD CONSTRAINT ocorrencias_reuniao_pkey PRIMARY KEY (id);
 
 
 --
@@ -1142,6 +1361,14 @@ ALTER TABLE ONLY public.regras_servico
 
 
 --
+-- Name: reunioes reunioes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reunioes
+    ADD CONSTRAINT reunioes_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: sessions sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1163,6 +1390,22 @@ ALTER TABLE ONLY public.sessoes_elevadas
 
 ALTER TABLE ONLY public.sessoes_elevadas
     ADD CONSTRAINT sessoes_elevadas_sessao_id_unique UNIQUE (sessao_id);
+
+
+--
+-- Name: tipos_reuniao tipos_reuniao_nome_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tipos_reuniao
+    ADD CONSTRAINT tipos_reuniao_nome_unique UNIQUE (nome);
+
+
+--
+-- Name: tipos_reuniao tipos_reuniao_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tipos_reuniao
+    ADD CONSTRAINT tipos_reuniao_pkey PRIMARY KEY (id);
 
 
 --
@@ -1253,10 +1496,24 @@ CREATE INDEX designacoes_servico_pessoa_id_status_index ON public.designacoes_se
 
 
 --
+-- Name: horarios_reuniao_reuniao_id_dia_semana_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX horarios_reuniao_reuniao_id_dia_semana_index ON public.horarios_reuniao USING btree (reuniao_id, dia_semana);
+
+
+--
 -- Name: jobs_queue_index; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX jobs_queue_index ON public.jobs USING btree (queue);
+
+
+--
+-- Name: ocorrencias_reuniao_inicio_utc_estado_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ocorrencias_reuniao_inicio_utc_estado_index ON public.ocorrencias_reuniao USING btree (inicio_utc, estado);
 
 
 --
@@ -1411,6 +1668,22 @@ ALTER TABLE ONLY public.designacoes_servico
 
 
 --
+-- Name: horarios_reuniao horarios_reuniao_encargo_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.horarios_reuniao
+    ADD CONSTRAINT horarios_reuniao_encargo_id_foreign FOREIGN KEY (encargo_id) REFERENCES public.encargos(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: horarios_reuniao horarios_reuniao_reuniao_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.horarios_reuniao
+    ADD CONSTRAINT horarios_reuniao_reuniao_id_foreign FOREIGN KEY (reuniao_id) REFERENCES public.reunioes(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: inicializacoes inicializacoes_auditoria_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1440,6 +1713,30 @@ ALTER TABLE ONLY public.inicializacoes
 
 ALTER TABLE ONLY public.inicializacoes
     ADD CONSTRAINT inicializacoes_operador_id_foreign FOREIGN KEY (operador_id) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: ocorrencias_reuniao ocorrencias_reuniao_horario_reuniao_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ocorrencias_reuniao
+    ADD CONSTRAINT ocorrencias_reuniao_horario_reuniao_id_foreign FOREIGN KEY (horario_reuniao_id) REFERENCES public.horarios_reuniao(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: ocorrencias_reuniao ocorrencias_reuniao_reuniao_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ocorrencias_reuniao
+    ADD CONSTRAINT ocorrencias_reuniao_reuniao_id_foreign FOREIGN KEY (reuniao_id) REFERENCES public.reunioes(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: ocorrencias_reuniao ocorrencias_reuniao_tipo_reuniao_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ocorrencias_reuniao
+    ADD CONSTRAINT ocorrencias_reuniao_tipo_reuniao_id_foreign FOREIGN KEY (tipo_reuniao_id) REFERENCES public.tipos_reuniao(id) ON DELETE RESTRICT;
 
 
 --
@@ -1491,6 +1788,14 @@ ALTER TABLE ONLY public.regras_servico
 
 
 --
+-- Name: reunioes reunioes_tipo_padrao_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reunioes
+    ADD CONSTRAINT reunioes_tipo_padrao_id_foreign FOREIGN KEY (tipo_padrao_id) REFERENCES public.tipos_reuniao(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: sessoes_elevadas sessoes_elevadas_usuario_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1510,13 +1815,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 5gbhzrCOoShojrvdTLGffafWcathNxN7uaVvSudMj9v31ddcc692IADsfOzeqvF
+\unrestrict jAIHI7yfMUoaQIK3l5nUIPnBeVchIfqSghazv0TmFfgKcZ3CZw3EMwvcxjYuJei
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict XmNzREv67OaVfZ3NU4TwKyLq1w6NNFuXbvyWNgrDB6znmye3ybQjz3ORacWEQvr
+\restrict ICD2CAaiKbuUMzE9bKGaYaVj1IjjrKVychvJ1dMGBRHMVVYIPwYaALRccTMTmnn
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -1555,6 +1860,8 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 15	2026_12_31_000012_vincular_elevacao	13
 16	2026_12_31_000013_configuracao	14
 17	2026_12_31_000014_criptografar_url_referencia	15
+18	2026_12_31_000015_agenda	16
+19	2026_12_31_000016_versoes_na_ocorrencia	17
 \.
 
 
@@ -1562,11 +1869,11 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 17, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 19, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict XmNzREv67OaVfZ3NU4TwKyLq1w6NNFuXbvyWNgrDB6znmye3ybQjz3ORacWEQvr
+\unrestrict ICD2CAaiKbuUMzE9bKGaYaVj1IjjrKVychvJ1dMGBRHMVVYIPwYaALRccTMTmnn

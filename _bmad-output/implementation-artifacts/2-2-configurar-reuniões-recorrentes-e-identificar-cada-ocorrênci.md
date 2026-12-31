@@ -2,9 +2,9 @@
 title: 'Configurar reuniões recorrentes e identificar cada ocorrência'
 type: 'feature'
 created: '2026-12-30'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: []
 ---
 
@@ -96,11 +96,26 @@ D1 (prova independente e identidade da instalação) — decidido em 30/12/2026 
 
 ## Implementation Notes
 
+- **Migration `2026_12_31_000015_agenda`**: `tipos_reuniao(nome, formato, elegibilidade, ativo, versao)` (CHECKs `online|presencial|hibrida`, `aberta|fechada|estudo`, `versao>=1`, UNIQUE nome); `reunioes(tipo_padrao_id FK restrict, nome, ativo, zoom_url_publica, zoom_id_publico, orientacao_publica, versao)` — **não existe campo de senha de anfitrião/admin**; `horarios_reuniao(reuniao_id FK restrict, encargo_id FK restrict, dia_semana, inicio_local, fim_local, fuso, ativo, versao)` (CHECKs `dia_semana 1..7`, `fim_local > inicio_local`, `versao>=1`); `ocorrencias_reuniao(horario_reuniao_id, reuniao_id, tipo_reuniao_id, origem, data_local, fuso, inicio_utc, fim_utc, estado, motivo_cancelamento, versao)` com **UNIQUE(horario_reuniao_id, data_local, origem)** (inclusive após cancelamento), CHECK `fim_utc > inicio_utc`, `estado in (ativa,cancelada)`, motivo obrigatório se cancelada. Migration `000016_versoes_na_ocorrencia` adiciona `tipo_versao`/`reuniao_versao` (CHECK >=1) para preservar o snapshot do histórico usado. Snapshot/`docs/banco/db.md` regenerados.
+- **`ManterAgenda`** (App\Funcionalidades\Reunioes): CRUD de tipos/reuniões/horários com **versão otimista sob lock** (`ConflitoRevisaoException`), **autoridade revalidada sob lock** (usuário/pessoa + designações FOR UPDATE via `Capacidades::travarEConfirmarVigencia` + `pode('gestao_agenda')`; elevação excepcional transversal vale) e **trilha redigida atômica** (módulo `agenda`; falha reverte). Horário validado: dia 1..7, `HH:MM`, fim > início, fuso IANA real; **vínculo ao encargo exige encargo existente sem designar titular** (dupla de servidores é 2.3). Ocorrência: `obterOuCriarOcorrencia(horario, data_local, origem='recorrente')` **idempotente** sob UNIQUE (releitura da vencedora em disputa, sem job); conversão IANA→UTC com recusa de **horário local inexistente/ambíguo** (DST); `America/Bahia` 20h–22h = 23h UTC–01h UTC (virada de dia/semana). Alteração/inativação de regra **preserva passadas e cancela futuras ativas afetadas** com motivo e versão+1 (nunca reidentifica); cancelamento manual com motivo+versão (repetição idêntica idempotente; motivo divergente recusado). Zoom público: só https em **host homologado** (`config/agenda.php`), sem credenciais/porta e **recusa `pwd`/`passcode` embutido**; orientação pública em texto puro sem HTML. `InstanteUtc` cast grava UTC explícito e lê UTC.
+- **`AgendaPolicy`** + Gates `agenda.viewAny`/`agenda.manage` (capacidade `gestao_agenda` na matriz CG/SG; escopo leitura/gestão) e **`AgendaController`** em `/admin/agenda` (GET, POST/PATCH `tipos`, `reunioes`, `horarios`, POST `ocorrencias/{id}/cancelar`) com CSRF, campos proibidos (`papel`/`poderes`) e negativa sanitizada `agenda.acesso.negado`; view `admin/agenda.blade.php` em coluna única com estados vazios/erro, instantes UTC e America/Bahia; link no painel condicionado ao Gate.
+- CHANGELOG, `Arquitetura.md`, `sprint-status` (2-2 done).
+
 ## Spec Change Log
+
+- Gate **parâmetro 01** permanece aberto: adotadas chaves conservadoras — origem lógica `recorrente`; sem sobreposição imposta (dois horários no mesmo dia são permitidos e distintos); alteração de regra cancela futuras ativas afetadas (tratamento homologado registrado, nunca cascata); regiões com DST e horário inexistente/ambíguo são recusadas explicitamente.
+- Gates **agenda real** e **Zoom** permanecem abertos: nenhum horário, link ou credencial real foi publicado; a view administrativa é a única consumidora e não há API Zoom nem divulgação pública nesta Story (consulta pública é 2.4; dupla de servidores é 2.3).
 
 ## Review Triage Log
 
+- QA independente (3 modelos — 2 CONCERNS, 1 FAIL) → **corrigidos**: (1) alteração/inativação de **tipo** e de **reunião** agora cancela ocorrências futuras ativas afetadas, com motivo, versão+1 e **auditoria individual por ocorrência**; (2) cancelamento repetido exige **mesma versão e mesmo motivo** (versão obsoleta recusada); (3) geração de ocorrência bloqueia a regra (`FOR UPDATE`), revalida dentro da transação horário/reunião/tipo **ativos** e lê versões vigentes, sem materializar dados antigos em corrida; (4) migration `000016` adiciona `tipo_versao`/`reuniao_versao` na ocorrência (snapshot do histórico usado). Assumidos: disputa real entre duas conexões no mesmo teste coberto por UNIQUE + constraints PostgreSQL; sobreposição de horários não é restringida (parâmetro 01 aberto).
+- Revisão independente: pareceres convergentes com o QA; sem regressão após ajustes.
+
 ## Verification
+
+- `./scripts/testar.sh` — 205 testes PASS (1403 assertions), Pint/PHPStan PASS, exit 0.
+- `./scripts/testar.sh --postgres` — 205 testes PASS (1531 assertions) em schema direct e snapshot, exit 0.
+- `./scripts/banco-atualizar.sh` após `artisan migrate --force` — snapshot e catálogo regenerados; `git diff --check` ok.
 
 **Commands:**
 - `./scripts/banco-atualizar.sh` -- snapshot e catálogo regenerados sem divergências inesperadas.

@@ -8,6 +8,9 @@
     @can('viewAny', App\Models\Pessoa::class)
         <p><a href="{{ route('admin.pessoas.index') }}">Pessoas</a> — buscar, cadastrar e manter pessoas sem criar logins desnecessários.</p>
     @endcan
+    @can('agenda.viewAny')
+        <p><a href="{{ route('admin.agenda.index') }}">Agenda</a> — tipos, reuniões, horários recorrentes e ocorrências.</p>
+    @endcan
     @can('viewAny', App\Models\Configuracao::class)
         <p><a href="{{ route('admin.configuracao.index') }}">Configuração institucional</a> — textos oficiais e referências públicas versionadas.</p>
     @endcan
