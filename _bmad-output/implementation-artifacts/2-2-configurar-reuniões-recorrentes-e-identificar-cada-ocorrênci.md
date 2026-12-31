@@ -122,3 +122,8 @@ D1 (prova independente e identidade da instalação) — decidido em 30/12/2026 
 - `./scripts/testar.sh` -- suíte Feature verde, incluindo AgendaTest e regressões de autenticação.
 - `./scripts/testar.sh --postgres` -- AgendaPostgresTest executado sem falhas nem omissões de concorrência.
 - `git diff --check` -- saída vazia e código zero.
+
+## Retrospectiva (Story 2.2)
+
+- **Funcionou:** conversão IANA→UTC com validação de DST e cast `InstanteUtc` (o fuso padrão da aplicação não contamina instantes); 20h–22h America/Bahia provados como 23h–01h UTC com virada de dia/semana; geração idempotente sem job sob UNIQUE com lock e revalidação de vigência; alteração/inativação de tipo/reunião/horário cancela futuras afetadas com motivo, versão+1 e auditoria individual, preservando passadas e o ID; snapshot `tipo_versao`/`reuniao_versao`; Zoom sem campo de segredo e recusa `pwd`/`passcode`.
+- **A melhorar:** gate parâmetro 01 (sobreposição/ janela/ chave lógica ampliada) segue aberto; ensaio real de concorrência entre duas conexões em mesmo teste fica para operação (UNIQUE/constraints cobrem); dupla de servidores (2.3) e consulta pública (2.4) são os próximos consumidores.
