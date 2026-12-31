@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict IW52J3cAUlUVx3ApKVQEFIqLuYol6uPku4xsdpD22GD9H7nMQW4MdfOnUTsv8dH
+\restrict whGEm59ekSThPMBLxHaHoCtCSbkCwQbLnqoKWLWafwUDjEYaaPB9Zeq5j4jALhT
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -419,7 +419,7 @@ CREATE TABLE public.eventos_outbox (
     created_at timestamp(0) with time zone,
     updated_at timestamp(0) with time zone,
     CONSTRAINT outbox_estado_check CHECK (((estado)::text = 'pendente'::text)),
-    CONSTRAINT outbox_intencoes_check CHECK (((jsonb_typeof(intencoes) = 'array'::text) AND (jsonb_array_length(intencoes) = 2)))
+    CONSTRAINT outbox_intencoes_check CHECK (((jsonb_typeof(intencoes) = 'array'::text) AND (jsonb_array_length(intencoes) = 2) AND (((intencoes -> 0) ->> 'papel'::text) = 'CG'::text) AND (((intencoes -> 1) ->> 'papel'::text) = 'SG'::text) AND (COALESCE(((intencoes -> 0) ->> 'chave'::text), ''::text) <> ''::text) AND (COALESCE(((intencoes -> 1) ->> 'chave'::text), ''::text) <> ''::text) AND (((intencoes -> 0) ->> 'chave'::text) <> ((intencoes -> 1) ->> 'chave'::text))))
 );
 
 
@@ -2148,13 +2148,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict IW52J3cAUlUVx3ApKVQEFIqLuYol6uPku4xsdpD22GD9H7nMQW4MdfOnUTsv8dH
+\unrestrict whGEm59ekSThPMBLxHaHoCtCSbkCwQbLnqoKWLWafwUDjEYaaPB9Zeq5j4jALhT
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict r4dEaTUAiNPPuYzbuLRgweoHLTiaxlEfmGaBIcWPsXx5sfQIvpfqnXB43073ri1
+\restrict JonBfbTaHYeGxPPwaIQs4PjqR86nc7QHghBVVC9R8n2xuM4hRgB3V8gL1KmiZYs
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -2199,6 +2199,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 21	2026_12_31_000018_integridade_escala	19
 22	2026_12_31_000019_recepcao	20
 23	2026_12_31_000020_ator_publico_auditoria	21
+24	2026_12_31_000021_reforcar_intencoes_outbox	22
 \.
 
 
@@ -2206,11 +2207,11 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 23, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 24, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict r4dEaTUAiNPPuYzbuLRgweoHLTiaxlEfmGaBIcWPsXx5sfQIvpfqnXB43073ri1
+\unrestrict JonBfbTaHYeGxPPwaIQs4PjqR86nc7QHghBVVC9R8n2xuM4hRgB3V8gL1KmiZYs

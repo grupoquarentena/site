@@ -77,7 +77,10 @@ class RecepcaoTest extends TestCase
     {
         $antes = Auditoria::query()->count();
         $resposta = $this->enviar(['relato' => 'Relato sensível XYZ com endereço Rua Kit 123, contato Lia.', 'assunto' => 'Assunto sigiloso ABC']);
-        $resposta->assertOk()->assertSee('Solicitação registrada')->assertSee('Guarde este protocolo')->assertSee('não significa que houve resposta');
+        $resposta->assertOk();
+        $this->assertStringContainsString('no-store', (string) $resposta->headers->get('Cache-Control'));
+        $resposta->assertSee('Solicitação registrada')->assertSee('Guarde este protocolo')->assertSee('não significa que houve resposta');
+        $this->assertStringContainsString('no-store', (string) $this->get('/fale-conosco')->headers->get('Cache-Control'));
         $protocolo = $this->protocoloDe($resposta);
 
         $this->assertSame(1, SolicitacaoAtendimento::query()->count());
@@ -120,6 +123,8 @@ class RecepcaoTest extends TestCase
         $this->assertNull($audit->usuario_id);
         $this->assertSame('publico', $audit->ator_tipo);
         $this->assertSame('publico', $audit->origem);
+        $this->assertNull($audit->ip_origem);
+        $this->assertNull($audit->user_agent);
         $json = json_encode($audit->depois_redigido, JSON_UNESCAPED_UNICODE);
         $this->assertStringNotContainsString('Relato sensível', $json);
         $this->assertStringNotContainsString('Assunto sigiloso', $json);

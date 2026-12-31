@@ -25,12 +25,12 @@ class RecepcaoController extends Controller
         private readonly RegistrarAuditoria $auditoria,
     ) {}
 
-    public function form(Request $request): View
+    public function form(Request $request): Response
     {
         $contexto = $this->contextoVisitante($request);
         $estado = $this->recepcao->estadoHabilitacao();
 
-        return view('fale-conosco', [
+        return $this->semCache(response()->view('fale-conosco', [
             'habilitada' => $estado['habilitada'],
             'pendente' => ! $estado['habilitavel'],
             'chaveSubmissao' => $this->chaveSubmissao($request),
@@ -38,27 +38,27 @@ class RecepcaoController extends Controller
             'limites' => (array) config('recepcao.limites', []),
             'recibo' => null,
             'contexto' => $contexto,
-        ]);
+        ]));
     }
 
     public function store(Request $request): Response|RedirectResponse
     {
         $estado = $this->recepcao->estadoHabilitacao();
         if (! $estado['habilitada']) {
-            return response()->view('fale-conosco', $this->dadosForm($request, null) + [
+            return $this->semCache(response()->view('fale-conosco', $this->dadosForm($request, null) + [
                 'habilitada' => false,
                 'pendente' => ! $estado['habilitavel'],
-            ], 503);
+            ], 503));
         }
 
         $max = max(1, (int) config('recepcao.rate_limit_por_minuto', 5));
         $chaveLimite = 'recepcao:'.($request->ip() ?? 'sem-ip');
         if (RateLimiter::tooManyAttempts($chaveLimite, $max)) {
-            return response()->view('fale-conosco', $this->dadosForm($request, null) + [
+            return $this->semCache(response()->view('fale-conosco', $this->dadosForm($request, null) + [
                 'habilitada' => true,
                 'pendente' => false,
                 'errosRate' => 'Muitas tentativas em pouco tempo. Aguarde um minuto e tente novamente.',
-            ], 429);
+            ], 429));
         }
         RateLimiter::hit($chaveLimite, 60);
 
@@ -100,10 +100,10 @@ class RecepcaoController extends Controller
                 $request->userAgent(),
             );
         } catch (RecepcaoIndisponivelException) {
-            return response()->view('fale-conosco', $this->dadosForm($request, null) + [
+            return $this->semCache(response()->view('fale-conosco', $this->dadosForm($request, null) + [
                 'habilitada' => false,
                 'pendente' => ! $estado['habilitavel'],
-            ], 503);
+            ], 503));
         } catch (ConflitoRevisaoException|\InvalidArgumentException $e) {
             $campo = str_contains(mb_strtolower($e->getMessage()), 'contato') ? 'contato' : 'relato';
 
@@ -117,12 +117,12 @@ class RecepcaoController extends Controller
         $request->session()->put('recepcao_chave_submissao', $proximaChave);
 
         // Confirmação somente após commit: o protocolo exibido é o persistido (reutilizado em reenvio idêntico).
-        return response()->view('fale-conosco', array_merge($this->dadosForm($request, $resultado['protocolo']), [
+        return $this->semCache(response()->view('fale-conosco', array_merge($this->dadosForm($request, $resultado['protocolo']), [
             'chaveSubmissao' => $proximaChave,
             'habilitada' => true,
             'pendente' => false,
             'recibo' => ['protocolo' => $resultado['protocolo'], 'reutilizada' => $resultado['reutilizada']],
-        ]), 200);
+        ]), 200));
     }
 
     public function adminIndex(Request $request): View
@@ -156,6 +156,14 @@ class RecepcaoController extends Controller
         }
 
         return redirect()->route('admin.recepcao.index')->with('status', 'Habilitação da recepção atualizada com trilha.');
+    }
+
+    private function semCache(Response $response): Response
+    {
+        $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+        $response->headers->set('Pragma', 'no-cache');
+
+        return $response;
     }
 
     /** @return array<string, mixed> */

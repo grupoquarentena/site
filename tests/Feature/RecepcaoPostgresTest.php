@@ -111,13 +111,21 @@ class RecepcaoPostgresTest extends TestCase
                 $this->addToAssertionCount(1);
             }
         }
-        // CHECK de intenções: array com exatamente 2 papéis.
+        // CHECK de intenções: exatamente CG e SG, em ordem, com chaves não vazias e distintas.
         $evento = EventoOutbox::query()->firstOrFail();
-        try {
-            DB::transaction(fn () => DB::table('eventos_outbox')->where('id', $evento->id)->update(['intencoes' => json_encode([['papel' => 'CG', 'chave' => 'x']])]));
-            $this->fail('CHECK de intenções deveria recusar envelope com uma intenção.');
-        } catch (QueryException) {
-            $this->addToAssertionCount(1);
+        foreach ([
+            [['papel' => 'CG', 'chave' => 'x']],
+            [['papel' => 'SG', 'chave' => 'x'], ['papel' => 'CG', 'chave' => 'y']],
+            [['papel' => 'CG', 'chave' => 'x'], ['papel' => 'CG', 'chave' => 'y']],
+            [['papel' => 'CG', 'chave' => 'x'], ['papel' => 'SG', 'chave' => 'x']],
+            [['papel' => 'CG', 'chave' => ''], ['papel' => 'SG', 'chave' => 'y']],
+        ] as $intencoesInvalidas) {
+            try {
+                DB::transaction(fn () => DB::table('eventos_outbox')->where('id', $evento->id)->update(['intencoes' => json_encode($intencoesInvalidas)]));
+                $this->fail('CHECK de intenções deveria recusar envelope inválido: '.json_encode($intencoesInvalidas));
+            } catch (QueryException) {
+                $this->addToAssertionCount(1);
+            }
         }
         // UNIQUE(solicitação, tipo) impede segundo evento de recepção para a mesma solicitação.
         try {

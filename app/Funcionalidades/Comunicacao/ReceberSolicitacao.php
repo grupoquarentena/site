@@ -147,7 +147,7 @@ class ReceberSolicitacao
         $correlacao = (string) Str::uuid();
 
         try {
-            $resultado = DB::transaction(function () use ($contextoHash, $submissaoHash, $identidade, $categoria, $assunto, $relato, $contato, $correlacao, $ip, $userAgent, $chave): array {
+            $resultado = DB::transaction(function () use ($contextoHash, $submissaoHash, $identidade, $categoria, $assunto, $relato, $contato, $correlacao, $chave): array {
                 $existente = SolicitacaoAtendimento::query()
                     ->where('contexto_protegido', $contextoHash)
                     ->where('submissao_protegida', $submissaoHash)
@@ -205,8 +205,9 @@ class ReceberSolicitacao
                     'ator_referencia' => 'visitante_anonimo',
                     'correlacao_id' => $correlacao,
                     'origem' => 'publico',
-                    'ip_origem' => $ip,
-                    'user_agent' => $userAgent !== null ? mb_substr($userAgent, 0, 255) : null,
+                    // Minimização: IP/agente não são gravados na trilha pública (evita PII desnecessária).
+                    'ip_origem' => null,
+                    'user_agent' => null,
                     'modulo' => 'recepcao',
                     'acao' => 'solicitacao.recebida',
                     'entidade' => 'solicitacoes_atendimento',
