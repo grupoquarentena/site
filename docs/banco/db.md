@@ -79,6 +79,7 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | designacoes_servico | fundamento_ref | character varying | YES |
 | designacoes_servico | efetivo_em | timestamp with time zone | YES |
 | designacoes_servico | registrado_em | timestamp with time zone | YES |
+| designacoes_servico | horario_reuniao_id | bigint | YES |
 | encargos | id | bigint | NO |
 | encargos | codigo | character varying | NO |
 | encargos | nome | character varying | NO |
@@ -91,6 +92,23 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | encargos | duracao_unidade | character varying | NO |
 | encargos | decisao_ref | character varying | NO |
 | encargos | revisao | bigint | NO |
+| escalas_reuniao | id | bigint | NO |
+| escalas_reuniao | ocorrencia_id | bigint | NO |
+| escalas_reuniao | designacao_servico_id | bigint | NO |
+| escalas_reuniao | pessoa_id | bigint | NO |
+| escalas_reuniao | usuario_id | bigint | NO |
+| escalas_reuniao | funcao | character varying | NO |
+| escalas_reuniao | aptidao_ref | character varying | NO |
+| escalas_reuniao | inicio_utc | timestamp with time zone | NO |
+| escalas_reuniao | fim_utc | timestamp with time zone | NO |
+| escalas_reuniao | anterior_id | bigint | YES |
+| escalas_reuniao | autor_id | bigint | NO |
+| escalas_reuniao | motivo | character varying | NO |
+| escalas_reuniao | versao | bigint | NO |
+| escalas_reuniao | registrada_em | timestamp with time zone | NO |
+| escalas_reuniao | substituida_em | timestamp with time zone | YES |
+| escalas_reuniao | created_at | timestamp with time zone | YES |
+| escalas_reuniao | updated_at | timestamp with time zone | YES |
 | failed_jobs | id | bigint | NO |
 | failed_jobs | uuid | character varying | NO |
 | failed_jobs | connection | text | NO |
