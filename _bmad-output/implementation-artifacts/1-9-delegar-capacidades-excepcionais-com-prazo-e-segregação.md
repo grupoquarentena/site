@@ -117,3 +117,8 @@ Matriz principal — RF-ACESSO-008 AC-01–06 · RF-ACESSO-011 AC-03–05 · RF-
 - `./scripts/testar.sh` -- saída zero na suíte Feature, incluindo matriz e regressões da fundação.
 - `./scripts/testar.sh --postgres` -- saída zero com os cenários reais de concorrência, integridade e rollback executados no banco de teste.
 - `git diff --check` -- saída zero e nenhum erro de espaços no diff.
+
+## Retrospectiva (Story 1.9)
+
+- **Funcionou:** gate D6 desligado por padrão (flag + allowlist positiva), catálogo fechado, barreiras estáticas para tesouraria/kit/root, exigência de o concessor deter a capacidade, bloqueio de autodelegação, destinatário sempre conta pessoal ativa + pessoa ativa, prazos D2 com instantes UTC, revogação sob lock com histórico e novo registro legítimo, escopo fechado `leitura` aplicado nas Policies (escrita jamais delegada), motivo redigido na listagem.
+- **A melhorar:** homologar D6 (lista positiva, escopos, escrita delegada se desejada, herança no fim da autoridade do concedente); ensaio de duas conexões/sessões concorrentes; seed idempotente do catálogo `permissoes` em schema snapshot.
