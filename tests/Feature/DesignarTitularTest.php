@@ -184,50 +184,52 @@ class DesignarTitularTest extends TestCase
         $this->assertSame(0, DesignacaoServico::query()->where('pessoa_id', $alvo->id)->count());
     }
 
-    public function test_encerramento_antecipado_versiona_e_preserva_periodo_anterior(): void
+    public function test_alteracao_de_vigencia_e_transicao_pelo_fluxo_de_encerramento(): void
     {
         $gestor = $this->gestor();
         $titular = $this->pessoa('Pessoa Encerrada');
         $this->actingAs($gestor)->post('/admin/designacoes', $this->payload($titular, 'TR'))->assertRedirect();
         $designacao = DesignacaoServico::query()->where('pessoa_id', $titular->id)->firstOrFail();
 
+        // Transição de estado pelo PATCH de designações é recusada (usa o fluxo de encerramento).
         $this->actingAs($gestor)->patch('/admin/designacoes/'.$designacao->id, [
             'inicio' => '2026-12-01',
             'termino' => '2026-12-31',
             'status' => 'destituido',
-            'motivo' => 'Encerramento antecipado',
+            'motivo' => 'Tentativa direta',
             'decisao_ref' => 'DELIB-DES-002',
             'revisao' => 1,
+        ])->assertSessionHasErrors('revisao');
+        $this->assertSame('ativo', $designacao->fresh()->status);
+
+        // Ajuste de datas previstas versiona e preserva o período anterior na trilha.
+        $this->actingAs($gestor)->patch('/admin/designacoes/'.$designacao->id, [
+            'inicio' => '2026-12-01',
+            'termino' => '2026-12-31',
+            'status' => 'ativo',
+            'motivo' => 'Ajuste de vigência',
+            'decisao_ref' => 'DELIB-DES-003',
+            'revisao' => 1,
         ])->assertRedirect();
-
         $designacao->refresh();
-        $this->assertSame('destituido', $designacao->status);
         $this->assertSame(2, $designacao->revisao);
-        // Encerramento antecipado preserva o término previsto e registra o instante efetivo à parte.
-        $this->assertSame('2027-06-01 03:00:00', $designacao->termino->utc()->format('Y-m-d H:i:s'));
-        $this->assertNotNull($designacao->encerrada_em);
-
-        $auditoria = Auditoria::query()->where('acao', 'designacao.encerrada')->firstOrFail();
+        $this->assertSame('2027-01-01 03:00:00', $designacao->termino->utc()->format('Y-m-d H:i:s'));
+        $auditoria = Auditoria::query()->where('acao', 'designacao.actualizada')->firstOrFail();
         $antes = is_string($auditoria->antes_redigido) ? json_decode($auditoria->antes_redigido, true) : $auditoria->antes_redigido;
         $this->assertSame('2027-06-01T03:00:00+00:00', $antes['termino'] ?? null);
 
-        $this->actingAs($gestor)->patch('/admin/designacoes/'.$designacao->id, [
-            'inicio' => '2026-12-01',
-            'termino' => '2026-12-31',
-            'status' => 'concluido',
-            'motivo' => 'Tentativa com revisão velha',
-            'decisao_ref' => 'DELIB-DES-003',
-            'revisao' => 1,
-        ])->assertSessionHasErrors('revisao');
-
-        $this->actingAs($gestor)->patch('/admin/designacoes/'.$designacao->id, [
-            'inicio' => '2026-12-01',
-            'termino' => '2026-12-31',
-            'status' => 'invalido',
-            'motivo' => 'Status inválido',
-            'decisao_ref' => 'DELIB-DES-004',
+        // Encerramento pelo fluxo próprio.
+        $this->actingAs($gestor)->post('/admin/encerramentos/'.$designacao->id, [
+            'estado_final' => 'entregue',
+            'motivo' => 'Renúncia confirmada',
+            'confirmo_ciencia' => '1',
             'revisao' => 2,
-        ])->assertSessionHasErrors('status');
+        ])->assertRedirect(route('admin.designacoes.show', $designacao));
+        $designacao->refresh();
+        $this->assertSame('entregue', $designacao->status);
+        $this->assertSame(3, $designacao->revisao);
+        $this->assertNotNull($designacao->efetivo_em);
+        $this->assertNotNull($designacao->registrado_em);
     }
 
     public function test_substituicao_explicita_apos_encerramento(): void
@@ -246,14 +248,13 @@ class DesignarTitularTest extends TestCase
             'substitui_id' => $original->id,
         ]))->assertSessionHasErrors('inicio');
 
-        $this->actingAs($gestor)->patch('/admin/designacoes/'.$original->id, [
-            'inicio' => '2026-12-01',
-            'termino' => '2026-12-31',
-            'status' => 'concluido',
-            'motivo' => 'Fim do mandato',
-            'decisao_ref' => 'DELIB-DES-005',
+        $this->actingAs($gestor)->post('/admin/encerramentos/'.$original->id, [
+            'estado_final' => 'entregue',
+            'motivo' => 'Renúncia do titular',
+            'confirmo_ciencia' => '1',
             'revisao' => 1,
-        ])->assertRedirect();
+        ])->assertRedirect(route('admin.designacoes.show', $original));
+        $this->assertSame('entregue', $original->fresh()->status);
 
         $this->actingAs($gestor)->post('/admin/designacoes', $this->payload($b, 'TR', [
             'inicio' => '2027-01-01',

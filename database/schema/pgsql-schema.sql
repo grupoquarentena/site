@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict Efi3MJvasTy4dqxl001MgLq8wJKyrd3g1NR1O31twgR3cWnX7jD9nYrHE0oaiNa
+\restrict EvrYneda1VT3lUKhKP0aY0H7Sq7JJeCz4Lcbi6xiYm037udcY3NYoXtmwrVrRrl
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -121,6 +121,11 @@ CREATE TABLE public.designacoes_servico (
     decisao_ref character varying(200),
     substitui_id bigint,
     encerrada_em timestamp(0) with time zone,
+    terminado_por_usuario_id bigint,
+    motivo_termino character varying(500),
+    fundamento_ref character varying(200),
+    efetivo_em timestamp(0) with time zone,
+    registrado_em timestamp(0) with time zone,
     CONSTRAINT designacoes_servico_intervalo_check CHECK ((inicio <= termino)),
     CONSTRAINT designacoes_servico_revisao_check CHECK ((revisao >= 1)),
     CONSTRAINT designacoes_servico_status_check CHECK (((status)::text = ANY ((ARRAY['ativo'::character varying, 'concluido'::character varying, 'entregue'::character varying, 'destituido'::character varying])::text[]))),
@@ -822,6 +827,14 @@ ALTER TABLE ONLY public.designacoes_servico
 
 
 --
+-- Name: designacoes_servico designacoes_servico_terminado_por_usuario_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.designacoes_servico
+    ADD CONSTRAINT designacoes_servico_terminado_por_usuario_id_foreign FOREIGN KEY (terminado_por_usuario_id) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: inicializacoes inicializacoes_auditoria_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -865,13 +878,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict Efi3MJvasTy4dqxl001MgLq8wJKyrd3g1NR1O31twgR3cWnX7jD9nYrHE0oaiNa
+\unrestrict EvrYneda1VT3lUKhKP0aY0H7Sq7JJeCz4Lcbi6xiYm037udcY3NYoXtmwrVrRrl
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict jMxEwQ2x4bEp2Zvdvew1ftcj8hUgc9yrB9KuDQcaDCgdAOCcgcJTZq2DitsGjkB
+\restrict afRldx0t2csSoUUOHhzK13iw7GBijArPs3fEha58HjQIQfY1TA9i5t5BxiakqN9
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -902,6 +915,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 7	2026_12_30_000004_endurecer_encargos	5
 8	2026_12_30_000005_versionar_designacoes	6
 9	2026_12_30_000006_encerramento_efetivo_designacoes	7
+10	2026_12_30_000007_registrar_encerramento	8
 \.
 
 
@@ -909,11 +923,11 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 9, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 10, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict jMxEwQ2x4bEp2Zvdvew1ftcj8hUgc9yrB9KuDQcaDCgdAOCcgcJTZq2DitsGjkB
+\unrestrict afRldx0t2csSoUUOHhzK13iw7GBijArPs3fEha58HjQIQfY1TA9i5t5BxiakqN9

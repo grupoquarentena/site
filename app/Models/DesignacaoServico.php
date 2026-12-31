@@ -12,7 +12,7 @@ class DesignacaoServico extends Model
 
     protected $table = 'designacoes_servico';
 
-    protected $fillable = ['pessoa_id', 'encargo_id', 'inicio', 'termino', 'status', 'motivo', 'decisao_ref', 'substitui_id', 'encerrada_em'];
+    protected $fillable = ['pessoa_id', 'encargo_id', 'inicio', 'termino', 'status', 'motivo', 'decisao_ref', 'substitui_id', 'encerrada_em', 'terminado_por_usuario_id', 'motivo_termino', 'fundamento_ref', 'efetivo_em', 'registrado_em'];
 
     protected function casts(): array
     {
@@ -20,6 +20,8 @@ class DesignacaoServico extends Model
             'inicio' => UtcDatetime::class,
             'termino' => UtcDatetime::class,
             'encerrada_em' => UtcDatetime::class,
+            'efetivo_em' => UtcDatetime::class,
+            'registrado_em' => UtcDatetime::class,
             'revisao' => 'integer',
         ];
     }

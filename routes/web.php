@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AutenticacaoController;
 use App\Http\Controllers\DesignarTitularController;
+use App\Http\Controllers\EncerrarMandatoController;
 use App\Http\Controllers\GerirContaController;
 use App\Http\Controllers\ManterEncargoController;
 use App\Http\Controllers\ManterPessoaController;
@@ -41,4 +42,7 @@ Route::middleware(['auth', 'usuario.ativo'])->group(function (): void {
     Route::post('/admin/designacoes', [DesignarTitularController::class, 'store'])->name('admin.designacoes.store');
     Route::get('/admin/designacoes/{designacao}', [DesignarTitularController::class, 'show'])->name('admin.designacoes.show');
     Route::patch('/admin/designacoes/{designacao}', [DesignarTitularController::class, 'update'])->name('admin.designacoes.update');
+
+    Route::get('/admin/encerramentos/{designacao}', [EncerrarMandatoController::class, 'form'])->name('admin.encerramentos.form');
+    Route::post('/admin/encerramentos/{designacao}', [EncerrarMandatoController::class, 'store'])->name('admin.encerramentos.store');
 });

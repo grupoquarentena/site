@@ -19,6 +19,9 @@ return [
     /* Gate D3: criação de conta com credencial inicial só é liberada após decisão institucional. */
     'contas_habilitadas' => (bool) env('QUARENTENA_CONTAS_HABILITADAS', false),
 
+    /* Gate D5: destituição manual só é liberada após decisão institucional (autoridade, prova mínima, fundamento). */
+    'destituicao_habilitada' => (bool) env('QUARENTENA_DESTITUICAO_HABILITADA', false),
+
     /* Chave de integridade (HMAC) do arquivo de estado da instalação. */
     'estado_chave' => env('QUARENTENA_ESTADO_CHAVE', (string) env('APP_KEY')),
 ];
