@@ -12,12 +12,12 @@ class PessoaPolicy
 
     public function viewAny(Usuario $usuario): bool
     {
-        return $this->gestorVigente($usuario);
+        return $this->gestorVigente($usuario, 'leitura');
     }
 
     public function view(Usuario $usuario, Pessoa $pessoa): bool
     {
-        return $this->gestorVigente($usuario);
+        return $this->gestorVigente($usuario, 'leitura');
     }
 
     public function create(Usuario $usuario): bool
@@ -30,14 +30,13 @@ class PessoaPolicy
         return $this->gestorVigente($usuario);
     }
 
-    private function gestorVigente(Usuario $usuario): bool
+    private function gestorVigente(Usuario $usuario, string $escopo = 'gestao_completa'): bool
     {
         if (! $usuario->ativo || ! $usuario->pessoa?->ativo) {
             return false;
         }
         $pessoaId = (int) $usuario->pessoa_id;
 
-        return $this->capacidades->temEncargoVigente($pessoaId, 'CG')
-            || $this->capacidades->temEncargoVigente($pessoaId, 'SG');
+        return $this->capacidades->pode($pessoaId, 'gestao_pessoas', null, $escopo);
     }
 }

@@ -3,6 +3,8 @@
 namespace App\Funcionalidades\Identidade;
 
 use App\Models\DesignacaoServico;
+use App\Models\PermissaoUsuario;
+use App\Models\Usuario;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
@@ -34,11 +36,69 @@ class Capacidades
         'substituicao_rsg' => ['RSG-SUP'],
     ];
 
-    public function pode(int $pessoaId, string $capacidade, ?CarbonInterface $em = null): bool
+    /** Barreiras ordinárias: nunca delegáveis, nem por payload direto (AC-02). */
+    public const NUNCA_DELEGAVEIS = ['kit_ingresso', 'tesouraria', 'root'];
+
+    /** Escopos fechados de delegação homologados hoje: somente leitura (escrita delegada depende de D6). */
+    public const ESCOPOS_DELEGAVEIS = ['leitura'];
+
+    public function pode(int $pessoaId, string $capacidade, ?CarbonInterface $em = null, string $escopoNecessario = 'gestao_completa'): bool
     {
         $codigos = self::MATRIZ[$capacidade] ?? [];
         foreach ($codigos as $codigo) {
             if ($this->temEncargoVigente($pessoaId, $codigo, $em)) {
+                return true;
+            }
+        }
+
+        return $this->podePorDelegacao($pessoaId, $capacidade, $em, $escopoNecessario);
+    }
+
+    /**
+     * Delegação excepcional: exige D6 homologado (allowlist positiva e habilitação),
+     * conta pessoal ativa vinculada a pessoa ativa, prazo vigente, escopo persistido e concedente ainda CG/SG vigente.
+     * Preserva outras fontes legítimas (encargo) e nunca cobre capacidades reservadas a outro encargo.
+     */
+    public function podePorDelegacao(int $pessoaId, string $capacidade, ?CarbonInterface $em = null, string $escopoNecessario = 'leitura'): bool
+    {
+        // Escopo fechado: delegação vigente só cobre leitura; escrita delegada exige homologação D6 própria.
+        if ($escopoNecessario !== 'leitura') {
+            return false;
+        }
+        if (! (bool) config('identidade.delegacoes_habilitadas', false)) {
+            return false;
+        }
+        if (in_array($capacidade, self::NUNCA_DELEGAVEIS, true)) {
+            return false;
+        }
+        $permitidas = config('identidade.delegacoes_permitidas_d6', []);
+        if (! is_array($permitidas) || ! in_array($capacidade, $permitidas, true)) {
+            return false;
+        }
+        $agora = ($em ?? CarbonImmutable::now())->utc();
+        $usuario = Usuario::query()
+            ->where('pessoa_id', $pessoaId)
+            ->where('ativo', true)
+            ->whereHas('pessoa', fn ($q) => $q->where('ativo', true))
+            ->first();
+        if (! $usuario instanceof Usuario) {
+            return false;
+        }
+        $delegacoes = PermissaoUsuario::query()
+            ->where('usuario_id', $usuario->getKey())
+            ->whereNull('revogada_em')
+            ->where('inicio', '<=', $agora)
+            ->where('validade', '>', $agora)
+            ->where('escopo', 'leitura')
+            ->whereHas('permissao', fn ($q) => $q->where('chave', $capacidade))
+            ->get();
+        foreach ($delegacoes as $delegacao) {
+            $concedente = Usuario::query()->find($delegacao->concedida_por_usuario_id);
+            if (! $concedente instanceof Usuario || ! $concedente->ativo) {
+                continue;
+            }
+            $concedentePessoa = (int) $concedente->pessoa_id;
+            if ($this->temEncargoVigente($concedentePessoa, 'CG', $em) || $this->temEncargoVigente($concedentePessoa, 'SG', $em)) {
                 return true;
             }
         }

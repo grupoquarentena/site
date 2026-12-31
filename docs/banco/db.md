@@ -113,6 +113,26 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | password_reset_tokens | email | character varying | NO |
 | password_reset_tokens | token | character varying | NO |
 | password_reset_tokens | created_at | timestamp with time zone | YES |
+| permissoes | id | bigint | NO |
+| permissoes | chave | character varying | NO |
+| permissoes | descricao | character varying | NO |
+| permissoes | dominio | character varying | NO |
+| permissoes | created_at | timestamp with time zone | YES |
+| permissoes | updated_at | timestamp with time zone | YES |
+| permissoes_usuario | id | bigint | NO |
+| permissoes_usuario | usuario_id | bigint | NO |
+| permissoes_usuario | permissao_id | bigint | NO |
+| permissoes_usuario | concedida_por_usuario_id | bigint | NO |
+| permissoes_usuario | escopo | character varying | NO |
+| permissoes_usuario | inicio | timestamp with time zone | NO |
+| permissoes_usuario | validade | timestamp with time zone | NO |
+| permissoes_usuario | motivo | character varying | NO |
+| permissoes_usuario | revogada_em | timestamp with time zone | YES |
+| permissoes_usuario | revogada_por_usuario_id | bigint | YES |
+| permissoes_usuario | motivo_revogacao | character varying | YES |
+| permissoes_usuario | revisao | bigint | NO |
+| permissoes_usuario | created_at | timestamp with time zone | YES |
+| permissoes_usuario | updated_at | timestamp with time zone | YES |
 | pessoas | id | bigint | NO |
 | pessoas | nome_exibicao | text | NO |
 | pessoas | nome_busca | character varying | YES |
