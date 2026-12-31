@@ -167,7 +167,7 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | pessoas | revisao | bigint | NO |
 | referencias_publicas | id | bigint | NO |
 | referencias_publicas | rotulo | character varying | NO |
-| referencias_publicas | url | character varying | NO |
+| referencias_publicas | url | text | NO |
 | referencias_publicas | classificacao | character varying | NO |
 | referencias_publicas | ativa | boolean | NO |
 | referencias_publicas | revisao | bigint | NO |

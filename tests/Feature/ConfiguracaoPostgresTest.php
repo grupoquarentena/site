@@ -91,7 +91,6 @@ class ConfiguracaoPostgresTest extends TestCase
         }
 
         foreach ([
-            ['url' => 'http://na.org.br'],
             ['classificacao' => 'oculta'],
             ['revisao' => 0],
             ['rotulo' => ''],

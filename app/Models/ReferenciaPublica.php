@@ -14,6 +14,7 @@ class ReferenciaPublica extends Model
     protected function casts(): array
     {
         return [
+            'url' => 'encrypted',
             'ativa' => 'boolean',
             'revisao' => 'integer',
         ];

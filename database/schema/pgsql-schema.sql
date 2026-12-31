@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict pQoZlfnAsBXLVeLwNB6beSMBwzrr0vgAaGFvEBgjZB1A54dG6IVLu2efhiRgH0w
+\restrict 5gbhzrCOoShojrvdTLGffafWcathNxN7uaVvSudMj9v31ddcc692IADsfOzeqvF
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -622,7 +622,7 @@ ALTER SEQUENCE public.pessoas_id_seq OWNED BY public.pessoas.id;
 CREATE TABLE public.referencias_publicas (
     id bigint NOT NULL,
     rotulo character varying(120) NOT NULL,
-    url character varying(500) NOT NULL,
+    url text NOT NULL,
     classificacao character varying(20) DEFAULT 'publica'::character varying NOT NULL,
     ativa boolean DEFAULT true NOT NULL,
     revisao bigint DEFAULT '1'::bigint NOT NULL,
@@ -631,8 +631,7 @@ CREATE TABLE public.referencias_publicas (
     updated_at timestamp(0) with time zone,
     CONSTRAINT referencias_classificacao_check CHECK (((classificacao)::text = ANY ((ARRAY['publica'::character varying, 'restrita'::character varying, 'privada'::character varying])::text[]))),
     CONSTRAINT referencias_revisao_check CHECK ((revisao >= 1)),
-    CONSTRAINT referencias_rotulo_check CHECK (((rotulo)::text <> ''::text)),
-    CONSTRAINT referencias_url_check CHECK (((url)::text ~~ 'https://%'::text))
+    CONSTRAINT referencias_rotulo_check CHECK (((rotulo)::text <> ''::text))
 );
 
 
@@ -1511,13 +1510,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict pQoZlfnAsBXLVeLwNB6beSMBwzrr0vgAaGFvEBgjZB1A54dG6IVLu2efhiRgH0w
+\unrestrict 5gbhzrCOoShojrvdTLGffafWcathNxN7uaVvSudMj9v31ddcc692IADsfOzeqvF
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict 6xROM8C4hhTKrQc9PpGwk2UwOKvWgTTVgFEWBxwjIsKP6EflExwUHmusyyHBGxk
+\restrict XmNzREv67OaVfZ3NU4TwKyLq1w6NNFuXbvyWNgrDB6znmye3ybQjz3ORacWEQvr
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -1555,6 +1554,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 14	2026_12_31_000011_registrar_custodia	12
 15	2026_12_31_000012_vincular_elevacao	13
 16	2026_12_31_000013_configuracao	14
+17	2026_12_31_000014_criptografar_url_referencia	15
 \.
 
 
@@ -1562,11 +1562,11 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 16, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 17, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 6xROM8C4hhTKrQc9PpGwk2UwOKvWgTTVgFEWBxwjIsKP6EflExwUHmusyyHBGxk
+\unrestrict XmNzREv67OaVfZ3NU4TwKyLq1w6NNFuXbvyWNgrDB6znmye3ybQjz3ORacWEQvr

@@ -14,6 +14,7 @@ use App\Models\Pessoa;
 use App\Models\ReferenciaPublica;
 use App\Models\Usuario;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -102,6 +103,8 @@ class ConfiguracaoTest extends TestCase
         $this->assertSame(['texto' => 'Grupo QuarenteNA'], $config->valor_publicavel);
         $this->assertSame($gestor->id, $config->autor_id);
         $this->assertDatabaseHas('auditorias', ['acao' => 'configuracao.salva', 'entidade_id' => (string) $config->id]);
+        $auditSalva = Auditoria::query()->where('acao', 'configuracao.salva')->firstOrFail();
+        $this->assertStringNotContainsString('Grupo QuarenteNA', json_encode($auditSalva->depois_redigido));
 
         $this->actingAs($gestor)->get('/admin/configuracao')->assertOk()->assertSee('Grupo QuarenteNA')->assertSee('versão 1');
         $this->get('/')->assertOk()->assertSee('Grupo QuarenteNA');
@@ -164,6 +167,8 @@ class ConfiguracaoTest extends TestCase
             'https://user@na.org.br/virtual',
             'https://na.org.br:8443/virtual',
             'https://na.org.br/virtual com espaço',
+            'https://na.org.br/redirect?url=https://evil.example',
+            'https://www.na.org.br/grupos?next=/admin',
         ] as $url) {
             $this->actingAs($gestor)->post('/admin/configuracao/referencias', [
                 'rotulo' => 'Link',
@@ -192,6 +197,9 @@ class ConfiguracaoTest extends TestCase
         $publica = ReferenciaPublica::query()->where('rotulo', 'Reuniões virtuais NA')->firstOrFail();
         $this->assertSame($gestor->id, $publica->autor_id);
         $this->assertDatabaseHas('auditorias', ['acao' => 'referencia_publica.criada', 'entidade_id' => (string) $publica->id]);
+        $auditRef = Auditoria::query()->where('acao', 'referencia_publica.criada')->firstOrFail();
+        $this->assertStringNotContainsString('https://na.org.br/virtual', json_encode($auditRef->depois_redigido));
+        $this->assertNotSame('https://na.org.br/virtual', DB::table('referencias_publicas')->where('id', $publica->id)->value('url'));
 
         $this->get('/')->assertOk()
             ->assertSee('Reuniões virtuais NA')

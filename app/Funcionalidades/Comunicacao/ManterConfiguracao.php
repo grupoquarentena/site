@@ -117,7 +117,7 @@ class ManterConfiguracao
                 'entidade' => 'configuracoes',
                 'entidade_id' => (string) $configuracao->getKey(),
                 'antes' => $ultimo instanceof Configuracao ? ['chave' => $chave, 'versao' => (int) $ultimo->versao] : null,
-                'depois' => ['chave' => $chave, 'versao' => (int) $configuracao->versao, 'texto' => $valor],
+                'depois' => ['chave' => $chave, 'versao' => (int) $configuracao->versao, 'caracteres' => mb_strlen($valor)],
             ]);
 
             return $configuracao->refresh();
@@ -171,7 +171,7 @@ class ManterConfiguracao
                 'acao' => 'referencia_publica.criada',
                 'entidade' => 'referencias_publicas',
                 'entidade_id' => (string) $referencia->getKey(),
-                'depois' => ['rotulo' => $rotulo, 'url' => $url, 'classificacao' => $classificacao, 'ativa' => true, 'revisao' => 1],
+                'depois' => ['rotulo' => $rotulo, 'classificacao' => $classificacao, 'ativa' => true, 'revisao' => 1],
             ]);
 
             return $referencia->refresh();
@@ -189,7 +189,7 @@ class ManterConfiguracao
             if (! $referencia->ativa) {
                 throw new \InvalidArgumentException('Referência já revogada.');
             }
-            $antes = ['rotulo' => $referencia->rotulo, 'url' => $referencia->url, 'classificacao' => $referencia->classificacao, 'ativa' => true, 'revisao' => (int) $referencia->revisao];
+            $antes = ['rotulo' => $referencia->rotulo, 'classificacao' => $referencia->classificacao, 'ativa' => true, 'revisao' => (int) $referencia->revisao];
             $referencia->ativa = false;
             $referencia->revisao = (int) $referencia->revisao + 1;
             $referencia->save();
@@ -240,7 +240,7 @@ class ManterConfiguracao
         if (is_array($permitidos)) {
             foreach ($permitidos as $permitido) {
                 $permitido = strtolower(trim((string) $permitido));
-                if ($permitido !== '' && ($host === $permitido || str_ends_with($host, '.'.$permitido))) {
+                if ($permitido !== '' && $host === $permitido) {
                     $ok = true;
                     break;
                 }
@@ -248,6 +248,15 @@ class ManterConfiguracao
         }
         if (! $ok) {
             throw new \InvalidArgumentException('Host da referência não autorizado (use apenas hosts institucionais homologados).');
+        }
+        // Bloqueio estático de redirecionadores abertos dentro do domínio autorizado (sem buscar a URL).
+        $caminho = strtolower((string) ($partes['path'] ?? ''));
+        $consulta = strtolower((string) ($partes['query'] ?? ''));
+        if (str_contains($caminho, 'redirect') || str_contains($caminho, 'redir')) {
+            throw new \InvalidArgumentException('URL de redirecionamento não é permitida como referência pública.');
+        }
+        if ($consulta !== '' && preg_match('/(^|&)(redirect|redir|url|next|return|return_to|dest|target)=/i', $consulta) === 1) {
+            throw new \InvalidArgumentException('URL com parâmetro de redirecionamento não é permitida como referência pública.');
         }
 
         return $url;
@@ -258,7 +267,7 @@ class ManterConfiguracao
         $atual = Usuario::query()->lockForUpdate()->find($ator->getKey());
         $pessoa = $atual instanceof Usuario ? Pessoa::query()->lockForUpdate()->find($atual->pessoa_id) : null;
         $vigente = $atual instanceof Usuario && $pessoa instanceof Pessoa && $atual->ativo && $pessoa->ativo
-            && $this->capacidades->pode((int) $atual->pessoa_id, 'gestao_configuracao');
+            && $this->capacidades->travarEConfirmarVigencia((int) $atual->pessoa_id);
         if (! $vigente) {
             throw new AuthorizationException('Autoridade revogada no momento da operação.');
         }
