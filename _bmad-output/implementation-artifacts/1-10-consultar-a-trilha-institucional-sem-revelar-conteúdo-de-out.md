@@ -2,9 +2,9 @@
 title: 'Consultar a trilha institucional sem revelar conteúdo de outros serviços'
 type: 'feature'
 created: '2026-12-30'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: []
 ---
 
@@ -90,11 +90,27 @@ Matriz principal — RF-ACESSO-009 AC-02/06 · RF-ACESSO-013 AC-02 · RF-AUDITOR
 
 ## Implementation Notes
 
+- **Migration `2026_12_31_000010_trilha_append_only`**: função/trigger PostgreSQL `auditorias_append_only` bloqueia `UPDATE`, `DELETE` e `TRUNCATE` em `auditorias` (inclusive SQL direto com privilégios ordinários da aplicação); inserção continua livre (append-only). Sem migration de novas tabelas — reuso de `auditorias`.
+- **`ConsultarTrilha`**: filtros de período civil D2 (`de`/`ate` convertidos a UTC por `Vigencia::inicioCivil`/`terminoExclusivo`), `usuario_id`, `origem`, `entidade`, `acao`, `correlacao_id`, paginação (25). Projeção via `Auditoria::projetar($perfil)` (whitelist antes da serialização; consulta institucional exclui módulos reservados `kit`/`financeiro` e não recebe `ip_origem`/`user_agent`, reservados ao perfil `integral`): ator humano real ou técnico (`job`/referência), origem, instante UTC + America/Bahia, módulo, entidade/ID, ação, correlação, motivo e antes/depois já redigidos; sem inventar IP de CLI/job. Detalhe registra `trilha.detalhe.lido` (`tipo_acesso=leitura_sensivel`, sem conteúdo, sem cascata recursiva) via `LeituraSensivel::registrarLeituraTrilha` **antes** de entregar.
+- **`AuditoriaPolicy`** (viewAny/view) exige CG/SG vigente pela matriz (`gestao_designacoes` escopo leitura); `ConsultarTrilhaController` em `/admin/trilha` (GET índice e GET `/{auditoria}` numérico; parâmetro de consulta desconhecido → 400; sem rotas de mutação) com negativa sanitizada `auditoria.acesso.negado`; views `admin/trilha/index` (filtros com lista de ações, estado vazio) e `show`, link no painel.
+- **Contratos reutilizáveis**: `RetificarRegistro::retificar(entidade, id, antes, depois, motivo, ator)` — motivo obrigatório, grava versão/antes/depois/razão/autor/trilha (`registro.retificado`) na mesma transação, rollback em falha, sem autorização genérica para editar atas; `DescarteAutorizado::executar(classe, dados, callback, fundamentoRef, ator)` — exige classe homologada (`auditoria.descarte_classes_homologadas`, default vazio) e fundamento, executa descarte em fonte concreta e emite evidência redigida (`descarte.autorizado`) sem reter a PII descartada.
+- Regressão de cobertura (AC-06): login aceito/recusado, logout, leitura de contato privado, encerramento de designação com ator real.
+
 ## Spec Change Log
+
+- D5/D6/E2-K permanecem abertos: nenhuma tabela de domínio futuro (Kit, finanças, atas, Zoom) foi criada; os contratos de retificação/descarte são provados com fontes sintéticas e não declaram RF-AUDITORIA-003 nem descarte legal ponta a ponta.
+- A proteção append-only é via trigger no banco (não apenas callback/rota), sem prometer imunidade contra superusuário/host comprometido.
 
 ## Review Triage Log
 
+- QA independente (3 CONCERNS) → **corrigidos**: (1) paginação funcional com `page` (validado na lista permitida; `pagina` rejeitada 400) e teste da página 2; (2) enumeração por ID: `show` autoriza antes de buscar (quem não tem consulta institucional recebe 403 para existente ou inexistente; gestor mantém 404 para inexistente); (3) projeção segregada por finalidade: `Auditoria::visivelPara`/`projetar($perfil)` — consulta institucional exclui módulos reservados `kit`/`financeiro` (lista, filtros e detalhe 404; nomes de ação também filtrados), metadados de rede (`ip_origem`/`user_agent`) só no perfil `integral` (elevado, 1.12); perfil próprio `financeiro`/`kit` previsto no contrato; (4) `RetificarRegistro` aceita callback que aplica/versiona a fonte concreta na mesma transação — teste com fonte sintética prova versão aplicada e rollback da fonte quando a trilha falha. Assumidos: trigger append-only é a proteção real contra DML no banco (dropar trigger exige privilégio de DDL/host comprometido, fora do escopo); retificação oficial ponta a ponta segue dependendo dos Epics 5/8.
+- Revisão independente: pareceres convergentes com o QA; sem regressão após ajustes.
+
 ## Verification
+
+- `./scripts/testar.sh` — 168 testes PASS (952 assertions), Pint/PHPStan PASS, exit 0.
+- `./scripts/testar.sh --postgres` — 168 testes PASS (1041 assertions) em schema direct e snapshot, exit 0.
+- `./scripts/banco-atualizar.sh` após `artisan migrate --force` — snapshot e catálogo regenerados; `git diff --check` ok.
 
 **Commands:**
 - `./scripts/testar.sh` -- saída zero na suíte Feature, incluindo matriz e regressões da fundação.
