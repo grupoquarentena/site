@@ -1,6 +1,5 @@
 <?php
 
-use App\Funcionalidades\Comunicacao\ManterConfiguracao;
 use App\Http\Controllers\AgendaController;
 use App\Http\Controllers\AutenticacaoController;
 use App\Http\Controllers\ConciliarMandatosController;
@@ -14,17 +13,11 @@ use App\Http\Controllers\EscalaController;
 use App\Http\Controllers\GerirContaController;
 use App\Http\Controllers\ManterEncargoController;
 use App\Http\Controllers\ManterPessoaController;
+use App\Http\Controllers\PortalController;
 use App\Http\Controllers\RecuperarSenhaController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    $servico = app(ManterConfiguracao::class);
-
-    return view('inicio', [
-        'configuracoes' => $servico->atuaisPublicos(),
-        'referencias' => $servico->referenciasPublicas(),
-    ]);
-})->name('publico.inicio');
+Route::get('/', [PortalController::class, 'index'])->name('publico.inicio');
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/entrar', [AutenticacaoController::class, 'form'])->name('entrar.form');
