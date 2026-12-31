@@ -41,6 +41,7 @@ class ManterEncargoController extends Controller
             'duracao_quantidade' => ['required', 'integer', 'min:1', 'max:60'],
             'duracao_unidade' => ['required', 'in:mes,ano'],
             'decisao_ref' => ['required', 'string', 'max:200'],
+            'motivo' => ['required', 'string', 'max:500'],
             'papel' => ['prohibited'],
             'poderes' => ['prohibited'],
         ]);
@@ -48,7 +49,14 @@ class ManterEncargoController extends Controller
         try {
             $this->manterEncargo->criar($dados, $this->ator($request));
         } catch (\InvalidArgumentException $e) {
-            return back()->withInput()->withErrors(['codigo' => $e->getMessage()]);
+            $texto = mb_strtolower($e->getMessage());
+            $chave = match (true) {
+                str_contains($texto, 'motivo') => 'motivo',
+                str_contains($texto, 'decis') => 'decisao_ref',
+                default => 'codigo',
+            };
+
+            return back()->withInput()->withErrors([$chave => $e->getMessage()]);
         }
 
         return redirect()->route('admin.encargos.index')->with('status', 'Encargo criado e versionado.');
@@ -64,7 +72,7 @@ class ManterEncargoController extends Controller
             'duracao_unidade' => ['sometimes', 'in:mes,ano'],
             'ativo' => ['sometimes', 'boolean'],
             'decisao_ref' => ['required', 'string', 'max:200'],
-            'motivo' => ['nullable', 'string', 'max:500'],
+            'motivo' => ['required', 'string', 'max:500'],
             'confirmo_impacto' => ['nullable', 'boolean'],
             'revisao' => ['required', 'integer', 'min:1'],
             'codigo' => ['prohibited'],

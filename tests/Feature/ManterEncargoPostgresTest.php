@@ -67,12 +67,13 @@ class ManterEncargoPostgresTest extends TestCase
             'duracao_quantidade' => 1,
             'duracao_unidade' => 'ano',
             'decisao_ref' => 'DELIB-PG-1',
+            'motivo' => 'Criação PG',
         ], $gestor);
 
-        $servico->atualizar($encargo->id, ['decisao_ref' => 'DELIB-PG-2', 'nome' => 'Encargo PG Y'], 1, $gestor);
+        $servico->atualizar($encargo->id, ['decisao_ref' => 'DELIB-PG-2', 'motivo' => 'Ajuste PG', 'nome' => 'Encargo PG Y'], 1, $gestor);
 
         try {
-            $servico->atualizar($encargo->id, ['decisao_ref' => 'DELIB-PG-3', 'nome' => 'Encargo PG Z'], 1, $gestor);
+            $servico->atualizar($encargo->id, ['decisao_ref' => 'DELIB-PG-3', 'motivo' => 'Ajuste PG', 'nome' => 'Encargo PG Z'], 1, $gestor);
             $this->fail('Revisão obsoleta deveria conflitar.');
         } catch (ConflitoRevisaoException) {
             $this->addToAssertionCount(1);
@@ -92,7 +93,7 @@ class ManterEncargoPostgresTest extends TestCase
         });
 
         try {
-            app(ManterEncargo::class)->atualizar($encargo->id, ['decisao_ref' => 'DELIB-PG-4', 'nome' => 'Encargo PG W'], 2, $gestor);
+            app(ManterEncargo::class)->atualizar($encargo->id, ['decisao_ref' => 'DELIB-PG-4', 'motivo' => 'Ajuste PG', 'nome' => 'Encargo PG W'], 2, $gestor);
             $this->fail('Falha de trilha deveria reverter.');
         } catch (\RuntimeException) {
             $this->addToAssertionCount(1);

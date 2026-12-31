@@ -41,6 +41,7 @@
             <p><label>Duração (quantidade) <input name="duracao_quantidade" type="number" min="1" max="60" value="{{ old('duracao_quantidade', 1) }}" required></label>
                <label>Unidade <select name="duracao_unidade"><option value="ano">ano</option><option value="mes">mês</option></select></label></p>
             <p><label>Decisão institucional registrada <input name="decisao_ref" value="{{ old('decisao_ref') }}" maxlength="200" required></label></p>
+            <p><label>Motivo <input name="motivo" value="{{ old('motivo') }}" maxlength="500" required></label></p>
             <button type="submit">Criar encargo</button>
         </form>
     @endcan

@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict dedefVhvolp1eDkn4VJwlCTgxRY7KRMlzu5FyAgX0ZDST2xwg1Qy8ODOsqvhYCs
+\restrict WANHRdV66CYLORlE4nNp5vMkUDIlzF8crJUTuNe9OIInfvzJq4wjXN8EB3ioJAK
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -152,11 +152,12 @@ CREATE TABLE public.encargos (
     ativo boolean DEFAULT true NOT NULL,
     created_at timestamp(0) with time zone,
     updated_at timestamp(0) with time zone,
-    responsabilidades jsonb,
-    duracao_quantidade smallint,
-    duracao_unidade character varying(10),
-    decisao_ref character varying(200),
+    responsabilidades jsonb NOT NULL,
+    duracao_quantidade smallint NOT NULL,
+    duracao_unidade character varying(10) NOT NULL,
+    decisao_ref character varying(200) NOT NULL,
     revisao bigint DEFAULT '1'::bigint NOT NULL,
+    CONSTRAINT encargos_duracao_limite_check CHECK (((duracao_quantidade >= 1) AND (duracao_quantidade <= 60))),
     CONSTRAINT encargos_duracao_quantidade_check CHECK (((duracao_quantidade IS NULL) OR (duracao_quantidade >= 1))),
     CONSTRAINT encargos_duracao_unidade_check CHECK (((duracao_unidade IS NULL) OR ((duracao_unidade)::text = ANY ((ARRAY['mes'::character varying, 'ano'::character varying])::text[])))),
     CONSTRAINT encargos_revisao_check CHECK ((revisao >= 1))
@@ -849,13 +850,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict dedefVhvolp1eDkn4VJwlCTgxRY7KRMlzu5FyAgX0ZDST2xwg1Qy8ODOsqvhYCs
+\unrestrict WANHRdV66CYLORlE4nNp5vMkUDIlzF8crJUTuNe9OIInfvzJq4wjXN8EB3ioJAK
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict TxibFEZ3nxjNTtjr079ZytF52pNLltE8SEGckMSlfAtzA5zhWhoMrrN1eprX7wW
+\restrict q9sRVblGaQmJB2kibzdombAg4vFzS3dZcKg53ecLcpGoJ8Z0wWJdwGkmDCXlxk8
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -883,6 +884,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 4	2026_12_30_000001_inicializar_mesa	2
 5	2026_12_30_000002_proteger_pessoas	3
 6	2026_12_30_000003_versionar_encargos	4
+7	2026_12_30_000004_endurecer_encargos	5
 \.
 
 
@@ -890,11 +892,11 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 6, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 7, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict TxibFEZ3nxjNTtjr079ZytF52pNLltE8SEGckMSlfAtzA5zhWhoMrrN1eprX7wW
+\unrestrict q9sRVblGaQmJB2kibzdombAg4vFzS3dZcKg53ecLcpGoJ8Z0wWJdwGkmDCXlxk8

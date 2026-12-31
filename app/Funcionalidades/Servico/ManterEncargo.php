@@ -38,9 +38,13 @@ class ManterEncargo
         if ($campos['decisao_ref'] === '') {
             throw new \InvalidArgumentException('Informe a decisão institucional registrada que autoriza a mudança.');
         }
+        $motivo = trim((string) ($dados['motivo'] ?? ''));
+        if ($motivo === '') {
+            throw new \InvalidArgumentException('Informe o motivo da mudança.');
+        }
 
         try {
-            return DB::transaction(function () use ($campos, $ator): Encargo {
+            return DB::transaction(function () use ($campos, $ator, $motivo): Encargo {
                 $ator = $this->exigirAutoridadeVigente($ator);
                 if (Encargo::query()->where('codigo', $campos['codigo'])->orWhere('nome', $campos['nome'])->exists()) {
                     throw new \InvalidArgumentException('Já existe encargo com este código ou nome.');
@@ -64,7 +68,7 @@ class ManterEncargo
                     'origem' => 'web',
                     'modulo' => 'servico',
                     'acao' => 'encargo.criado',
-                    'justificativa' => mb_substr($campos['decisao_ref'], 0, 200),
+                    'justificativa' => mb_substr($campos['decisao_ref'].' — '.$motivo, 0, 200),
                     'entidade' => 'encargos',
                     'entidade_id' => (string) $encargo->getKey(),
                     'depois' => $this->redigir($encargo),
@@ -94,8 +98,12 @@ class ManterEncargo
         if ($campos['decisao_ref'] === '') {
             throw new \InvalidArgumentException('Informe a decisão institucional registrada que autoriza a mudança.');
         }
+        $motivo = trim((string) ($dados['motivo'] ?? ''));
+        if ($motivo === '') {
+            throw new \InvalidArgumentException('Informe o motivo da mudança.');
+        }
 
-        return DB::transaction(function () use ($encargoId, $campos, $revisaoEsperada, $ator, $confirmouImpacto, $dados): Encargo {
+        return DB::transaction(function () use ($encargoId, $campos, $revisaoEsperada, $ator, $confirmouImpacto, $dados, $motivo): Encargo {
             $ator = $this->exigirAutoridadeVigente($ator);
             $encargo = Encargo::query()->lockForUpdate()->find($encargoId);
             if (! $encargo instanceof Encargo) {
@@ -141,7 +149,7 @@ class ManterEncargo
                 'origem' => 'web',
                 'modulo' => 'servico',
                 'acao' => $inativando ? 'encargo.inativado' : 'encargo.actualizado',
-                'justificativa' => mb_substr(trim((string) ($dados['motivo'] ?? $campos['decisao_ref'])), 0, 200),
+                'justificativa' => mb_substr($campos['decisao_ref'].' — '.$motivo, 0, 200),
                 'entidade' => 'encargos',
                 'entidade_id' => (string) $encargo->getKey(),
                 'antes' => $antes,

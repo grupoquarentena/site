@@ -69,6 +69,7 @@ class ManterEncargoTest extends TestCase
             'duracao_quantidade' => 1,
             'duracao_unidade' => 'ano',
             'decisao_ref' => 'DELIB-2026-001',
+            'motivo' => 'Criação aprovada pela Mesa',
         ], $extra);
     }
 
@@ -154,18 +155,25 @@ class ManterEncargoTest extends TestCase
 
         $this->actingAs($gestor)->patch('/admin/encargos/'.$cg->id, [
             'decisao_ref' => 'DELIB-2026-003',
+            'motivo' => 'Teste',
             'revisao' => 1,
         ])->assertSessionHasErrors('revisao');
 
         $this->actingAs($gestor)->patch('/admin/encargos/'.$cg->id, [
             'decisao_ref' => 'DELIB-2026-003',
+            'motivo' => 'Teste',
             'revisao' => 2,
             'codigo' => 'XX',
         ])->assertSessionHasErrors('codigo');
 
         $this->actingAs($gestor)->patch('/admin/encargos/'.$cg->id, [
             'revisao' => 2,
-        ])->assertSessionHasErrors('decisao_ref');
+        ])->assertSessionHasErrors(['decisao_ref', 'motivo']);
+
+        $this->actingAs($gestor)->patch('/admin/encargos/'.$cg->id, [
+            'decisao_ref' => 'DELIB-2026-003',
+            'revisao' => 2,
+        ])->assertSessionHasErrors('motivo');
     }
 
     public function test_inativacao_nega_encargo_em_uso_e_exige_confirmacao(): void
@@ -176,6 +184,7 @@ class ManterEncargoTest extends TestCase
         $this->actingAs($gestor)->patch('/admin/encargos/'.$cg->id, [
             'ativo' => '0',
             'decisao_ref' => 'DELIB-2026-004',
+            'motivo' => 'Inativação teste',
             'confirmo_impacto' => '1',
             'revisao' => 1,
         ])->assertSessionHasErrors('ativo');
@@ -197,12 +206,14 @@ class ManterEncargoTest extends TestCase
         $this->actingAs($gestor)->patch('/admin/encargos/'.$semUso->id, [
             'ativo' => '0',
             'decisao_ref' => 'DELIB-2026-006',
+            'motivo' => 'Inativação teste',
             'revisao' => 1,
         ])->assertSessionHasErrors('confirmo_impacto');
 
         $this->actingAs($gestor)->patch('/admin/encargos/'.$semUso->id, [
             'ativo' => '0',
             'decisao_ref' => 'DELIB-2026-006',
+            'motivo' => 'Inativação teste',
             'confirmo_impacto' => '1',
             'revisao' => 1,
         ])->assertRedirect(route('admin.encargos.index'));
@@ -219,6 +230,7 @@ class ManterEncargoTest extends TestCase
         $this->actingAs($gestor)->patch('/admin/encargos/'.$cg->id, [
             'nome' => 'Nome Livre Qualquer',
             'decisao_ref' => 'DELIB-2026-007',
+            'motivo' => 'Renomeação teste',
             'revisao' => 1,
         ])->assertRedirect();
 

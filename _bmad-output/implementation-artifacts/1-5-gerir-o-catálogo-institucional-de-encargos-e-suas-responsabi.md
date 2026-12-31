@@ -105,7 +105,8 @@ Matriz principal — RF-SERVIDORES-001 AC-01–05 · RF-SERVIDORES-003 AC-01–0
 
 ## Review Triage Log
 
-- (preenchido após QA/revisão independentes)
+- QA independente (carbon/neon/hydrogen — 3 CONCERNS): **corrigidos** motivo obrigatório em criação/edição (validação + serviço + tela), endurecimento NOT NULL/CHECK no PostgreSQL (migration `000004_endurecer_encargos`: colunas NOT NULL, duração 1–60, backfill padrão) e defaults no hook `creating` do modelo para caminhos legados. Assumidos: `decisao_ref='catalogo-inicial'` é marcador de seed (parâmetro 02/homologação editorial pendente) e o ensaio de concorrência real entre duas conexões PostgreSQL segue pendente (mesmo padrão das Stories 1.2–1.4).
+- Revisão independente (18 modelos gemini-web2api-go — 12 CONCERNS, 6 sem veredito legível/timeout; herdr GPT-6.3-Astra low: CONCERNS sobre HEAD anterior aos ajustes): sem achado novo bloqueante após as correções de QA; `git diff --check` ok.
 
 ## Verification
 
