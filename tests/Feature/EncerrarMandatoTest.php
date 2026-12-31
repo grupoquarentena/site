@@ -9,6 +9,8 @@ use App\Models\DesignacaoServico;
 use App\Models\Encargo;
 use App\Models\Pessoa;
 use App\Models\Usuario;
+use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -213,6 +215,14 @@ class EncerrarMandatoTest extends TestCase
         $this->assertSame(1, Auditoria::query()->where('acao', 'mandato.encerrado')->count());
         $this->assertSame(2, $d->fresh()->revisao);
 
+        // Repetição divergente (mesmo estado, motivo diferente) não é aceita como idempotente.
+        $this->actingAs($gestor)->post('/admin/encerramentos/'.$d->id, [
+            'estado_final' => 'entregue',
+            'motivo' => 'Outro motivo qualquer',
+            'confirmo_ciencia' => '1',
+            'revisao' => 1,
+        ])->assertSessionHasErrors('revisao');
+
         $this->actingAs($gestor)->post('/admin/encerramentos/'.$d->id, [
             'estado_final' => 'concluido',
             'motivo' => 'Tentativa divergente',
@@ -220,6 +230,37 @@ class EncerrarMandatoTest extends TestCase
             'revisao' => 1,
         ])->assertSessionHasErrors('revisao');
         $this->assertSame('entregue', $d->fresh()->status);
+    }
+
+    public function test_conclusao_na_fronteira_exata_do_fim_previsto(): void
+    {
+        $gestor = $this->gestor();
+        $fim = now()->utc()->startOfSecond();
+        $d = $this->designacaoAtiva($this->pessoa('Titular Fronteira'), 'TR', now()->subDays(10)->utc(), $fim);
+        $antes = $fim->copy()->subSecond();
+
+        Carbon::setTestNow($antes);
+        CarbonImmutable::setTestNow($antes);
+        $this->actingAs($gestor)->post('/admin/encerramentos/'.$d->id, [
+            'estado_final' => 'concluido',
+            'motivo' => 'Um segundo antes do fim',
+            'confirmo_ciencia' => '1',
+            'revisao' => 1,
+        ])->assertSessionHasErrors('estado_final');
+        $this->assertSame('ativo', $d->fresh()->status);
+
+        Carbon::setTestNow($fim);
+        CarbonImmutable::setTestNow($fim);
+        $this->actingAs($gestor)->post('/admin/encerramentos/'.$d->id, [
+            'estado_final' => 'concluido',
+            'motivo' => 'No instante do fim',
+            'confirmo_ciencia' => '1',
+            'revisao' => 1,
+        ])->assertRedirect(route('admin.designacoes.show', $d));
+        $this->assertSame('concluido', $d->fresh()->status);
+        $this->assertSame($fim->toIso8601String(), $d->fresh()->efetivo_em?->toIso8601String());
+        Carbon::setTestNow();
+        CarbonImmutable::setTestNow();
     }
 
     public function test_negativas_por_motivo_confirmacao_estado_e_payload(): void

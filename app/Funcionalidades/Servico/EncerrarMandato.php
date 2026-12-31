@@ -56,18 +56,21 @@ class EncerrarMandato
                 throw new \InvalidArgumentException('Designação inexistente.');
             }
 
+            $motivoNormalizado = mb_substr(trim($motivo), 0, 500);
+            $fundamentoNormalizado = $estadoFinal === 'destituido' ? mb_substr(trim((string) $fundamentoRef), 0, 200) : null;
             if ((int) $designacao->revisao !== $revisaoEsperada) {
-                // Repetição idempotente do mesmo pedido já efetivado não duplica efeitos.
-                if ($designacao->status === $estadoFinal && $designacao->encerrada_em !== null) {
+                // Repetição idempotente apenas quando o pedido é idêntico ao já efetivado (mesmo estado, motivo e fundamento).
+                $repeticaoIdentica = $designacao->status === $estadoFinal
+                    && $designacao->encerrada_em !== null
+                    && $designacao->motivo_termino === $motivoNormalizado
+                    && ($designacao->fundamento_ref ?? null) === $fundamentoNormalizado;
+                if ($repeticaoIdentica) {
                     return $designacao;
                 }
                 throw new ConflitoRevisaoException('A designação foi alterada por outra operação. Recarregue antes de encerrar.');
             }
             if ($designacao->status !== 'ativo') {
-                if ($designacao->status === $estadoFinal) {
-                    return $designacao;
-                }
-                throw new \InvalidArgumentException('Designação já encerrada com outro estado; recarregue antes de tentar novamente.');
+                throw new \InvalidArgumentException('Designação já encerrada; recarregue antes de tentar novamente.');
             }
 
             $agora = CarbonImmutable::now()->utc();

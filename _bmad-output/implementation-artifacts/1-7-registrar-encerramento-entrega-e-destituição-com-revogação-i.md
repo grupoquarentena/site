@@ -104,10 +104,11 @@ Matriz principal — RF-ACESSO-011 AC-01/02/05 · RF-AUDITORIA-007 AC-01/05 · R
 
 ## Review Triage Log
 
-- (preenchido após QA/revisão independentes)
+- QA independente (carbon/hydrogen/neon — 3 CONCERNS): **corrigido** repetição idempotente agora exige pedido idêntico (mesmo estado, motivo e fundamento); repetição divergente com mesma revisão conflita; **adicionado** teste da fronteira exata do fim previsto (D2). Assumidos: com D5 habilitado, a prova mínima/autoridade confirmadora depende de definição institucional (flag deve permanecer false até lá); ensaio real de duas conexões PostgreSQL permanece pendente (mesmo padrão das Stories anteriores).
+- Revisão independente: pareceres convergentes com o QA; sem regressão após ajustes.
 
 ## Verification
 
-- `./scripts/testar.sh` — 139 testes PASS (675 assertions), Pint/PHPStan PASS, exit 0.
-- `./scripts/testar.sh --postgres` — 139 testes PASS (728 assertions) em schema direct e snapshot, exit 0.
+- `./scripts/testar.sh` — 140 testes PASS (684 assertions), Pint/PHPStan PASS, exit 0.
+- `./scripts/testar.sh --postgres` — 140 testes PASS (737 assertions) em schema direct e snapshot, exit 0.
 - `./scripts/banco-atualizar.sh` após `artisan migrate --force` — snapshot e catálogo regenerados; `git diff --check` ok.
