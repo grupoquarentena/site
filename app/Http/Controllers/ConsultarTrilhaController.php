@@ -35,6 +35,7 @@ class ConsultarTrilhaController extends Controller
             'entidade' => ['nullable', 'string', 'max:60'],
             'acao' => ['nullable', 'string', 'max:120'],
             'correlacao_id' => ['nullable', 'string', 'max:36'],
+            'page' => ['nullable', 'integer', 'min:1'],
         ]);
 
         return view('admin.trilha.index', [
@@ -46,6 +47,8 @@ class ConsultarTrilhaController extends Controller
 
     public function show(Request $request, int $auditoria): View
     {
+        // Autorizar antes de buscar: não revela existência/ausência de IDs a quem não tem consulta institucional.
+        $this->autorizar($request, 'viewAny', Auditoria::class);
         $registro = Auditoria::query()->findOrFail($auditoria);
         $this->autorizar($request, 'view', $registro);
         $evento = $this->consultarTrilha->detalhar((int) $registro->getKey(), $this->ator($request));

@@ -15,7 +15,9 @@ use App\Models\Encargo;
 use App\Models\Pessoa;
 use App\Models\Usuario;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -90,6 +92,8 @@ class ConsultarTrilhaTest extends TestCase
         $this->actingAs($comum)->get('/admin/trilha/'.$evento->id)->assertForbidden();
         $this->assertDatabaseHas('auditorias', ['acao' => 'auditoria.acesso.negado', 'usuario_id' => $comum->id]);
 
+        // Não revela existência/ausência de IDs a quem não tem consulta institucional.
+        $this->actingAs($comum)->get('/admin/trilha/999999')->assertForbidden();
         $this->actingAs($gestor)->get('/admin/trilha/999999')->assertNotFound();
     }
 
@@ -245,6 +249,82 @@ class ConsultarTrilhaTest extends TestCase
         $audit = Auditoria::query()->where('acao', 'descarte.autorizado')->firstOrFail();
         $this->assertSame(['classe' => 'sintetica', 'registros' => 2], $audit->depois_redigido);
         $this->assertStringNotContainsString('Maria Secreta', json_encode($audit->depois_redigido));
+    }
+
+    public function test_paginacao_por_page_e_segregacao_de_modulos_reservados(): void
+    {
+        $gestor = $this->gestor();
+        for ($i = 0; $i < 27; $i++) {
+            $this->evento(['acao' => 'teste.pagina', 'ocorrido_em' => CarbonImmutable::parse('2026-12-10 12:00', 'UTC')->addSeconds($i)]);
+        }
+        $this->evento(['acao' => 'teste.financeiro', 'modulo' => 'financeiro']);
+        $this->evento(['acao' => 'teste.kit', 'modulo' => 'kit']);
+
+        $servico = app(ConsultarTrilha::class);
+        $this->assertSame(27, $servico->filtrar(['acao' => 'teste.pagina'])->total());
+        $this->assertSame(0, $servico->filtrar(['acao' => 'teste.financeiro'])->total());
+        $this->assertSame(0, $servico->filtrar(['acao' => 'teste.kit'])->total());
+
+        $this->actingAs($gestor)->get('/admin/trilha')->assertOk();
+        $this->actingAs($gestor)->get('/admin/trilha?page=2')->assertOk();
+        $this->actingAs($gestor)->get('/admin/trilha?page=2')->assertDontSee('teste.financeiro');
+        $this->actingAs($gestor)->get('/admin/trilha?pagina=2')->assertStatus(400);
+
+        $financeiro = Auditoria::query()->where('acao', 'teste.financeiro')->firstOrFail();
+        $this->actingAs($gestor)->get('/admin/trilha/'.$financeiro->id)->assertNotFound();
+        $this->assertTrue($financeiro->visivelPara('financeiro'));
+        $this->assertFalse($financeiro->visivelPara('institucional'));
+        $this->assertTrue($financeiro->projetar('institucional')['redigido'] ?? false);
+
+        $this->evento(['acao' => 'teste.metadados', 'ip_origem' => '203.0.113.5', 'user_agent' => 'AgenteSintetico/1.0']);
+        $comIp = Auditoria::query()->where('acao', 'teste.metadados')->firstOrFail();
+        $this->assertNull($comIp->projetar('institucional')['ip_origem']);
+        $this->assertNull($comIp->projetar('institucional')['user_agent']);
+        $this->assertSame('203.0.113.5', $comIp->projetar('integral')['ip_origem']);
+    }
+
+    public function test_retificacao_versiona_fonte_sintetica_e_reverte_com_falha_da_trilha(): void
+    {
+        $gestor = $this->gestor();
+        Schema::create('registros_sinteticos', function ($table): void {
+            $table->id();
+            $table->string('estado');
+            $table->unsignedInteger('versao')->default(1);
+        });
+        DB::table('registros_sinteticos')->insert(['id' => 1, 'estado' => 'rascunho', 'versao' => 1]);
+        DB::table('registros_sinteticos')->insert(['id' => 2, 'estado' => 'rascunho', 'versao' => 1]);
+
+        $servico = app(RetificarRegistro::class);
+        $resultado = $servico->retificar('registros_sinteticos', '1', ['estado' => 'rascunho', 'versao' => 1], ['estado' => 'final', 'versao' => 2], 'Correção aprovada', $gestor, function () {
+            DB::table('registros_sinteticos')->where('id', 1)->update(['estado' => 'final', 'versao' => 2]);
+
+            return 2;
+        });
+        $this->assertSame(2, $resultado);
+        $this->assertSame('final', DB::table('registros_sinteticos')->where('id', 1)->value('estado'));
+
+        $original = app(RegistrarAuditoria::class);
+        $this->app->bind(RegistrarAuditoria::class, fn () => new class extends RegistrarAuditoria
+        {
+            public function registrar(array $dados): Auditoria
+            {
+                if (($dados['acao'] ?? null) === 'registro.retificado') {
+                    throw new \RuntimeException('falha simulada');
+                }
+
+                return parent::registrar($dados);
+            }
+        });
+        try {
+            app(RetificarRegistro::class)->retificar('registros_sinteticos', '2', ['estado' => 'rascunho'], ['estado' => 'final'], 'Com falha', $gestor, function () {
+                DB::table('registros_sinteticos')->where('id', 2)->update(['estado' => 'final']);
+            });
+            $this->fail('Falha de trilha deveria reverter a retificação.');
+        } catch (\RuntimeException) {
+            $this->addToAssertionCount(1);
+        }
+        $this->assertSame('rascunho', DB::table('registros_sinteticos')->where('id', 2)->value('estado'));
+        $this->app->bind(RegistrarAuditoria::class, fn () => $original);
     }
 
     public function test_cobertura_de_entradas_entregues_regressao(): void

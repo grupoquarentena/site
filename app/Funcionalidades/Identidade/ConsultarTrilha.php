@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 class ConsultarTrilha
 {
     /** Origens e filtros aceitos (lista permitida; parâmetros desconhecidos são rejeitados na validação). */
-    public const FILTROS_PERMITIDOS = ['de', 'ate', 'usuario_id', 'origem', 'entidade', 'acao', 'correlacao_id', 'pagina'];
+    public const FILTROS_PERMITIDOS = ['de', 'ate', 'usuario_id', 'origem', 'entidade', 'acao', 'correlacao_id', 'page'];
 
     public function __construct(
         private readonly LeituraSensivel $leituraSensivel,
@@ -22,11 +22,12 @@ class ConsultarTrilha
      * Lista paginada da projeção redigida da trilha (campos permitidos por finalidade antes da serialização).
      *
      * @param  array<string, mixed>  $filtros
-     * @return LengthAwarePaginator<int, array<string, mixed>>
+     * @return LengthAwarePaginator<int, array<mixed>>
      */
     public function filtrar(array $filtros, int $porPagina = 25): LengthAwarePaginator
     {
-        $consulta = Auditoria::query()->with(['usuario.pessoa']);
+        $consulta = Auditoria::query()->with(['usuario.pessoa'])
+            ->whereNotIn('modulo', Auditoria::MODULOS_RESERVADOS);
 
         if (! empty($filtros['de'])) {
             $consulta->where('ocorrido_em', '>=', Vigencia::inicioCivil((string) $filtros['de']));
@@ -52,7 +53,7 @@ class ConsultarTrilha
     public function detalhar(int $auditoriaId, Usuario $ator): array
     {
         $auditoria = Auditoria::query()->with(['usuario.pessoa'])->find($auditoriaId);
-        if (! $auditoria instanceof Auditoria) {
+        if (! $auditoria instanceof Auditoria || ! $auditoria->visivelPara('institucional')) {
             throw (new ModelNotFoundException)->setModel(Auditoria::class, [$auditoriaId]);
         }
         // Detalhe da trilha é leitura sensível: registrar antes de entregar (sem conteúdo e sem cascata recursiva).
@@ -64,7 +65,7 @@ class ConsultarTrilha
     /** @return array<int, string> */
     public function acoesDisponiveis(): array
     {
-        return Auditoria::query()->select('acao')->distinct()->orderBy('acao')->limit(100)->pluck('acao')->map(fn ($v) => (string) $v)->all();
+        return Auditoria::query()->whereNotIn('modulo', Auditoria::MODULOS_RESERVADOS)->select('acao')->distinct()->orderBy('acao')->limit(100)->pluck('acao')->map(fn ($v) => (string) $v)->all();
     }
 
     public static function iso(mixed $valor): ?string

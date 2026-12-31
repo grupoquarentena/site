@@ -51,11 +51,32 @@ class Auditoria extends Model
      *
      * @return array<string, mixed>
      */
-    public function projetar(): array
+    /** Módulos reservados: Kit privativo e financeiro pertinente ao Tesoureiro; integral somente perfil elevado (1.12). */
+    public const MODULOS_RESERVADOS = ['kit', 'financeiro'];
+
+    public function visivelPara(string $perfil): bool
+    {
+        if ($perfil === 'integral') {
+            return true;
+        }
+        if ($perfil === 'kit') {
+            return $this->modulo !== 'financeiro';
+        }
+        if ($perfil === 'financeiro') {
+            return $this->modulo !== 'kit';
+        }
+
+        return ! in_array((string) $this->modulo, self::MODULOS_RESERVADOS, true);
+    }
+
+    public function projetar(string $perfil = 'institucional'): array
     {
         $ocorrido = $this->getAttribute('ocorrido_em');
         $utc = $ocorrido instanceof \DateTimeInterface ? CarbonImmutable::instance($ocorrido)->utc()->toIso8601String() : null;
         $local = $ocorrido instanceof \DateTimeInterface ? CarbonImmutable::instance($ocorrido)->timezone('America/Bahia')->format('d/m/Y H:i:s') : null;
+        if (! $this->visivelPara($perfil)) {
+            return ['id' => (int) $this->getKey(), 'redigido' => true];
+        }
 
         return [
             'id' => (int) $this->getKey(),
@@ -74,8 +95,9 @@ class Auditoria extends Model
             'justificativa' => $this->justificativa,
             'antes' => $this->antes_redigido,
             'depois' => $this->depois_redigido,
-            'ip_origem' => $this->ip_origem,
-            'user_agent' => $this->user_agent,
+            // Metadados de rede só no perfil integral (elevado); consulta institucional não os recebe.
+            'ip_origem' => $perfil === 'integral' ? $this->ip_origem : null,
+            'user_agent' => $perfil === 'integral' ? $this->user_agent : null,
         ];
     }
 }

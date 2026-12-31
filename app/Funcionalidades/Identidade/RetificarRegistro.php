@@ -19,13 +19,16 @@ class RetificarRegistro
      * @param  array<string, mixed>  $antes
      * @param  array<string, mixed>  $depois
      */
-    public function retificar(string $entidade, string $entidadeId, array $antes, array $depois, string $motivo, Usuario $ator): void
+    public function retificar(string $entidade, string $entidadeId, array $antes, array $depois, string $motivo, Usuario $ator, ?callable $aplicar = null): mixed
     {
         $motivo = trim($motivo);
         if ($motivo === '') {
             throw new \InvalidArgumentException('Informe o motivo da retificação oficial.');
         }
-        DB::transaction(function () use ($entidade, $entidadeId, $antes, $depois, $motivo, $ator): void {
+
+        return DB::transaction(function () use ($entidade, $entidadeId, $antes, $depois, $motivo, $ator, $aplicar): mixed {
+            // Aplica a versão na fonte concreta dentro da mesma transação (rollback junto se a trilha falhar).
+            $resultado = $aplicar !== null ? $aplicar($antes, $depois) : null;
             $this->auditoria->registrar([
                 'usuario_id' => $ator->getKey(),
                 'ator_tipo' => 'usuario',
@@ -39,6 +42,8 @@ class RetificarRegistro
                 'antes' => $antes,
                 'depois' => $depois,
             ]);
+
+            return $resultado;
         });
     }
 }
