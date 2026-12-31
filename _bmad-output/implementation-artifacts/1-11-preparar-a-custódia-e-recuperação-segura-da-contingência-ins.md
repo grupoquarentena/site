@@ -119,3 +119,8 @@ Matriz principal — RF-ACESSO-006 AC-01–06 · RF-ACESSO-007 AC-03/04 · RF-AU
 - `./scripts/testar.sh` -- saída zero na suíte Feature, incluindo matriz e regressões da fundação.
 - `./scripts/testar.sh --postgres` -- saída zero com os cenários reais de concorrência, integridade e rollback executados no banco de teste.
 - `git diff --check` -- saída zero e nenhum erro de espaços no diff.
+
+## Retrospectiva (Story 1.11)
+
+- **Funcionou:** D7 desligado por padrão com prontidão detalhada (política, prova, ensaio, TTL, inatividade, custódia ativa), vínculo exclusivo à evidência de instalação de 1.1, execução somente CLI sem rota/view, reautenticação por prompt oculto e senha, fator/prova nunca em argumentos/trilha (apenas verificador HMAC), rotação e recuperação rejeitando fator reutilizado, recuperação revogando o material comprometido (verificador invalidado) e criando nova versão, trilhas redigidas atômicas com rollback, índice único parcial de custódia ativa.
+- **A melhorar:** integrar cofre real (timeout/resultado desconhecido), ensaio real com duas conexões concorrentes e replay, homologar D7 no runtime (elegíveis, prova, TTL/inatividade reais) e definir política de inatividade do custodiente.
