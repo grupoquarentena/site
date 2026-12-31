@@ -127,3 +127,8 @@ Matriz principal — RF-ACESSO-002 AC-04/07 · RF-ACESSO-005 AC-01 · RF-ACESSO-
 - `./scripts/testar.sh` -- saída zero na suíte Feature, incluindo matriz e regressões da fundação.
 - `./scripts/testar.sh --postgres` -- saída zero com os cenários reais de concorrência, integridade e rollback executados no banco de teste.
 - `git diff --check` -- saída zero e nenhum erro de espaços no diff.
+
+## Retrospectiva (Story 1.12)
+
+- **Funcionou:** elevação ligada ao token aleatório da sessão pós-`regenerate()` (nunca por `usuario_id`), segunda autenticação com segredo institucional (hash) + MFA pessoal contra custódia ativa/versão, D7 default off com limite de tentativas, revalidação preguiçosa em cada operação sem scheduler (TTL, inatividade com janela de 60 s, reset por `versao_autenticacao`, inativação de pessoa, custódia/versão/instalação e política D7), saída preservando login pessoal, logout encerrando elevação antes de invalidar a sessão, revogação administrativa (CG/SG) ou própria, banner persistente no layout, poder integral transversal via `ContextoElevacao` sem alterar a matriz ordinária, trilha integral + `sessao_elevada_id` e segredos fora de HTML/log/flash.
+- **A melhorar:** ensaio real com duas conexões/sessões concorrentes; rotação de política/segredo em runtime e prova ponta a ponta Kit/Tesouraria/Zoom (Epics 6/7); homologar D7 (elegíveis, segredo institucional, TTL/inatividade) no ambiente operacional.
