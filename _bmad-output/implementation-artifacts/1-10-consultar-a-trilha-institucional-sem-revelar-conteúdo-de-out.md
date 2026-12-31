@@ -116,3 +116,8 @@ Matriz principal — RF-ACESSO-009 AC-02/06 · RF-ACESSO-013 AC-02 · RF-AUDITOR
 - `./scripts/testar.sh` -- saída zero na suíte Feature, incluindo matriz e regressões da fundação.
 - `./scripts/testar.sh --postgres` -- saída zero com os cenários reais de concorrência, integridade e rollback executados no banco de teste.
 - `git diff --check` -- saída zero e nenhum erro de espaços no diff.
+
+## Retrospectiva (Story 1.10)
+
+- **Funcionou:** append-only real via trigger PostgreSQL (UPDATE/DELETE/TRUNCATE bloqueados inclusive SQL direto), projeção whitelist `Auditoria::projetar($perfil)` com segregação de módulos reservados (kit/financeiro) e metadados de rede só no perfil integral, autorização antes de buscar (sem enumeração por ID), detalhe auditado como leitura sensível sem conteúdo e sem cascata, filtros D2 com paginação `page`, contratos `RetificarRegistro` (aplica/versiona fonte na mesma transação) e `DescarteAutorizado` (classe homologada + evidência sem PII).
+- **A melhorar:** validar formato UUID de `correlacao_id` no filtro; provar privilégios DDL/role no runtime (hoje trigger é a barreira efetiva); ampliar segregação quando os domínios Kit/financeiro/root existirem (1.12/E2-K); retificação ponta a ponta nos consumidores oficiais (Epics 5/8).
