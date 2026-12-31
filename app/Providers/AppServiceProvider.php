@@ -4,8 +4,10 @@ namespace App\Providers;
 
 use App\Models\Inicializacao;
 use App\Models\Pessoa;
+use App\Models\Usuario;
 use App\Policies\InicializacaoPolicy;
 use App\Policies\PessoaPolicy;
+use App\Policies\UsuarioPolicy;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -24,5 +26,6 @@ class AppServiceProvider extends ServiceProvider
         // Sem permissões globais implícitas: política explícita do procedimento inaugural.
         Gate::policy(Inicializacao::class, InicializacaoPolicy::class);
         Gate::policy(Pessoa::class, PessoaPolicy::class);
+        Gate::policy(Usuario::class, UsuarioPolicy::class);
     }
 }

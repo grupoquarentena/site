@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AutenticacaoController;
+use App\Http\Controllers\GerirContaController;
 use App\Http\Controllers\ManterPessoaController;
 use Illuminate\Support\Facades\Route;
 
@@ -20,4 +21,8 @@ Route::middleware(['auth', 'usuario.ativo'])->group(function (): void {
     Route::post('/admin/pessoas', [ManterPessoaController::class, 'store'])->name('admin.pessoas.store');
     Route::get('/admin/pessoas/{pessoa}', [ManterPessoaController::class, 'show'])->name('admin.pessoas.show');
     Route::patch('/admin/pessoas/{pessoa}', [ManterPessoaController::class, 'update'])->name('admin.pessoas.update');
+
+    Route::get('/admin/contas', [GerirContaController::class, 'index'])->name('admin.contas.index');
+    Route::post('/admin/contas', [GerirContaController::class, 'store'])->name('admin.contas.store');
+    Route::patch('/admin/contas/{usuario}/atividade', [GerirContaController::class, 'alterarAtividade'])->name('admin.contas.atividade');
 });
