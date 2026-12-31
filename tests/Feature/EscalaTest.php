@@ -247,6 +247,36 @@ class EscalaTest extends TestCase
         $this->assertSame(0, EscalaReuniao::query()->count());
     }
 
+    public function test_pessoa_inativa_e_designacao_de_outro_horario_sao_recusadas(): void
+    {
+        $servico = app(GerirEscala::class);
+
+        // Pessoa inativa com designação ativa e conta ativa é recusada.
+        $pInativa = $this->pessoa('Inativa Dupla', 'inativa-escala@example.invalid');
+        $this->conta($pInativa, 'inativa-escala@example.invalid');
+        $dInativa = $this->designar($pInativa, $this->rsg);
+        $pInativa->update(['ativo' => false]);
+        try {
+            $servico->escalar($this->ocorrencia->id, $dInativa->id, $this->dRui->id, 'APT-1', 'APT-2', 'Teste', $this->gestor);
+            $this->fail('Pessoa inativa deveria falhar.');
+        } catch (\InvalidArgumentException) {
+            $this->addToAssertionCount(1);
+        }
+
+        // Designação vinculada a outro horário do mesmo encargo é recusada.
+        $agenda = app(ManterAgenda::class);
+        $horario = HorarioReuniao::query()->firstOrFail();
+        $outroHorario = $agenda->criarHorario($horario->reuniao_id, $this->rsg->id, 5, '10:00', '11:00', 'America/Bahia', $this->gestor);
+        $this->dBia->update(['horario_reuniao_id' => $outroHorario->id]);
+        try {
+            $servico->escalar($this->ocorrencia->id, $this->dBia->id, $this->dRui->id, 'APT-1', 'APT-2', 'Teste', $this->gestor);
+            $this->fail('Designação de outro horário deveria falhar.');
+        } catch (\InvalidArgumentException) {
+            $this->addToAssertionCount(1);
+        }
+        $this->assertSame(0, EscalaReuniao::query()->count());
+    }
+
     public function test_alternancia_permuta_atomica_janela_e_negativas_de_terceiro(): void
     {
         $this->escalarPadrao();
@@ -333,6 +363,13 @@ class EscalaTest extends TestCase
         $this->assertSame($origChat->id, $chatAtual->id);
         $this->assertSame(1, $chatAtual->versao);
         $this->assertDatabaseHas('auditorias', ['acao' => 'escala_reuniao.alterada', 'entidade_id' => (string) $novoFala->id]);
+
+        // Histórico: motivo livre restrito ao gestor; integrante vê rótulo genérico.
+        $this->actingAs($this->lia)->get('/admin/ocorrencias/'.$this->ocorrencia->id.'/escala')->assertForbidden();
+        $this->actingAs($this->bia)->get('/admin/ocorrencias/'.$this->ocorrencia->id.'/escala')->assertOk()
+            ->assertSee('motivo restrito')->assertDontSee('Escala semanal aprovada');
+        $this->actingAs($this->gestor)->get('/admin/ocorrencias/'.$this->ocorrencia->id.'/escala')->assertOk()
+            ->assertSee('Escala semanal aprovada');
 
         // Entrante já ocupando a outra função (Rui) é recusado; versão obsoleta é recusada.
         $this->actingAs($this->gestor)->post('/admin/ocorrencias/'.$this->ocorrencia->id.'/escala/substituir', [

@@ -122,11 +122,12 @@ class EscalaPostgresTest extends TestCase
 
         $servico->escalar($this->ocorrencia->id, $this->dLia->id, $this->dRui->id, 'APT-1', 'APT-2', 'Escala base', $this->gestor);
         $this->assertSame(2, EscalaReuniao::query()->count());
+        $uLia = Usuario::query()->where('pessoa_id', $this->dLia->pessoa_id)->firstOrFail();
 
         // Constraints por SQL direto.
         $base = [
             'ocorrencia_id' => $this->ocorrencia->id, 'designacao_servico_id' => $this->dLia->id, 'pessoa_id' => $this->dLia->pessoa_id,
-            'usuario_id' => $this->gestor->id, 'funcao' => 'fala', 'aptidao_ref' => 'APT-X',
+            'usuario_id' => $uLia->id, 'funcao' => 'fala', 'aptidao_ref' => 'APT-X',
             'inicio_utc' => '2026-12-31 23:00:00+00', 'fim_utc' => '2027-01-01 01:00:00+00',
             'autor_id' => $this->gestor->id, 'motivo' => 'Teste SQL', 'versao' => 1,
             'registrada_em' => '2026-12-31 23:30:00+00', 'created_at' => now(), 'updated_at' => now(),
@@ -164,6 +165,20 @@ class EscalaPostgresTest extends TestCase
             $this->addToAssertionCount(1);
         } catch (QueryException) {
             $this->fail('Histórico substituído deveria ser livre (índice parcial).');
+        }
+
+        // Trigger de integridade: usuario de outra pessoa e designação de outra pessoa são recusados por SQL direto.
+        $uRui = Usuario::query()->where('pessoa_id', $this->dRui->pessoa_id)->firstOrFail();
+        foreach ([
+            array_merge($base, ['funcao' => 'fala', 'usuario_id' => $uRui->id, 'substituida_em' => '2026-12-31 23:05:00+00']),
+            array_merge($base, ['funcao' => 'fala', 'designacao_servico_id' => $this->dRui->id, 'substituida_em' => '2026-12-31 23:06:00+00']),
+        ] as $t) {
+            try {
+                DB::transaction(fn () => DB::table('escalas_reuniao')->insert($t));
+                $this->fail('Trigger de integridade deveria recusar vínculo cruzado.');
+            } catch (QueryException) {
+                $this->addToAssertionCount(1);
+            }
         }
 
         // FK restrict: não remove pessoa/ocorrência referenciadas.

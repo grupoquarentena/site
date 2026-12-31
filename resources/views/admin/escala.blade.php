@@ -133,7 +133,7 @@
                     <td>{{ $e->registrada_em?->timezone($fuso)->format('d/m/Y H:i') }}</td>
                     <td>{{ $e->substituida_em?->timezone($fuso)->format('d/m/Y H:i') }}</td>
                     <td>{{ $e->anterior_id ?? '—' }}</td>
-                    <td>{{ $e->motivo }}</td>
+                    <td>{{ $podeGerir ? $e->motivo : 'motivo restrito' }}</td>
                 </tr>
             @endforeach
             </tbody>

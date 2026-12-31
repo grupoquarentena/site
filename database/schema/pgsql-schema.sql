@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict 2gmecRzNfKOXhZ1b3VM1Lu7137lxE5Zu7fvbT3hS8DavbKYqeQPvTXEUyu1yKo5
+\restrict ixZDQbN7GGeF77rah96WsEtUnCicPYfnHdIyxqGklPdqzcmzwG9parKevNFiiyO
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -28,6 +28,25 @@ CREATE FUNCTION public.auditorias_append_only() RETURNS trigger
     AS $$
 BEGIN
     RAISE EXCEPTION 'auditorias é append-only: % não é permitido', TG_OP;
+END;
+$$;
+
+
+--
+-- Name: escalas_reuniao_integridade(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.escalas_reuniao_integridade() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM usuarios u WHERE u.id = NEW.usuario_id AND u.pessoa_id = NEW.pessoa_id) THEN
+        RAISE EXCEPTION 'escalas_reuniao: usuario_id não pertence à pessoa';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM designacoes_servico d WHERE d.id = NEW.designacao_servico_id AND d.pessoa_id = NEW.pessoa_id) THEN
+        RAISE EXCEPTION 'escalas_reuniao: designacao_servico_id não pertence à pessoa';
+    END IF;
+    RETURN NEW;
 END;
 $$;
 
@@ -1659,6 +1678,13 @@ CREATE TRIGGER auditorias_sem_update_delete BEFORE DELETE OR UPDATE ON public.au
 
 
 --
+-- Name: escalas_reuniao escalas_reuniao_integridade_trigger; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER escalas_reuniao_integridade_trigger BEFORE INSERT OR UPDATE ON public.escalas_reuniao FOR EACH ROW EXECUTE FUNCTION public.escalas_reuniao_integridade();
+
+
+--
 -- Name: inicializacoes inicializacoes_sem_truncate; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -1964,13 +1990,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 2gmecRzNfKOXhZ1b3VM1Lu7137lxE5Zu7fvbT3hS8DavbKYqeQPvTXEUyu1yKo5
+\unrestrict ixZDQbN7GGeF77rah96WsEtUnCicPYfnHdIyxqGklPdqzcmzwG9parKevNFiiyO
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict bFWj8Eg7LhO8eB3bH64esZ42EZdWF3vQBpBIstewLiskylRx07cxfTAHFI5iZ2R
+\restrict OVAP48TLMhXcgPSscvLB5zhOgUPy2gmn957fw52PuGVwXogOTLoxNf5hWKnmFbd
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -2012,6 +2038,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 18	2026_12_31_000015_agenda	16
 19	2026_12_31_000016_versoes_na_ocorrencia	17
 20	2026_12_31_000017_escala	18
+21	2026_12_31_000018_integridade_escala	19
 \.
 
 
@@ -2019,11 +2046,11 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 20, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 21, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict bFWj8Eg7LhO8eB3bH64esZ42EZdWF3vQBpBIstewLiskylRx07cxfTAHFI5iZ2R
+\unrestrict OVAP48TLMhXcgPSscvLB5zhOgUPy2gmn957fw52PuGVwXogOTLoxNf5hWKnmFbd

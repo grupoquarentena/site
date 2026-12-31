@@ -296,26 +296,39 @@ class GerirEscala
         if (! $atual instanceof Usuario || ! $pessoa instanceof Pessoa || ! $atual->ativo || ! $pessoa->ativo) {
             throw new AuthorizationException('Conta ou pessoa inativa.');
         }
-        if ($this->capacidades->travarEConfirmarVigencia((int) $atual->pessoa_id) && $this->capacidades->pode((int) $atual->pessoa_id, 'gestao_escala')) {
-            return;
-        }
+        $gestor = $this->capacidades->travarEConfirmarVigencia((int) $atual->pessoa_id)
+            && $this->capacidades->pode((int) $atual->pessoa_id, 'gestao_escala');
         $pessoaId = (int) $atual->pessoa_id;
         $integrante = $pessoaId === (int) $fala->pessoa_id || $pessoaId === (int) $chat->pessoa_id;
-        if (! $integrante) {
+        if (! $gestor && ! $integrante) {
             throw new AuthorizationException('Somente integrante da própria dupla ou gestor vigente pode alternar.');
         }
         $agora = CarbonImmutable::now()->utc();
-        $inicio = $this->utc($ocorrencia->inicio_utc)->utc();
-        $fim = $this->utc($ocorrencia->fim_utc)->utc();
-        $abertura = $inicio->subMinutes((int) config('escala.janela_antes_minutos', 30));
-        if ($agora->lessThan($abertura) || $agora->greaterThan($fim)) {
-            throw new AuthorizationException('Fora da janela permitida para alternar a própria ocorrência.');
+        $inicio = $this->utc($ocorrencia->inicio_utc);
+        $fim = $this->utc($ocorrencia->fim_utc);
+        if (! $gestor) {
+            $abertura = $inicio->subMinutes((int) config('escala.janela_antes_minutos', 30));
+            if ($agora->lessThan($abertura) || $agora->greaterThan($fim)) {
+                throw new AuthorizationException('Fora da janela permitida para alternar a própria ocorrência.');
+            }
         }
-        // Capacidade encerrada nunca atua, mesmo sem scheduler/cache.
-        $minha = $pessoaId === (int) $fala->pessoa_id ? $fala : $chat;
-        $designacao = DesignacaoServico::query()->find($minha->designacao_servico_id);
-        if (! $designacao instanceof DesignacaoServico || ! $this->designacaoVigenteAgora($designacao)) {
-            throw new AuthorizationException('Capacidade encerrada: não é possível atuar nesta ocorrência.');
+        // Revalida os DOIS integrantes sob bloqueio: capacidade encerrada/pessoa ou conta inativa impede permuta.
+        foreach ([$fala, $chat] as $escala) {
+            $designacao = DesignacaoServico::query()->with('pessoa')->find($escala->designacao_servico_id);
+            $usuario = Usuario::query()->find($escala->usuario_id);
+            $baseOk = $designacao instanceof DesignacaoServico
+                && $designacao->status === 'ativo' && $designacao->encerrada_em === null
+                && $designacao->pessoa instanceof Pessoa && $designacao->pessoa->ativo
+                && $this->designacaoCobrePeriodo($designacao, $inicio, $fim)
+                && $usuario instanceof Usuario && $usuario->ativo;
+            $proprio = ! $gestor && (int) $escala->pessoa_id === $pessoaId;
+            $ok = $baseOk && (! $proprio || $this->designacaoVigenteAgora($designacao));
+            if (! $ok) {
+                if ($proprio) {
+                    throw new AuthorizationException('Capacidade encerrada: não é possível atuar nesta ocorrência.');
+                }
+                throw new \InvalidArgumentException('Há integrante com capacidade encerrada, pessoa ou conta inativa; use a substituição.');
+            }
         }
     }
 
@@ -350,8 +363,15 @@ class GerirEscala
         if ($ocorrencia->horario instanceof HorarioReuniao && (int) $designacao->encargo_id !== (int) $ocorrencia->horario->encargo_id) {
             throw new \InvalidArgumentException('A designação deve ser do encargo pertinente ao horário da reunião.');
         }
+        if ($designacao->horario_reuniao_id !== null && $ocorrencia->horario instanceof HorarioReuniao
+            && (int) $designacao->horario_reuniao_id !== (int) $ocorrencia->horario->getKey()) {
+            throw new \InvalidArgumentException('A designação está vinculada a outro horário de reunião.');
+        }
         if ($designacao->status !== 'ativo' || $designacao->encerrada_em !== null) {
             throw new \InvalidArgumentException('Designação não está ativa.');
+        }
+        if (! $designacao->pessoa instanceof Pessoa || ! $designacao->pessoa->ativo) {
+            throw new \InvalidArgumentException('Pessoa designada não está ativa.');
         }
         if (! $this->designacaoCobrePeriodo($designacao, $this->utc($ocorrencia->inicio_utc), $this->utc($ocorrencia->fim_utc))) {
             throw new \InvalidArgumentException('Designação não é vigente no período da ocorrência.');
