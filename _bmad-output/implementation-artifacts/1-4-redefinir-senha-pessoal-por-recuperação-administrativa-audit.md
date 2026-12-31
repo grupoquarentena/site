@@ -99,3 +99,8 @@ Matriz principal — RF-ACESSO-001 AC-02 · RF-ACESSO-003 AC-01–05 · RF-ACESS
 - `./scripts/testar.sh` — Pint PASS, PHPStan PASS, 108 testes PASS (442 assertions), exit 0.
 - `./scripts/testar.sh --postgres` — 108 testes PASS (472 assertions) em schema direct e snapshot, exit 0.
 - `git diff --check` ok.
+
+## Retrospectiva (Story 1.4)
+
+- **Funcionou:** reutilizar `versao_autenticacao`/`InvalidarAutenticacao` e o gate D3 de 1.3; transação única para hash + invalidação + tokens + trilha; autorredefinição encerrando a própria sessão; bloqueio de reutilização da senha atual.
+- **A melhorar:** o ensaio de concorrência real (duas conexões/sessões) e a prova de recebimento pelo destinatário (D3) continuam pendentes; revisar a política de senha para incluir histórico quando D3 for definido.
