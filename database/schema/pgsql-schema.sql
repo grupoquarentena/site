@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict dvuj4HmqoPiQvuwlGCMaJs1z1YX6ZUWf4ORk8OMXt0i6PPqdjA4pyvnZ7lc5Rj7
+\restrict bhFmq8h1pG9dn7M70oD3YflmlUnk7GK5UsnlShLE0J40sE6MaE8l9crfE6s4cEg
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -158,6 +158,49 @@ CREATE SEQUENCE public.confirmacoes_servico_id_seq
 --
 
 ALTER SEQUENCE public.confirmacoes_servico_id_seq OWNED BY public.confirmacoes_servico.id;
+
+
+--
+-- Name: custodias; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.custodias (
+    id bigint NOT NULL,
+    instalacao_id character varying(80) NOT NULL,
+    usuario_id bigint NOT NULL,
+    referencia_cofre character varying(200) NOT NULL,
+    politica_versao character varying(60) NOT NULL,
+    versao bigint NOT NULL,
+    metodo_mfa character varying(40) NOT NULL,
+    verificador character varying(128) NOT NULL,
+    estado character varying(20) DEFAULT 'ativa'::character varying NOT NULL,
+    revisao bigint DEFAULT '1'::bigint NOT NULL,
+    revogada_em timestamp(0) with time zone,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone,
+    CONSTRAINT custodias_estado_check CHECK (((estado)::text = ANY ((ARRAY['ativa'::character varying, 'revogada'::character varying])::text[]))),
+    CONSTRAINT custodias_revisao_check CHECK ((revisao >= 1)),
+    CONSTRAINT custodias_versao_check CHECK ((versao >= 1))
+);
+
+
+--
+-- Name: custodias_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.custodias_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: custodias_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.custodias_id_seq OWNED BY public.custodias.id;
 
 
 --
@@ -639,6 +682,13 @@ ALTER TABLE ONLY public.confirmacoes_servico ALTER COLUMN id SET DEFAULT nextval
 
 
 --
+-- Name: custodias id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.custodias ALTER COLUMN id SET DEFAULT nextval('public.custodias_id_seq'::regclass);
+
+
+--
 -- Name: designacoes_servico id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -745,6 +795,14 @@ ALTER TABLE ONLY public.cache
 
 ALTER TABLE ONLY public.confirmacoes_servico
     ADD CONSTRAINT confirmacoes_servico_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: custodias custodias_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.custodias
+    ADD CONSTRAINT custodias_pkey PRIMARY KEY (id);
 
 
 --
@@ -976,6 +1034,20 @@ CREATE INDEX confirmacoes_servico_estado_designacao_id_index ON public.confirmac
 
 
 --
+-- Name: custodias_ativa_unica; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX custodias_ativa_unica ON public.custodias USING btree (instalacao_id, usuario_id) WHERE ((estado)::text = 'ativa'::text);
+
+
+--
+-- Name: custodias_instalacao_id_usuario_id_estado_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX custodias_instalacao_id_usuario_id_estado_index ON public.custodias USING btree (instalacao_id, usuario_id, estado);
+
+
+--
 -- Name: designacoes_servico_encargo_id_status_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1089,6 +1161,14 @@ ALTER TABLE ONLY public.confirmacoes_servico
 
 ALTER TABLE ONLY public.confirmacoes_servico
     ADD CONSTRAINT confirmacoes_servico_regra_id_foreign FOREIGN KEY (regra_id) REFERENCES public.regras_servico(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: custodias custodias_usuario_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.custodias
+    ADD CONSTRAINT custodias_usuario_id_foreign FOREIGN KEY (usuario_id) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
 
 
 --
@@ -1207,13 +1287,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict dvuj4HmqoPiQvuwlGCMaJs1z1YX6ZUWf4ORk8OMXt0i6PPqdjA4pyvnZ7lc5Rj7
+\unrestrict bhFmq8h1pG9dn7M70oD3YflmlUnk7GK5UsnlShLE0J40sE6MaE8l9crfE6s4cEg
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict kPaVybmQ30Jn1oK50IdBcGZ3LoOlKHA084BcW9tTbdIQLOPSCaKOzmtvFbA13K4
+\restrict 0QsQyBVIg5VVcpe7A1BmdntagLkrhMpfuaZeG06sauZzcUjtZgYrUqUHKm6t8DM
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -1248,6 +1328,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 11	2026_12_30_000008_registrar_confirmacoes	9
 12	2026_12_30_000009_registrar_delegacoes	10
 13	2026_12_31_000010_trilha_append_only	11
+14	2026_12_31_000011_registrar_custodia	12
 \.
 
 
@@ -1255,11 +1336,11 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 13, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 14, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict kPaVybmQ30Jn1oK50IdBcGZ3LoOlKHA084BcW9tTbdIQLOPSCaKOzmtvFbA13K4
+\unrestrict 0QsQyBVIg5VVcpe7A1BmdntagLkrhMpfuaZeG06sauZzcUjtZgYrUqUHKm6t8DM

@@ -30,6 +30,11 @@ class EstadoInstalacao
         return new self($instalacao, $diretorio);
     }
 
+    public function identificacao(): string
+    {
+        return $this->instalacaoId;
+    }
+
     public function caminho(): string
     {
         return rtrim($this->diretorio, '/').'/'.hash('sha256', $this->instalacaoId).'.json';

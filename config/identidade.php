@@ -19,6 +19,14 @@ return [
     /* Gate D3: criação de conta com credencial inicial só é liberada após decisão institucional. */
     'contas_habilitadas' => (bool) env('QUARENTENA_CONTAS_HABILITADAS', false),
 
+    /* Gate D7: custódia da contingência só é habilitada após decisão institucional (elegíveis, cofre, MFA, prova, TTL, rotação, recuperação). */
+    'custodia_habilitada' => (bool) env('QUARENTENA_CUSTODIA_HABILITADA', false),
+    'custodia_politica_versao' => env('QUARENTENA_CUSTODIA_POLITICA_VERSAO', ''),
+    'custodia_elegiveis' => array_values(array_filter(array_map('trim', explode(',', (string) env('QUARENTENA_CUSTODIA_ELEGIVEIS', ''))), fn ($v) => $v !== '')),
+    'custodia_metodos_mfa' => ['totp_sintetico'],
+    'custodia_prova_recuperacao_hash' => env('QUARENTENA_CUSTODIA_PROVA_RECUPERACAO_HASH', ''),
+    'custodia_ensaio_recuperacao_ok' => (bool) env('QUARENTENA_CUSTODIA_ENSAIO_OK', false),
+
     /* Gate D6: delegações excepcionais só são concedidas após decisão institucional (allowlist positiva). */
     'delegacoes_habilitadas' => (bool) env('QUARENTENA_DELEGACOES_HABILITADAS', false),
     'delegacoes_permitidas_d6' => array_values(array_filter(array_map('trim', explode(',', (string) env('QUARENTENA_DELEGACOES_PERMITIDAS_D6', ''))), fn ($v) => $v !== '')),

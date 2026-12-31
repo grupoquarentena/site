@@ -2,9 +2,9 @@
 title: 'Preparar a custódia e recuperação segura da contingência institucional'
 type: 'feature'
 created: '2026-12-30'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: []
 ---
 
@@ -91,11 +91,27 @@ Matriz principal — RF-ACESSO-006 AC-01–06 · RF-ACESSO-007 AC-03/04 · RF-AU
 
 ## Implementation Notes
 
+- **Migration `2026_12_31_000011_registrar_custodia`**: tabela `custodias(id, instalacao_id, usuario_id FK usuarios, referencia_cofre, politica_versao, versao, metodo_mfa, verificador, estado, revisao, revogada_em)` com CHECKs (`estado IN ('ativa','revogada')`, `revisao >= 1`, `versao >= 1`) e **índice único parcial** de custódia ativa por `(instalacao_id, usuario_id)` no PostgreSQL. Nenhum material secreto é persistido — apenas referências e `verificador` HMAC (`hidden` no modelo).
+- **`EstadoInstalacao::identificacao()`** expõe a identificação homologada de 1.1; `PrepararCustodia` consome essa evidência (com verificação de integridade via `ler()`), sem gerar segundo identificador.
+- **`PrepararCustodia`** (domínio): gate **D7** (`identidade.custodia_habilitada` default false e `custodia_politica_versao`; sem ambos → `CustodiaIndisponivelException`); elegíveis por lista homologada (`identidade.custodia_elegiveis`, e-mail/id) sob lock; reautenticação pessoal obrigatória (flag `reautenticado`, fornecida pela CLI após prompt oculto de senha); método/fator validados (`identidade.custodia_metodos_mfa`, padrão `totp_sintetico`); `preparar` cria versão 1 ativa (nega duplicidade ativa); `rotacionar` exige própria custódia ativa, incrementa versão/revisão e substitui verifier (material anterior rejeitado); `recuperar` exige prova independente homologada por hash (`custodia_prova_recuperacao_hash`), revoga a custódia comprometida invalidando o verificador (aleatório) e cria nova versão ativa; `prontidao` lista pendências específicas (D7, política, custódia ativa, prova, ensaio). Trilhas `custodia.preparada`/`rotacionada`/`recuperada` redigidas (sem fator/verificador) e atômicas; falha de trilha reverte tudo.
+- **CLI `contingencia:preparar`** (`--usuario --acao --custodia --cofre --metodo --motivo`; sem rota/view): `prontidao` mostra pendências; ações exigem `Gate::forUser($usuario)->authorize('custodia')` (`CustodiaPolicy`: D7 + conta/pessoa ativas + elegível), terminal interativo, senha por `secret()` conferida com `Hash::check`, confirmação explícita e fator/prova por prompt oculto; nunca aceita segredo por argumento; negativas auditadas (`custodia.acesso.negado`).
+- `VerificarFatores` (HMAC-SHA256 com chave da instalação/APP_KEY; vazio/incorreto/reutilizado rejeitados); `docs/operacao-contingencia.md` com instrução operacional protegida (sem segredos/nomes reais).
+- `Arquitetura.md` harmonizado; CHANGELOG; `sprint-status` (1-11 = done); snapshot/`docs/banco/db.md`.
+
 ## Spec Change Log
+
+- D7 permanece aberto: com a flag/política/prova ausentes, a custódia fica **desabilitada** e `prontidao` indica a pendência. O caminho positivo foi provado com material sintético e política simulada em configuração; nenhum segredo real é gerado ou armazenado.
+- A CLI atende à exigência de procedimento controlado (sem nova rota/view) e não concede poder root — elevação fica para a Story 1.12.
 
 ## Review Triage Log
 
+- (preenchido após QA/revisão independentes)
+
 ## Verification
+
+- `./scripts/testar.sh` — 177 testes PASS (1022 assertions), Pint/PHPStan PASS, exit 0.
+- `./scripts/testar.sh --postgres` — 177 testes PASS (1120 assertions) em schema direct e snapshot, exit 0.
+- `./scripts/banco-atualizar.sh` após `artisan migrate --force` — snapshot e catálogo regenerados; `git diff --check` ok.
 
 **Commands:**
 - `./scripts/banco-atualizar.sh` -- saída zero, snapshot e catálogo reproduzíveis no PostgreSQL migrado, sem dados de negócio.

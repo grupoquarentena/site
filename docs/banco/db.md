@@ -41,6 +41,19 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | confirmacoes_servico | processado_em | timestamp with time zone | YES |
 | confirmacoes_servico | created_at | timestamp with time zone | YES |
 | confirmacoes_servico | updated_at | timestamp with time zone | YES |
+| custodias | id | bigint | NO |
+| custodias | instalacao_id | character varying | NO |
+| custodias | usuario_id | bigint | NO |
+| custodias | referencia_cofre | character varying | NO |
+| custodias | politica_versao | character varying | NO |
+| custodias | versao | bigint | NO |
+| custodias | metodo_mfa | character varying | NO |
+| custodias | verificador | character varying | NO |
+| custodias | estado | character varying | NO |
+| custodias | revisao | bigint | NO |
+| custodias | revogada_em | timestamp with time zone | YES |
+| custodias | created_at | timestamp with time zone | YES |
+| custodias | updated_at | timestamp with time zone | YES |
 | designacoes_servico | id | bigint | NO |
 | designacoes_servico | pessoa_id | bigint | NO |
 | designacoes_servico | encargo_id | bigint | NO |

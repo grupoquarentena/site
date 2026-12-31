@@ -10,6 +10,7 @@ use App\Models\PermissaoUsuario;
 use App\Models\Pessoa;
 use App\Models\Usuario;
 use App\Policies\AuditoriaPolicy;
+use App\Policies\CustodiaPolicy;
 use App\Policies\DelegacaoPolicy;
 use App\Policies\DesignacaoServicoPolicy;
 use App\Policies\EncargoPolicy;
@@ -45,5 +46,6 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Auditoria::class, AuditoriaPolicy::class);
         Gate::define('encerrar-mandato', [EncerramentoPolicy::class, 'encerrar']);
         Gate::define('manutencao', [ManutencaoPolicy::class, 'gerenciar']);
+        Gate::define('custodia', [CustodiaPolicy::class, 'atuar']);
     }
 }
