@@ -64,7 +64,8 @@ class RecuperarSenhaController extends Controller
                 str_contains($mensagem, 'senha') => 'password',
                 str_contains($mensagem, 'motivo') => 'motivo',
                 str_contains($mensagem, 'destinat') => 'confirmou_destinatario',
-                default => 'motivo',
+                str_contains($mensagem, 'inativa') || str_contains($mensagem, 'inexistente') => 'conta',
+                default => 'conta',
             };
 
             return back()->withInput($request->except('password', 'password_confirmation'))->withErrors([$chave => $e->getMessage()]);

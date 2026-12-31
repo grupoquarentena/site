@@ -3,6 +3,7 @@
 @section('content')
 <section class="painel">
     <h1>Acesso pessoal</h1>
+    @if (session('status'))<p role="status">{{ session('status') }}</p>@endif
     <p>Reservado a pessoas com conta institucional previamente autorizada.</p>
     <form method="POST" action="{{ route('entrar.enviar') }}">
         @csrf

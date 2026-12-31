@@ -6,6 +6,7 @@ use App\Models\Pessoa;
 use App\Models\Usuario;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class RecuperarSenha
@@ -52,6 +53,9 @@ class RecuperarSenha
             }
             if ((int) $conta->revisao !== $revisaoEsperada) {
                 throw new ConflitoRevisaoException('A conta foi alterada por outra operação. Recarregue antes de redefinir.');
+            }
+            if (Hash::check($novaSenha, (string) $conta->getAttribute('password'))) {
+                throw new \InvalidArgumentException('A nova senha deve ser diferente da senha atual.');
             }
 
             $antes = ['revisao' => (int) $conta->revisao, 'versao_autenticacao' => (int) $conta->versao_autenticacao];

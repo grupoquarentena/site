@@ -136,7 +136,10 @@ class RecuperarSenhaTest extends TestCase
         $this->actingAs($gestor)->post('/admin/recuperacao/'.$alvo->id, $this->payload($alvo, ['password' => 'curta', 'password_confirmation' => 'curta']))->assertSessionHasErrors('password');
         $this->actingAs($gestor)->post('/admin/recuperacao/'.$alvo->id, $this->payload($alvo, ['password' => str_repeat('a', 73), 'password_confirmation' => str_repeat('a', 73)]))->assertSessionHasErrors('password');
         $this->actingAs($gestor)->post('/admin/recuperacao/'.$alvo->id, $this->payload($alvo, ['papel' => 'CG']))->assertSessionHasErrors('papel');
-        $this->actingAs($gestor)->post('/admin/recuperacao/'.$inativo->id, $this->payload($inativo))->assertSessionHasErrors('motivo');
+        $this->actingAs($gestor)->post('/admin/recuperacao/'.$alvo->id, $this->payload($alvo, ['password' => 'uma-senha-segura', 'password_confirmation' => 'uma-senha-segura']))->assertSessionHasErrors('password');
+        $multibyte = str_repeat('é', 40);
+        $this->actingAs($gestor)->post('/admin/recuperacao/'.$alvo->id, $this->payload($alvo, ['password' => $multibyte, 'password_confirmation' => $multibyte]))->assertSessionHasErrors('password');
+        $this->actingAs($gestor)->post('/admin/recuperacao/'.$inativo->id, $this->payload($inativo))->assertSessionHasErrors('conta');
 
         $this->assertTrue(Hash::check('uma-senha-segura', $alvo->fresh()->password));
         $this->assertSame(1, $alvo->fresh()->versao_autenticacao);
