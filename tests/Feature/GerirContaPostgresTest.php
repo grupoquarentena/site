@@ -20,6 +20,12 @@ class GerirContaPostgresTest extends TestCase
 {
     use ExigePostgres;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['identidade.contas_habilitadas' => true]);
+    }
+
     /** @return array{0: Usuario, 1: Pessoa} */
     private function cenario(): array
     {
