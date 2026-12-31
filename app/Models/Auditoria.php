@@ -29,6 +29,7 @@ class Auditoria extends Model
         'antes_redigido',
         'depois_redigido',
         'ocorrido_em',
+        'sessao_elevada_id',
     ];
 
     protected function casts(): array

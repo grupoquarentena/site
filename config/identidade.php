@@ -28,6 +28,9 @@ return [
     'custodia_ensaio_recuperacao_ok' => (bool) env('QUARENTENA_CUSTODIA_ENSAIO_OK', false),
     'custodia_ttl_horas' => (int) env('QUARENTENA_CUSTODIA_TTL_HORAS', 0),
     'custodia_inatividade_dias' => (int) env('QUARENTENA_CUSTODIA_INATIVIDADE_DIAS', 0),
+    'elevacao_segredo_institucional_hash' => env('QUARENTENA_ELEVACAO_SEGREDO_HASH', ''),
+    'elevacao_inatividade_minutos' => (int) env('QUARENTENA_ELEVACAO_INATIVIDADE_MINUTOS', 0),
+    'elevacao_max_tentativas' => (int) env('QUARENTENA_ELEVACAO_MAX_TENTATIVAS', 5),
 
     /* Gate D6: delegações excepcionais só são concedidas após decisão institucional (allowlist positiva). */
     'delegacoes_habilitadas' => (bool) env('QUARENTENA_DELEGACOES_HABILITADAS', false),

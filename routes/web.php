@@ -5,6 +5,7 @@ use App\Http\Controllers\ConciliarMandatosController;
 use App\Http\Controllers\ConsultarTrilhaController;
 use App\Http\Controllers\DelegarCapacidadeController;
 use App\Http\Controllers\DesignarTitularController;
+use App\Http\Controllers\ElevarSessaoController;
 use App\Http\Controllers\EncerrarMandatoController;
 use App\Http\Controllers\GerirContaController;
 use App\Http\Controllers\ManterEncargoController;
@@ -62,4 +63,9 @@ Route::middleware(['auth', 'usuario.ativo'])->group(function (): void {
 
     Route::get('/admin/trilha', [ConsultarTrilhaController::class, 'index'])->name('admin.trilha.index');
     Route::get('/admin/trilha/{auditoria}', [ConsultarTrilhaController::class, 'show'])->whereNumber('auditoria')->name('admin.trilha.show');
+
+    Route::get('/admin/contingencia', [ElevarSessaoController::class, 'index'])->name('admin.contingencia.index');
+    Route::post('/admin/contingencia/elevar', [ElevarSessaoController::class, 'elevar'])->name('admin.contingencia.elevar');
+    Route::post('/admin/contingencia/sair', [ElevarSessaoController::class, 'sair'])->name('admin.contingencia.sair');
+    Route::post('/admin/contingencia/{elevacao}/revogar', [ElevarSessaoController::class, 'revogar'])->whereNumber('elevacao')->name('admin.contingencia.revogar');
 });

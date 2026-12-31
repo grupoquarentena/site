@@ -24,6 +24,20 @@
 <body>
     <a class="pular" href="#conteudo">Ir para o conteúdo</a>
     <header><div class="container topo"><a class="marca" href="{{ route('publico.inicio') }}"><img src="{{ asset('img/logo.svg') }}" alt="Grupo QuarenteNA" width="120" height="96"></a><nav aria-label="Navegação"><a href="{{ route('publico.inicio') }}">Início</a>@auth <a href="{{ route('admin.inicio') }}">Minha área</a>@else <a href="{{ route('entrar.form') }}">Entrar</a>@endauth</nav></div></header>
+    @auth
+        @php
+            try { $__elev = app(\App\Funcionalidades\Identidade\ElevarSessao::class)->contextoElevado(auth()->user(), (string) session()->get('elevacao_token', '')); } catch (\Throwable) { $__elev = null; }
+        @endphp
+        @if ($__elev)
+            <div role="status" style="background:#7a1f1f;color:#fff;padding:.6rem 1rem;display:flex;gap:1rem;flex-wrap:wrap;align-items:center">
+                <strong>MODO ELEVADO #{{ $__elev->id }}</strong>
+                <span>Poderes integrais excepcionais · {{ auth()->user()?->pessoa?->nome_exibicao }}</span>
+                <span>Motivo: {{ $__elev->justificativa }}</span>
+                <span>Expira em {{ $__elev->expira_em?->timezone('America/Bahia')->format('d/m/Y H:i') }} (America/Bahia)</span>
+                <form method="POST" action="{{ route('admin.contingencia.sair') }}">@csrf<button type="submit">Sair da elevação</button></form>
+            </div>
+        @endif
+    @endauth
     <main id="conteudo" class="container">@yield('content')</main>
     <footer class="container"><p><img class="marca-rodape" src="{{ asset('img/logo.svg') }}" alt="" width="80" height="64"> Grupo QuarenteNA — acolhimento, serviço e anonimato.</p></footer>
 </body>

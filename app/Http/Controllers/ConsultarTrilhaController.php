@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Funcionalidades\Identidade\ConsultarTrilha;
+use App\Funcionalidades\Identidade\ElevarSessao;
 use App\Funcionalidades\Identidade\RegistrarAuditoria;
 use App\Models\Auditoria;
+use App\Models\SessaoElevada;
 use App\Models\Usuario;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
@@ -18,11 +20,16 @@ class ConsultarTrilhaController extends Controller
     public function __construct(
         private readonly ConsultarTrilha $consultarTrilha,
         private readonly RegistrarAuditoria $auditoria,
+        private readonly ElevarSessao $elevarSessao,
     ) {}
 
     public function index(Request $request): View
     {
-        $this->autorizar($request, 'viewAny', Auditoria::class);
+        $elevacao = $this->elevacaoAtual($request);
+        if ($elevacao === null) {
+            $this->autorizar($request, 'viewAny', Auditoria::class);
+        }
+        $perfil = $elevacao instanceof SessaoElevada ? 'integral' : 'institucional';
         $desconhecidos = array_diff(array_keys($request->query()), ConsultarTrilha::FILTROS_PERMITIDOS);
         if ($desconhecidos !== []) {
             abort(400, 'Parâmetro de consulta desconhecido.');
@@ -39,21 +46,35 @@ class ConsultarTrilhaController extends Controller
         ]);
 
         return view('admin.trilha.index', [
-            'eventos' => $this->consultarTrilha->filtrar($filtros),
+            'eventos' => $this->consultarTrilha->filtrar($filtros, 25, $perfil),
             'filtros' => $filtros,
-            'acoes' => $this->consultarTrilha->acoesDisponiveis(),
+            'acoes' => $this->consultarTrilha->acoesDisponiveis($perfil),
+            'modoElevado' => $elevacao !== null,
         ]);
     }
 
     public function show(Request $request, int $auditoria): View
     {
+        $elevacao = $this->elevacaoAtual($request);
         // Autorizar antes de buscar: não revela existência/ausência de IDs a quem não tem consulta institucional.
-        $this->autorizar($request, 'viewAny', Auditoria::class);
+        if ($elevacao === null) {
+            $this->autorizar($request, 'viewAny', Auditoria::class);
+        }
         $registro = Auditoria::query()->findOrFail($auditoria);
-        $this->autorizar($request, 'view', $registro);
-        $evento = $this->consultarTrilha->detalhar((int) $registro->getKey(), $this->ator($request));
+        if ($elevacao === null) {
+            $this->autorizar($request, 'view', $registro);
+        }
+        $perfil = $elevacao instanceof SessaoElevada ? 'integral' : 'institucional';
+        $evento = $this->consultarTrilha->detalhar((int) $registro->getKey(), $this->ator($request), $perfil, $elevacao?->getKey());
 
         return view('admin.trilha.show', ['evento' => $evento]);
+    }
+
+    private function elevacaoAtual(Request $request): ?SessaoElevada
+    {
+        $usuario = $request->user();
+
+        return $usuario instanceof Usuario ? $this->elevarSessao->contextoElevado($usuario, (string) $request->session()->get('elevacao_token', '')) : null;
     }
 
     private function ator(Request $request): Usuario

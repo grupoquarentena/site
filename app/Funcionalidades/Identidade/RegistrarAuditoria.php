@@ -32,6 +32,7 @@ class RegistrarAuditoria
             'antes_redigido' => self::redigir($dados['antes'] ?? null),
             'depois_redigido' => self::redigir($dados['depois'] ?? null),
             'ocorrido_em' => $dados['ocorrido_em'] ?? now('UTC'),
+            'sessao_elevada_id' => $dados['sessao_elevada_id'] ?? null,
         ]);
     }
 
