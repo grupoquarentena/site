@@ -103,6 +103,7 @@
 <section class="painel" aria-labelledby="titulo-privacidade">
     <h2 id="titulo-privacidade">Privacidade</h2>
     <p>Esta página exibe somente informações institucionais públicas; não usa rastreamento, JavaScript de terceiros nem exige login. Dados de pessoas em serviço e dados internos ficam restritos à área administrativa.</p>
+    <p><a href="{{ route('publico.faleconosco') }}">Fale conosco</a> (solicitação geral, sem login).</p>
     <p>Acesso secundário: <a href="{{ url('/admin') }}" rel="nofollow">área administrativa</a> (exige login pessoal).</p>
 </section>
 @endsection

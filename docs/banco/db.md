@@ -109,6 +109,19 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | escalas_reuniao | substituida_em | timestamp with time zone | YES |
 | escalas_reuniao | created_at | timestamp with time zone | YES |
 | escalas_reuniao | updated_at | timestamp with time zone | YES |
+| eventos_outbox | id | bigint | NO |
+| eventos_outbox | tipo | character varying | NO |
+| eventos_outbox | versao_contrato | character varying | NO |
+| eventos_outbox | chave_evento | character varying | NO |
+| eventos_outbox | solicitacao_id | bigint | NO |
+| eventos_outbox | ocorrido_em | timestamp with time zone | NO |
+| eventos_outbox | correlacao | character varying | NO |
+| eventos_outbox | categoria | character varying | NO |
+| eventos_outbox | finalidade | character varying | NO |
+| eventos_outbox | intencoes | jsonb | NO |
+| eventos_outbox | estado | character varying | NO |
+| eventos_outbox | created_at | timestamp with time zone | YES |
+| eventos_outbox | updated_at | timestamp with time zone | YES |
 | failed_jobs | id | bigint | NO |
 | failed_jobs | uuid | character varying | NO |
 | failed_jobs | connection | text | NO |
@@ -260,6 +273,22 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | sessoes_elevadas | revisao | bigint | NO |
 | sessoes_elevadas | created_at | timestamp with time zone | YES |
 | sessoes_elevadas | updated_at | timestamp with time zone | YES |
+| solicitacoes_atendimento | id | bigint | NO |
+| solicitacoes_atendimento | protocolo | character varying | NO |
+| solicitacoes_atendimento | categoria | character varying | NO |
+| solicitacoes_atendimento | assunto_cifrado | text | YES |
+| solicitacoes_atendimento | relato_cifrado | text | NO |
+| solicitacoes_atendimento | contato_cifrado | text | YES |
+| solicitacoes_atendimento | chave_ref | character varying | NO |
+| solicitacoes_atendimento | contexto_protegido | character varying | NO |
+| solicitacoes_atendimento | submissao_protegida | character varying | NO |
+| solicitacoes_atendimento | identidade_operacao_protegida | text | NO |
+| solicitacoes_atendimento | estado | character varying | NO |
+| solicitacoes_atendimento | versao | bigint | NO |
+| solicitacoes_atendimento | correlacao | character varying | NO |
+| solicitacoes_atendimento | recebida_em | timestamp with time zone | NO |
+| solicitacoes_atendimento | created_at | timestamp with time zone | YES |
+| solicitacoes_atendimento | updated_at | timestamp with time zone | YES |
 | tipos_reuniao | id | bigint | NO |
 | tipos_reuniao | nome | character varying | NO |
 | tipos_reuniao | formato | character varying | NO |

@@ -2,9 +2,9 @@
 title: 'Enviar solicitação geral, receber protocolo e registrar intenção durável de aviso'
 type: 'feature'
 created: '2026-12-30'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: []
 ---
 
@@ -103,11 +103,27 @@ CL-05 — 4.8 consome o evento de 2.5 via 4.2 após commit. Revalidar flags, aut
 
 ## Implementation Notes
 
+- **Migrations** `2026_12_31_000019_recepcao`: `solicitacoes_atendimento(protocolo UNIQUE, categoria, assunto_cifrado, relato_cifrado, contato_cifrado, chave_ref, contexto_protegido, submissao_protegida, identidade_operacao_protegida, estado, versao, correlacao, recebida_em)` com `UNIQUE(contexto_protegido, submissao_protegida)` e CHECKs; `eventos_outbox(tipo, versao_contrato, chave_evento UNIQUE, solicitacao_id FK restrict, ocorrido_em, correlacao, categoria, finalidade, intencoes jsonb, estado)` com `UNIQUE(solicitacao_id, tipo)` e CHECK `intencoes` array de 2 (PostgreSQL) / estado `pendente`. `2026_12_31_000020_ator_publico_auditoria` amplia o CHECK de `auditorias.ator_tipo` para incluir `publico` (origem pública real, sem usuário humano fictício). Snapshot/`docs/banco/db.md` regenerados.
+- **`ReceberSolicitacao`** (App\Funcionalidades\Comunicacao): **gate de habilitação** `recepcao.habilitavel` (default **false**) + estado ligado/desligado versionado em `configuracoes` (`recepcao_habilitada`) com `definirHabilitacao()` auditada (`recepcao.habilitacao_alterada`), autoridade CG/SG sob lock (`gestao_recepcao`) e motivo; habilitar sem homologação é recusado. Recepção: validação de categoria (catálogo curado), limites homologados configuráveis, contato opcional (e-mail ou telefone), campos de alvo/Kit **proibidos**; texto original **cifrado** (casts `encrypted` de assunto/relato/contato) e nunca em listas, trilha, HTML ou mensagens; contexto anônimo de sessão + **chave de submissão** com hashes HMAC (`contexto_protegido`, `submissao_protegida`) e `identidade_operacao_protegida`: mesma chave/contexto/conteúdo devolve **mesmo protocolo** sem duplicar (replay/duplo clique/resposta perdida), conteúdo divergente → `ConflitoRevisaoException`, outro visitante não recupera o recibo; protocolo único `QNA-AAAAMMDD-XXXXXXXXXX` exibido somente **após commit**. Outbox mínimo na mesma transação: `chave_evento` estável + **duas intenções distintas** derivadas de evento+papel **CG e SG** (validação de presença/unicidade); sem conteúdo original; estado sempre `pendente` (nunca enviado/entregue). Trilha `solicitacao.recebida` com `ator_tipo=publico`, `origem=publico`, sem PII. Falha de qualquer gravação (negócio/outbox/trilha) reverte tudo — nenhuma confirmação/protocolo é emitida. `pendentesSanitizadas()` e `envelopePorProtocolo()` (leitor de contrato produtor, teste autorizado — não é endpoint público nem dispatcher) só expõem metadados.
+- **`RecepcaoPolicy`** + Gates `recepcao.ver`/`recepcao.controlar` (capacidade `gestao_recepcao` CG/SG na matriz; elevação transversal vale) e **`RecepcaoController`**: público `GET/POST /fale-conosco` (SSR sem JS; **rate limit** configurável por IP → 429; validação manual sem flash de relato/assunto/contato; chave nova na próxima solicitação mantendo replay do POST anterior; confirmação com protocolo e orientação de guardar, sem prometer resposta/aviso); bloqueio sanitizado quando desabilitado (GET 200 "Recepção de solicitações desabilitada…"; POST direto 503 sem criar nada). Admin `GET/PUT /admin/atendimento/recepcao`: explica bloqueio pendente de homologação e exibe lista sanitizada (protocolo, categoria, recebida_em UTC, estado, versão, estado do outbox e papéis CG/SG — nunca assunto/relato/contato).
+- Views `fale-conosco.blade.php` (acessível, coluna única) e `admin/recepcao.blade.php`; link "Fale conosco" no portal e no painel conforme capacidade; CHANGELOG, `Arquitetura.md`, `sprint-status` (2-5 done).
+
 ## Spec Change Log
+
+- Gates **E2-K**, **finalidade/guarda/chaves/recuperação**, **antiabuso** e **parâmetros 03/11** permanecem abertos: recepção real fica **desabilitada por padrão** (`recepcao.habilitavel=false`); ensaio com dados sintéticos e habilitação/desabilitação operacional foram provados em teste; nenhum dado real foi coletado e a pendência aparece sanitizada no controle.
+- Gates **parâmetros 08/13, autoridade, canal e destinos (avisos reais)** permanecem abertos: o envelope/outbox registra a obrigação lógica para CG e SG sem transporte, sem destinatário fictício e sem afirmar envio/entrega; consumo/aviso privado real pertence à integração 4.8/4.2 (RF-ATENDIMENTO-001 permanece parcial).
+- **E14-recuperacao** aberto: sem dados reais; expurgo/restauração não exercidos.
+- Nenhuma consulta pública por protocolo/caixa completa/triagem foi criada (escopo de 2.6 e proibições da Story).
 
 ## Review Triage Log
 
+- (preenchido após QA/revisão independentes)
+
 ## Verification
+
+- `./scripts/testar.sh` — 226 testes PASS (1744 assertions), Pint/PHPStan PASS, exit 0.
+- `./scripts/testar.sh --postgres` — 226 testes PASS (1913 assertions) em schema direct e snapshot, exit 0.
+- `./scripts/banco-atualizar.sh` após `artisan migrate --force` — snapshot e catálogo regenerados; `git diff --check` ok.
 
 **Commands:**
 - `./scripts/banco-atualizar.sh` -- snapshot e catálogo regenerados sem divergências inesperadas.
