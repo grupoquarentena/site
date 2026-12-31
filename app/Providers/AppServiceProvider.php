@@ -7,6 +7,7 @@ use App\Models\Pessoa;
 use App\Models\Usuario;
 use App\Policies\InicializacaoPolicy;
 use App\Policies\PessoaPolicy;
+use App\Policies\RecuperacaoPolicy;
 use App\Policies\UsuarioPolicy;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Gate;
@@ -27,5 +28,6 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Inicializacao::class, InicializacaoPolicy::class);
         Gate::policy(Pessoa::class, PessoaPolicy::class);
         Gate::policy(Usuario::class, UsuarioPolicy::class);
+        Gate::define('redefinir-senha', [RecuperacaoPolicy::class, 'redefinir']);
     }
 }

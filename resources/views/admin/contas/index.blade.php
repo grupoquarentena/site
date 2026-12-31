@@ -55,6 +55,9 @@
                             <button type="submit">{{ $conta->ativo ? 'Desativar conta' : 'Reativar conta' }}</button>
                         </form>
                         @endcan
+                        @can('redefinir-senha', $conta)
+                            <a href="{{ route('admin.recuperacao.form', $conta) }}">Redefinir senha</a>
+                        @endcan
                     @elseif ($pessoa->ativo)
                         @if ($contasHabilitadas)
                             @can('create', App\Models\Usuario::class)

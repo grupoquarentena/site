@@ -3,6 +3,7 @@
 use App\Http\Controllers\AutenticacaoController;
 use App\Http\Controllers\GerirContaController;
 use App\Http\Controllers\ManterPessoaController;
+use App\Http\Controllers\RecuperarSenhaController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'inicio')->name('publico.inicio');
@@ -25,4 +26,7 @@ Route::middleware(['auth', 'usuario.ativo'])->group(function (): void {
     Route::get('/admin/contas', [GerirContaController::class, 'index'])->name('admin.contas.index');
     Route::post('/admin/contas', [GerirContaController::class, 'store'])->name('admin.contas.store');
     Route::patch('/admin/contas/{usuario}/atividade', [GerirContaController::class, 'alterarAtividade'])->name('admin.contas.atividade');
+
+    Route::get('/admin/recuperacao/{usuario}', [RecuperarSenhaController::class, 'form'])->name('admin.recuperacao.form');
+    Route::post('/admin/recuperacao/{usuario}', [RecuperarSenhaController::class, 'store'])->name('admin.recuperacao.store');
 });
