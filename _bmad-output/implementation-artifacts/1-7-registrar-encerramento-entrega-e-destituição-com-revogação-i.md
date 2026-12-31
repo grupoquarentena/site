@@ -2,9 +2,9 @@
 title: 'Registrar encerramento, entrega e destituição com revogação imediata'
 type: 'feature'
 created: '2026-12-30'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: []
 ---
 
@@ -91,14 +91,24 @@ Matriz principal — RF-ACESSO-011 AC-01/02/05 · RF-AUDITORIA-007 AC-01/05 · R
 
 ## Implementation Notes
 
+- Migration `2026_12_30_000007_registrar_encerramento`: `designacoes_servico` ganhou `terminado_por_usuario_id` (FK usuários), `motivo_termino`, `fundamento_ref`, `efetivo_em` e `registrado_em` (UTC), preservando datas previstas e versões anteriores.
+- `EncerrarMandato` (serviço): transições apenas a partir de `ativo` para `concluido`/`entregue`/`destituido` (sem estado suspenso/VAGO); motivo e ciência obrigatórios; **conclusão somente após o fim previsto (D2)** com `efetivo_em = término previsto`; entrega/destituição revogam imediatamente com `efetivo_em = agora` e `registrado_em` distinto; destituição atrás do gate **D5** (`identidade.destituicao_habilitada` default false → 503) e com `fundamento_ref` restrito obrigatório; repetição idempotente do mesmo estado não duplica efeitos; estado divergente/conflito exige recarga (`ConflitoRevisaoException`); autoridade CG/SG revalidada sob lock; trilha `mandato.encerrado` com antes/depois, autor e instantes.
+- `DesignarTitular::atualizar` passou a recusar transição de estado (PATCH só ajusta vigência prevista); transições usam `/admin/encerramentos/{designacao}` (GET/POST) com CSRF, Payload `papel`/`poderes` proibidos, `EncerramentoPolicy` (`encerrar-mandato`) e negativa sanitizada `mandato.acesso.negado`.
+- `resources/views/admin/encerramentos/index.blade.php` com consequências, escolha do estado final, motivo, fundamento restrito, confirmação de ciência e aviso de D5; `admin/designacoes/show` mostra efetivo/registrado/motivo e link de encerramento; `Capacidades` já retira a capacidade imediatamente quando o status deixa de ser ativo, sem logout da conta nem afetar outros mandatos.
+- `Arquitetura.md` §6.4 harmonizado com fim efetivo e registro separados.
+
 ## Spec Change Log
+
+- D5 permanece aberto: destituição manual indisponível por padrão (503) e, quando habilitada, exige fundamento/referência institucional restrita; autoridade confirmadora/prova mínima ficam registradas como pendência de definição institucional.
+- Conclusão temporal independe de D5; `efetivo_em` da conclusão é a fronteira prevista (D2) e `registrado_em` é o momento do registro.
 
 ## Review Triage Log
 
+- QA independente (carbon/hydrogen/neon — 3 CONCERNS): **corrigido** repetição idempotente agora exige pedido idêntico (mesmo estado, motivo e fundamento); repetição divergente com mesma revisão conflita; **adicionado** teste da fronteira exata do fim previsto (D2). Assumidos: com D5 habilitado, a prova mínima/autoridade confirmadora depende de definição institucional (flag deve permanecer false até lá); ensaio real de duas conexões PostgreSQL permanece pendente (mesmo padrão das Stories anteriores).
+- Revisão independente: pareceres convergentes com o QA; sem regressão após ajustes.
+
 ## Verification
 
-**Commands:**
-- `./scripts/banco-atualizar.sh` -- saída zero, snapshot e catálogo reproduzíveis no PostgreSQL migrado, sem dados de negócio.
-- `./scripts/testar.sh` -- saída zero na suíte Feature, incluindo matriz e regressões da fundação.
-- `./scripts/testar.sh --postgres` -- saída zero com os cenários reais de concorrência, integridade e rollback executados no banco de teste.
-- `git diff --check` -- saída zero e nenhum erro de espaços no diff.
+- `./scripts/testar.sh` — 140 testes PASS (684 assertions), Pint/PHPStan PASS, exit 0.
+- `./scripts/testar.sh --postgres` — 140 testes PASS (737 assertions) em schema direct e snapshot, exit 0.
+- `./scripts/banco-atualizar.sh` após `artisan migrate --force` — snapshot e catálogo regenerados; `git diff --check` ok.

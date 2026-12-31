@@ -164,24 +164,16 @@ class DesignarTitular
             if ((int) $designacao->revisao !== $revisaoEsperada) {
                 throw new ConflitoRevisaoException('A designação foi alterada por outra operação. Recarregue antes de salvar.');
             }
+            if ($status !== $designacao->status) {
+                throw new \InvalidArgumentException('Transição de estado usa o fluxo de encerramento (concluido/entregue/destituido).');
+            }
             if ($status === 'ativo') {
                 $this->garantirSemSobreposicao((int) $designacao->encargo_id, $inicio, $termino, (int) $designacao->getKey());
             }
 
             $antes = $this->redigir($designacao);
-            $encerrando = $designacao->status === 'ativo' && $status !== 'ativo';
-            if ($encerrando) {
-                // Encerramento antecipado não sobrescreve o término previsto: registra o instante efetivo à parte.
-                $designacao->status = $status;
-                $designacao->encerrada_em = CarbonImmutable::now()->utc();
-            } else {
-                $designacao->inicio = $inicio;
-                $designacao->termino = $termino;
-                $designacao->status = $status;
-                if ($status === 'ativo') {
-                    $designacao->encerrada_em = null;
-                }
-            }
+            $designacao->inicio = $inicio;
+            $designacao->termino = $termino;
             $designacao->motivo = mb_substr($motivo, 0, 500);
             $designacao->decisao_ref = mb_substr($decisao, 0, 200);
             $designacao->revisao = $revisaoEsperada + 1;
@@ -193,7 +185,7 @@ class DesignarTitular
                 'correlacao_id' => (string) Str::uuid(),
                 'origem' => 'web',
                 'modulo' => 'servico',
-                'acao' => $encerrando ? 'designacao.encerrada' : 'designacao.actualizada',
+                'acao' => 'designacao.actualizada',
                 'justificativa' => mb_substr($decisao.' — '.$motivo, 0, 200),
                 'entidade' => 'designacoes_servico',
                 'entidade_id' => (string) $designacao->getKey(),
