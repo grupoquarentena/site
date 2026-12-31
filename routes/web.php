@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AutenticacaoController;
+use App\Http\Controllers\DesignarTitularController;
 use App\Http\Controllers\GerirContaController;
 use App\Http\Controllers\ManterEncargoController;
 use App\Http\Controllers\ManterPessoaController;
@@ -34,4 +35,10 @@ Route::middleware(['auth', 'usuario.ativo'])->group(function (): void {
     Route::get('/admin/encargos', [ManterEncargoController::class, 'index'])->name('admin.encargos.index');
     Route::post('/admin/encargos', [ManterEncargoController::class, 'store'])->name('admin.encargos.store');
     Route::patch('/admin/encargos/{encargo}', [ManterEncargoController::class, 'update'])->name('admin.encargos.update');
+
+    Route::get('/admin/designacoes', [DesignarTitularController::class, 'index'])->name('admin.designacoes.index');
+    Route::get('/admin/designacoes/vagas', [DesignarTitularController::class, 'vagas'])->name('admin.designacoes.vagas');
+    Route::post('/admin/designacoes', [DesignarTitularController::class, 'store'])->name('admin.designacoes.store');
+    Route::get('/admin/designacoes/{designacao}', [DesignarTitularController::class, 'show'])->name('admin.designacoes.show');
+    Route::patch('/admin/designacoes/{designacao}', [DesignarTitularController::class, 'update'])->name('admin.designacoes.update');
 });

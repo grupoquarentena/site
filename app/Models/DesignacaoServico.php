@@ -12,13 +12,14 @@ class DesignacaoServico extends Model
 
     protected $table = 'designacoes_servico';
 
-    protected $fillable = ['pessoa_id', 'encargo_id', 'inicio', 'termino', 'status'];
+    protected $fillable = ['pessoa_id', 'encargo_id', 'inicio', 'termino', 'status', 'motivo', 'decisao_ref', 'substitui_id'];
 
     protected function casts(): array
     {
         return [
             'inicio' => UtcDatetime::class,
             'termino' => UtcDatetime::class,
+            'revisao' => 'integer',
         ];
     }
 
@@ -32,5 +33,11 @@ class DesignacaoServico extends Model
     public function encargo(): BelongsTo
     {
         return $this->belongsTo(Encargo::class);
+    }
+
+    /** @return BelongsTo<DesignacaoServico, $this> */
+    public function substitui(): BelongsTo
+    {
+        return $this->belongsTo(DesignacaoServico::class, 'substitui_id');
     }
 }

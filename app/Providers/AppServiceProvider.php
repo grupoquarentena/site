@@ -2,10 +2,12 @@
 
 namespace App\Providers;
 
+use App\Models\DesignacaoServico;
 use App\Models\Encargo;
 use App\Models\Inicializacao;
 use App\Models\Pessoa;
 use App\Models\Usuario;
+use App\Policies\DesignacaoServicoPolicy;
 use App\Policies\EncargoPolicy;
 use App\Policies\InicializacaoPolicy;
 use App\Policies\PessoaPolicy;
@@ -32,5 +34,6 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Usuario::class, UsuarioPolicy::class);
         Gate::define('redefinir-senha', [RecuperacaoPolicy::class, 'redefinir']);
         Gate::policy(Encargo::class, EncargoPolicy::class);
+        Gate::policy(DesignacaoServico::class, DesignacaoServicoPolicy::class);
     }
 }

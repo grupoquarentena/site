@@ -261,6 +261,8 @@ Não criar root compartilhado, papel comercial, ID humano privilegiado fixo ou b
 
 **Registro de implementação — Story 1.5 (30/12/2026):** catálogo institucional de encargos versionado em `encargos(codigo UNIQUE estável, nome UNIQUE, tipo mesa|moderacao, responsabilidades jsonb, duracao_quantidade, duracao_unidade mes|ano, decisao_ref, ativo, revisao)` — harmoniza §6.4 substituindo `duracao_dias` pela duração civil (D2) e define responsabilidades persistidas com histórico na trilha (`antes`/`depois`). `CatalogoEncargos::garantir()` (idempotente, também chamado na migration `2026_12_30_000003_versionar_encargos`) completa os seis cargos da Mesa (CG, SG, TR, RSG, RSG-SUP, CKI — 1 ano) e a função única de moderação (MOD — 6 meses) sem duplicar nem criar titulares. `EncargoPolicy` (CG/SG vigente) + `ManterEncargo` (criação/edição com decisão registrada, motivo, revisão sob lock, revalidação de autoridade com `FOR UPDATE`; código/tipo imutáveis; inativação exige ciência de impacto e é negada com designações existentes); `ManterEncargoController` em `/admin/encargos` (GET/POST/PATCH) com CSRF, `papel`/`poderes` proibidos e negativa sanitizada `encargo.acesso.negado`; trilha `encargo.criado`/`encargo.actualizado`/`encargo.inativado` redigida.
 
+**Registro de implementação — Story 1.6 (30/12/2026):** designações versionadas em `/admin/designacoes` (GET/POST/PATCH + `/vagas`). `designacoes_servico` ganhou `revisao`, `motivo`, `decisao_ref` e `substitui_id` (FK self, CHECK `<> id`; `revisao >= 1`). `DesignarTitular` converte datas civis por D2 (`Vigencia::inicioCivil`/`terminoExclusivo`), exige motivo e referência institucional, bloqueia encargo antes da designação (`FOR UPDATE`, ordem estável), revalida autoridade CG/SG vigente (`travarEConfirmarVigencia`), nega sobreposição ativa no mesmo encargo (`ConflitoDesignacaoException`; D4 aberto ⇒ conflitos incertos negados) e só aceita substituição explícita quando o substituído já não está ativo sobreposto; encerramento/ajuste versionam com antes/depois preservando o período original na trilha (`designacao.criada`/`actualizada`/`encerrada`). Vagas são derivadas da ausência de designação ativa vigente (sem linha/pessoa VAGO). `Capacidades::MATRIZ`/`pode()` expõem a matriz normativa por código estável (gestão CG/SG; tesouraria TR; kit CKI; moderação MOD; substituição RSG-SUP; conta sem encargo nada recebe). `DesignacaoServicoPolicy` (CG/SG vigente) com negativa sanitizada `designacao.acesso.negado`.
+
 ## 5. Estratégia de PostgreSQL e modelagem
 
 
@@ -593,6 +595,9 @@ stateDiagram-v2
 | `designacoes_servico` | `id bigint PK` | Identificador interno estável; nunca igualar à linha da planilha |
 | ↳ | `pessoa_id FK NOT NULL` | Titular real **sempre obrigatório** em toda designação, sem linha fictícia para vaga |
 | ↳ | `encargo_id FK` | Encargo |
+| ↳ | `motivo varchar(500)?` + `decisao_ref varchar(200)?` | Motivo e referência institucional versionados (obrigatórios no novo fluxo) |
+| ↳ | `substitui_id FK?` → `designacoes_servico.id` | Substituição explícita (sem quinto estado; sobreposição ativa por encargo é negada — D4) |
+| ↳ | `revisao bigint NOT NULL DEFAULT 1` | Revisão otimista (conflito exige recarga) |
 | ↳ | `reuniao_id FK?` | Reunião ou série, quando existente |
 | ↳ | `horario_reuniao_id FK?` | Dia/horário recorrente da dupla; derivação das ocorrências futuras |
 | ↳ | `inicio date` | Data |

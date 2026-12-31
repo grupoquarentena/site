@@ -21,6 +21,30 @@ class Capacidades
             ->exists();
     }
 
+    /** Matriz normativa: capacidades executáveis derivadas do código estável do encargo vigente. */
+    public const MATRIZ = [
+        'gestao_pessoas' => ['CG', 'SG'],
+        'gestao_contas' => ['CG', 'SG'],
+        'gestao_encargos' => ['CG', 'SG'],
+        'gestao_designacoes' => ['CG', 'SG'],
+        'moderacao' => ['MOD'],
+        'tesouraria' => ['TR'],
+        'kit_ingresso' => ['CKI'],
+        'substituicao_rsg' => ['RSG-SUP'],
+    ];
+
+    public function pode(int $pessoaId, string $capacidade, ?CarbonInterface $em = null): bool
+    {
+        $codigos = self::MATRIZ[$capacidade] ?? [];
+        foreach ($codigos as $codigo) {
+            if ($this->temEncargoVigente($pessoaId, $codigo, $em)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** Igual a temEncargoVigente, porém bloqueia as designações (FOR UPDATE) para revalidação sob transação. */
     public function travarEConfirmarVigencia(int $pessoaId): bool
     {
