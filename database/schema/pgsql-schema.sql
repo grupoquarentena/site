@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict Sz4RXBaohLjtsBikEYXELA6ppYZkqnvg2eIbO3DPO5AmyuClTrzMpK5wqA6wPCE
+\restrict dvuj4HmqoPiQvuwlGCMaJs1z1YX6ZUWf4ORk8OMXt0i6PPqdjA4pyvnZ7lc5Rj7
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -18,6 +18,19 @@ SET check_function_bodies = false;
 SET xmloption = content;
 SET client_min_messages = warning;
 SET row_security = off;
+
+--
+-- Name: auditorias_append_only(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.auditorias_append_only() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    RAISE EXCEPTION 'auditorias é append-only: % não é permitido', TG_OP;
+END;
+$$;
+
 
 --
 -- Name: quarentena_bloqueia_mutacao(); Type: FUNCTION; Schema: public; Owner: -
@@ -1022,14 +1035,14 @@ CREATE UNIQUE INDEX usuarios_email_lower_unique ON public.usuarios USING btree (
 -- Name: auditorias auditorias_sem_truncate; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER auditorias_sem_truncate BEFORE TRUNCATE ON public.auditorias FOR EACH STATEMENT EXECUTE FUNCTION public.quarentena_bloqueia_mutacao();
+CREATE TRIGGER auditorias_sem_truncate BEFORE TRUNCATE ON public.auditorias FOR EACH STATEMENT EXECUTE FUNCTION public.auditorias_append_only();
 
 
 --
 -- Name: auditorias auditorias_sem_update_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER auditorias_sem_update_delete BEFORE DELETE OR UPDATE ON public.auditorias FOR EACH ROW EXECUTE FUNCTION public.quarentena_bloqueia_mutacao();
+CREATE TRIGGER auditorias_sem_update_delete BEFORE DELETE OR UPDATE ON public.auditorias FOR EACH ROW EXECUTE FUNCTION public.auditorias_append_only();
 
 
 --
@@ -1194,13 +1207,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict Sz4RXBaohLjtsBikEYXELA6ppYZkqnvg2eIbO3DPO5AmyuClTrzMpK5wqA6wPCE
+\unrestrict dvuj4HmqoPiQvuwlGCMaJs1z1YX6ZUWf4ORk8OMXt0i6PPqdjA4pyvnZ7lc5Rj7
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict fFN03sSg94ZNQS9wlKvyTdKey1u0EofNCbp6BEJ0BzeZOF9tLHFHGxhUX1mDkiD
+\restrict kPaVybmQ30Jn1oK50IdBcGZ3LoOlKHA084BcW9tTbdIQLOPSCaKOzmtvFbA13K4
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -1234,6 +1247,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 10	2026_12_30_000007_registrar_encerramento	8
 11	2026_12_30_000008_registrar_confirmacoes	9
 12	2026_12_30_000009_registrar_delegacoes	10
+13	2026_12_31_000010_trilha_append_only	11
 \.
 
 
@@ -1241,11 +1255,11 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 12, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 13, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict fFN03sSg94ZNQS9wlKvyTdKey1u0EofNCbp6BEJ0BzeZOF9tLHFHGxhUX1mDkiD
+\unrestrict kPaVybmQ30Jn1oK50IdBcGZ3LoOlKHA084BcW9tTbdIQLOPSCaKOzmtvFbA13K4

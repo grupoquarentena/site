@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AutenticacaoController;
 use App\Http\Controllers\ConciliarMandatosController;
+use App\Http\Controllers\ConsultarTrilhaController;
 use App\Http\Controllers\DelegarCapacidadeController;
 use App\Http\Controllers\DesignarTitularController;
 use App\Http\Controllers\EncerrarMandatoController;
@@ -58,4 +59,7 @@ Route::middleware(['auth', 'usuario.ativo'])->group(function (): void {
     Route::get('/admin/delegacoes', [DelegarCapacidadeController::class, 'index'])->name('admin.delegacoes.index');
     Route::post('/admin/delegacoes', [DelegarCapacidadeController::class, 'store'])->name('admin.delegacoes.store');
     Route::post('/admin/delegacoes/{delegacao}/revogar', [DelegarCapacidadeController::class, 'revogar'])->name('admin.delegacoes.revogar');
+
+    Route::get('/admin/trilha', [ConsultarTrilhaController::class, 'index'])->name('admin.trilha.index');
+    Route::get('/admin/trilha/{auditoria}', [ConsultarTrilhaController::class, 'show'])->whereNumber('auditoria')->name('admin.trilha.show');
 });
