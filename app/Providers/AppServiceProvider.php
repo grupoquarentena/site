@@ -12,6 +12,7 @@ use App\Models\PermissaoUsuario;
 use App\Models\Pessoa;
 use App\Models\SessaoElevada;
 use App\Models\Usuario;
+use App\Policies\AgendaPolicy;
 use App\Policies\AuditoriaPolicy;
 use App\Policies\ConfiguracaoPolicy;
 use App\Policies\CustodiaPolicy;
@@ -52,6 +53,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Configuracao::class, ConfiguracaoPolicy::class);
         Gate::policy(SessaoElevada::class, SessaoElevadaPolicy::class);
         $this->app->singleton(ContextoElevacao::class);
+        Gate::define('agenda.viewAny', fn (Usuario $usuario): bool => app(AgendaPolicy::class)->viewAny($usuario));
+        Gate::define('agenda.manage', fn (Usuario $usuario): bool => app(AgendaPolicy::class)->manage($usuario));
         Gate::define('encerrar-mandato', [EncerramentoPolicy::class, 'encerrar']);
         Gate::define('manutencao', [ManutencaoPolicy::class, 'gerenciar']);
         Gate::define('custodia', [CustodiaPolicy::class, 'atuar']);

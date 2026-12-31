@@ -1,6 +1,7 @@
 <?php
 
 use App\Funcionalidades\Comunicacao\ManterConfiguracao;
+use App\Http\Controllers\AgendaController;
 use App\Http\Controllers\AutenticacaoController;
 use App\Http\Controllers\ConciliarMandatosController;
 use App\Http\Controllers\ConfiguracaoController;
@@ -82,4 +83,13 @@ Route::middleware(['auth', 'usuario.ativo'])->group(function (): void {
     Route::put('/admin/configuracao', [ConfiguracaoController::class, 'update'])->name('admin.configuracao.update');
     Route::post('/admin/configuracao/referencias', [ConfiguracaoController::class, 'storeReferencia'])->name('admin.configuracao.referencias.store');
     Route::post('/admin/configuracao/referencias/{referencia}/revogar', [ConfiguracaoController::class, 'revogarReferencia'])->whereNumber('referencia')->name('admin.configuracao.referencias.revogar');
+
+    Route::get('/admin/agenda', [AgendaController::class, 'index'])->name('admin.agenda.index');
+    Route::post('/admin/agenda/tipos', [AgendaController::class, 'storeTipo'])->name('admin.agenda.tipos.store');
+    Route::patch('/admin/agenda/tipos/{tipo}', [AgendaController::class, 'updateTipo'])->whereNumber('tipo')->name('admin.agenda.tipos.update');
+    Route::post('/admin/agenda/reunioes', [AgendaController::class, 'storeReuniao'])->name('admin.agenda.reunioes.store');
+    Route::patch('/admin/agenda/reunioes/{reuniao}', [AgendaController::class, 'updateReuniao'])->whereNumber('reuniao')->name('admin.agenda.reunioes.update');
+    Route::post('/admin/agenda/horarios', [AgendaController::class, 'storeHorario'])->name('admin.agenda.horarios.store');
+    Route::patch('/admin/agenda/horarios/{horario}', [AgendaController::class, 'updateHorario'])->whereNumber('horario')->name('admin.agenda.horarios.update');
+    Route::post('/admin/agenda/ocorrencias/{ocorrencia}/cancelar', [AgendaController::class, 'cancelarOcorrencia'])->whereNumber('ocorrencia')->name('admin.agenda.ocorrencias.cancelar');
 });

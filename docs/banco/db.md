@@ -98,6 +98,17 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | failed_jobs | payload | text | NO |
 | failed_jobs | exception | text | NO |
 | failed_jobs | failed_at | timestamp with time zone | NO |
+| horarios_reuniao | id | bigint | NO |
+| horarios_reuniao | reuniao_id | bigint | NO |
+| horarios_reuniao | encargo_id | bigint | NO |
+| horarios_reuniao | dia_semana | smallint | NO |
+| horarios_reuniao | inicio_local | time without time zone | NO |
+| horarios_reuniao | fim_local | time without time zone | NO |
+| horarios_reuniao | fuso | character varying | NO |
+| horarios_reuniao | ativo | boolean | NO |
+| horarios_reuniao | versao | bigint | NO |
+| horarios_reuniao | created_at | timestamp with time zone | YES |
+| horarios_reuniao | updated_at | timestamp with time zone | YES |
 | inicializacoes | id | bigint | NO |
 | inicializacoes | instalacao_id | character varying | NO |
 | inicializacoes | singleton | boolean | NO |
@@ -130,6 +141,20 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | migrations | id | integer | NO |
 | migrations | migration | character varying | NO |
 | migrations | batch | integer | NO |
+| ocorrencias_reuniao | id | bigint | NO |
+| ocorrencias_reuniao | horario_reuniao_id | bigint | NO |
+| ocorrencias_reuniao | reuniao_id | bigint | NO |
+| ocorrencias_reuniao | tipo_reuniao_id | bigint | NO |
+| ocorrencias_reuniao | origem | character varying | NO |
+| ocorrencias_reuniao | data_local | date | NO |
+| ocorrencias_reuniao | fuso | character varying | NO |
+| ocorrencias_reuniao | inicio_utc | timestamp with time zone | NO |
+| ocorrencias_reuniao | fim_utc | timestamp with time zone | NO |
+| ocorrencias_reuniao | estado | character varying | NO |
+| ocorrencias_reuniao | motivo_cancelamento | character varying | YES |
+| ocorrencias_reuniao | versao | bigint | NO |
+| ocorrencias_reuniao | created_at | timestamp with time zone | YES |
+| ocorrencias_reuniao | updated_at | timestamp with time zone | YES |
 | password_reset_tokens | email | character varying | NO |
 | password_reset_tokens | token | character varying | NO |
 | password_reset_tokens | created_at | timestamp with time zone | YES |
@@ -181,6 +206,16 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | regras_servico | autor_id | bigint | YES |
 | regras_servico | created_at | timestamp with time zone | YES |
 | regras_servico | updated_at | timestamp with time zone | YES |
+| reunioes | id | bigint | NO |
+| reunioes | tipo_padrao_id | bigint | NO |
+| reunioes | nome | character varying | NO |
+| reunioes | ativo | boolean | NO |
+| reunioes | zoom_url_publica | character varying | YES |
+| reunioes | zoom_id_publico | character varying | YES |
+| reunioes | orientacao_publica | character varying | YES |
+| reunioes | versao | bigint | NO |
+| reunioes | created_at | timestamp with time zone | YES |
+| reunioes | updated_at | timestamp with time zone | YES |
 | sessions | id | character varying | NO |
 | sessions | user_id | bigint | YES |
 | sessions | ip_address | character varying | YES |
@@ -205,6 +240,14 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | sessoes_elevadas | revisao | bigint | NO |
 | sessoes_elevadas | created_at | timestamp with time zone | YES |
 | sessoes_elevadas | updated_at | timestamp with time zone | YES |
+| tipos_reuniao | id | bigint | NO |
+| tipos_reuniao | nome | character varying | NO |
+| tipos_reuniao | formato | character varying | NO |
+| tipos_reuniao | elegibilidade | character varying | NO |
+| tipos_reuniao | ativo | boolean | NO |
+| tipos_reuniao | versao | bigint | NO |
+| tipos_reuniao | created_at | timestamp with time zone | YES |
+| tipos_reuniao | updated_at | timestamp with time zone | YES |
 | usuarios | id | bigint | NO |
 | usuarios | pessoa_id | bigint | NO |
 | usuarios | email | character varying | NO |
