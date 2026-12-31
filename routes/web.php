@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AutenticacaoController;
 use App\Http\Controllers\ConciliarMandatosController;
+use App\Http\Controllers\DelegarCapacidadeController;
 use App\Http\Controllers\DesignarTitularController;
 use App\Http\Controllers\EncerrarMandatoController;
 use App\Http\Controllers\GerirContaController;
@@ -53,4 +54,8 @@ Route::middleware(['auth', 'usuario.ativo'])->group(function (): void {
     Route::patch('/admin/manutencao/regras/{regra}', [ConciliarMandatosController::class, 'patchRegra'])->name('admin.manutencao.regras.update');
     Route::post('/admin/manutencao/{confirmacao}/cancelar', [ConciliarMandatosController::class, 'cancelar'])->name('admin.manutencao.cancelar');
     Route::post('/admin/manutencao/{confirmacao}/reprocessar', [ConciliarMandatosController::class, 'reprocessar'])->name('admin.manutencao.reprocessar');
+
+    Route::get('/admin/delegacoes', [DelegarCapacidadeController::class, 'index'])->name('admin.delegacoes.index');
+    Route::post('/admin/delegacoes', [DelegarCapacidadeController::class, 'store'])->name('admin.delegacoes.store');
+    Route::post('/admin/delegacoes/{delegacao}/revogar', [DelegarCapacidadeController::class, 'revogar'])->name('admin.delegacoes.revogar');
 });

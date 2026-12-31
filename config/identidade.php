@@ -19,6 +19,10 @@ return [
     /* Gate D3: criação de conta com credencial inicial só é liberada após decisão institucional. */
     'contas_habilitadas' => (bool) env('QUARENTENA_CONTAS_HABILITADAS', false),
 
+    /* Gate D6: delegações excepcionais só são concedidas após decisão institucional (allowlist positiva). */
+    'delegacoes_habilitadas' => (bool) env('QUARENTENA_DELEGACOES_HABILITADAS', false),
+    'delegacoes_permitidas_d6' => array_values(array_filter(array_map('trim', explode(',', (string) env('QUARENTENA_DELEGACOES_PERMITIDAS_D6', ''))), fn ($v) => $v !== '')),
+
     /* Gate D5: autoridades confirmadoras homologadas (lista de referências institucionais; vazio = nenhuma confirmação aceita). */
     'confirmadores_d5' => array_values(array_filter(array_map('trim', explode(',', (string) env('QUARENTENA_CONFIRMADORES_D5', ''))), fn ($v) => $v !== '')),
 

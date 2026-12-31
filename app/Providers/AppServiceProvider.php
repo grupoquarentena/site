@@ -5,8 +5,10 @@ namespace App\Providers;
 use App\Models\DesignacaoServico;
 use App\Models\Encargo;
 use App\Models\Inicializacao;
+use App\Models\PermissaoUsuario;
 use App\Models\Pessoa;
 use App\Models\Usuario;
+use App\Policies\DelegacaoPolicy;
 use App\Policies\DesignacaoServicoPolicy;
 use App\Policies\EncargoPolicy;
 use App\Policies\EncerramentoPolicy;
@@ -37,6 +39,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('redefinir-senha', [RecuperacaoPolicy::class, 'redefinir']);
         Gate::policy(Encargo::class, EncargoPolicy::class);
         Gate::policy(DesignacaoServico::class, DesignacaoServicoPolicy::class);
+        Gate::policy(PermissaoUsuario::class, DelegacaoPolicy::class);
         Gate::define('encerrar-mandato', [EncerramentoPolicy::class, 'encerrar']);
         Gate::define('manutencao', [ManutencaoPolicy::class, 'gerenciar']);
     }

@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict reBTJgmqpvQev2EcVeZET4lpelwv4fhphtv0I2m4054LdHOtDwOhdjBfjDMO8Ke
+\restrict Sz4RXBaohLjtsBikEYXELA6ppYZkqnvg2eIbO3DPO5AmyuClTrzMpK5wqA6wPCE
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -408,6 +408,82 @@ CREATE TABLE public.password_reset_tokens (
 
 
 --
+-- Name: permissoes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.permissoes (
+    id bigint NOT NULL,
+    chave character varying(80) NOT NULL,
+    descricao character varying(200) NOT NULL,
+    dominio character varying(60) NOT NULL,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone
+);
+
+
+--
+-- Name: permissoes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.permissoes_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: permissoes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.permissoes_id_seq OWNED BY public.permissoes.id;
+
+
+--
+-- Name: permissoes_usuario; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.permissoes_usuario (
+    id bigint NOT NULL,
+    usuario_id bigint NOT NULL,
+    permissao_id bigint NOT NULL,
+    concedida_por_usuario_id bigint NOT NULL,
+    escopo character varying(200) NOT NULL,
+    inicio timestamp(0) with time zone NOT NULL,
+    validade timestamp(0) with time zone NOT NULL,
+    motivo character varying(500) NOT NULL,
+    revogada_em timestamp(0) with time zone,
+    revogada_por_usuario_id bigint,
+    motivo_revogacao character varying(500),
+    revisao bigint DEFAULT '1'::bigint NOT NULL,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone,
+    CONSTRAINT permissoes_usuario_revisao_check CHECK ((revisao >= 1)),
+    CONSTRAINT permissoes_usuario_validade_check CHECK ((validade > inicio))
+);
+
+
+--
+-- Name: permissoes_usuario_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.permissoes_usuario_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: permissoes_usuario_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.permissoes_usuario_id_seq OWNED BY public.permissoes_usuario.id;
+
+
+--
 -- Name: pessoas; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -592,6 +668,20 @@ ALTER TABLE ONLY public.migrations ALTER COLUMN id SET DEFAULT nextval('public.m
 
 
 --
+-- Name: permissoes id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.permissoes ALTER COLUMN id SET DEFAULT nextval('public.permissoes_id_seq'::regclass);
+
+
+--
+-- Name: permissoes_usuario id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.permissoes_usuario ALTER COLUMN id SET DEFAULT nextval('public.permissoes_usuario_id_seq'::regclass);
+
+
+--
 -- Name: pessoas id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -765,6 +855,30 @@ ALTER TABLE ONLY public.password_reset_tokens
 
 
 --
+-- Name: permissoes permissoes_chave_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.permissoes
+    ADD CONSTRAINT permissoes_chave_unique UNIQUE (chave);
+
+
+--
+-- Name: permissoes permissoes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.permissoes
+    ADD CONSTRAINT permissoes_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: permissoes_usuario permissoes_usuario_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.permissoes_usuario
+    ADD CONSTRAINT permissoes_usuario_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: pessoas pessoas_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -867,6 +981,13 @@ CREATE INDEX designacoes_servico_pessoa_id_status_index ON public.designacoes_se
 --
 
 CREATE INDEX jobs_queue_index ON public.jobs USING btree (queue);
+
+
+--
+-- Name: permissoes_usuario_usuario_id_revogada_em_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX permissoes_usuario_usuario_id_revogada_em_index ON public.permissoes_usuario USING btree (usuario_id, revogada_em);
 
 
 --
@@ -1022,6 +1143,38 @@ ALTER TABLE ONLY public.inicializacoes
 
 
 --
+-- Name: permissoes_usuario permissoes_usuario_concedida_por_usuario_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.permissoes_usuario
+    ADD CONSTRAINT permissoes_usuario_concedida_por_usuario_id_foreign FOREIGN KEY (concedida_por_usuario_id) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: permissoes_usuario permissoes_usuario_permissao_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.permissoes_usuario
+    ADD CONSTRAINT permissoes_usuario_permissao_id_foreign FOREIGN KEY (permissao_id) REFERENCES public.permissoes(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: permissoes_usuario permissoes_usuario_revogada_por_usuario_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.permissoes_usuario
+    ADD CONSTRAINT permissoes_usuario_revogada_por_usuario_id_foreign FOREIGN KEY (revogada_por_usuario_id) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: permissoes_usuario permissoes_usuario_usuario_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.permissoes_usuario
+    ADD CONSTRAINT permissoes_usuario_usuario_id_foreign FOREIGN KEY (usuario_id) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: regras_servico regras_servico_autor_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1041,13 +1194,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict reBTJgmqpvQev2EcVeZET4lpelwv4fhphtv0I2m4054LdHOtDwOhdjBfjDMO8Ke
+\unrestrict Sz4RXBaohLjtsBikEYXELA6ppYZkqnvg2eIbO3DPO5AmyuClTrzMpK5wqA6wPCE
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict siqdxtggyt8pV89j2qiR9Euj1ktHjoeLcEuBOVECzwBUnGeWm7ktm4TXhu2zWcZ
+\restrict fFN03sSg94ZNQS9wlKvyTdKey1u0EofNCbp6BEJ0BzeZOF9tLHFHGxhUX1mDkiD
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -1080,6 +1233,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 9	2026_12_30_000006_encerramento_efetivo_designacoes	7
 10	2026_12_30_000007_registrar_encerramento	8
 11	2026_12_30_000008_registrar_confirmacoes	9
+12	2026_12_30_000009_registrar_delegacoes	10
 \.
 
 
@@ -1087,11 +1241,11 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 11, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 12, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict siqdxtggyt8pV89j2qiR9Euj1ktHjoeLcEuBOVECzwBUnGeWm7ktm4TXhu2zWcZ
+\unrestrict fFN03sSg94ZNQS9wlKvyTdKey1u0EofNCbp6BEJ0BzeZOF9tLHFHGxhUX1mDkiD

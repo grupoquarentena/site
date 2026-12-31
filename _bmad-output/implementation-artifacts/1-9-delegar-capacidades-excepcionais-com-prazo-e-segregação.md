@@ -2,9 +2,9 @@
 title: 'Delegar capacidades excepcionais com prazo e segregação'
 type: 'feature'
 created: '2026-12-30'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: []
 ---
 
@@ -89,11 +89,26 @@ Matriz principal — RF-ACESSO-008 AC-01–06 · RF-ACESSO-011 AC-03–05 · RF-
 
 ## Implementation Notes
 
+- Migration `2026_12_30_000009_registrar_delegacoes`: catálogo fechado `permissoes(chave única, descricao, dominio)` com apenas capacidades existentes (`gestao_pessoas`, `gestao_contas`, `gestao_encargos`, `gestao_designacoes`) e `permissoes_usuario(usuario_id → usuarios, permissao_id, concedida_por_usuario_id, escopo, inicio, validade, motivo, revogada_em, revogada_por_usuario_id, motivo_revogacao, revisao)` com CHECKs `validade > inicio` e `revisao >= 1` no PostgreSQL. Titular é sempre a **conta pessoal** (`usuario`), nunca a pessoa isolada.
+- `DelegarCapacidade`: gate **D6** (`identidade.delegacoes_habilitadas` default **false** → 503; allowlist positiva `identidade.delegacoes_permitidas_d6` default vazia → nenhuma capacidade homologada); barreiras ordinárias estáticas (`kit_ingresso`, `tesouraria`, `root` nunca delegáveis, nem via payload); capacidades fora do catálogo/allowlist negadas; **concessor precisa deter a capacidade** (não delega exclusividade de outro encargo); **autodelegação negada**; destinatário exige conta pessoal ativa + pessoa ativa; escopo, motivo, ciência e datas civis D2 obrigatórios (`inicio` 00:00 America/Bahia inclusivo, `validade` limite exclusivo do dia seguinte); `revogar` grava instante/autor/motivo sob lock, preserva histórico (`revisao` incrementa) e conceder novamente é novo registro legítimo.
+- `Capacidades::podePorDelegacao` integrada a `Capacidades::pode` (e esta às Policies de gestão: pessoas, contas, encargos, designações, encerramento, manutenção, recuperação): exige flag D6 + allowlist, conta/pessoa ativa, período vigente sem scheduler, delegação não revogada, chave do catálogo e **concedente ainda CG/SG vigente** (regra conservadora enquanto D6 não define herança); outras fontes legítimas (encargo) são preservadas; revogar uma delegação não desativa login pessoal.
+- `/admin/delegacoes` (GET/POST/POST `/{delegacao}/revogar`) com CSRF, `papel`/`poderes` proibidos, `DelegacaoPolicy` (CG/SG vigente) e negativa sanitizada `delegacao.acesso.negado`; view com aviso de D6 pendente, formulário (só com D6 habilitado), listagem com situação derivada (vigente/futura/expirada/revogada), motivo redigido e controles protegidos no backend; link no painel.
+- `Arquitetura.md` harmonizado (§6.1/§6.4 — titular `usuario`, campos obrigatórios do fluxo positivo, invariantes de delegação).
+
 ## Spec Change Log
+
+- D6 permanece aberto: por padrão nada é delegável (flag false e allowlist vazia). A implementação adota regras conservadoras até a decisão: concedente deve deter a capacidade, concedente precisa continuar CG/SG vigente, sem subdelegação, sem autodelegação e com barreiras estáticas para tesouraria/kit/root.
+- A capacidade concedida vale pela via `Capacidades::pode` e Policies de leitura/gestão; fluxos de escrita que revalidam CG/SG sob lock (`travarEConfirmarVigencia`) permanecem exigindo encargo — escopo de escrita delegada depende de homologação D6.
 
 ## Review Triage Log
 
+- (preenchido após QA/revisão independentes)
+
 ## Verification
+
+- `./scripts/testar.sh` — 159 testes PASS (874 assertions), Pint/PHPStan PASS, exit 0.
+- `./scripts/testar.sh --postgres` — 159 testes PASS (959 assertions) em schema direct e snapshot, exit 0.
+- `./scripts/banco-atualizar.sh` após `artisan migrate --force` — snapshot e catálogo regenerados; `git diff --check` ok.
 
 **Commands:**
 - `./scripts/banco-atualizar.sh` -- saída zero, snapshot e catálogo reproduzíveis no PostgreSQL migrado, sem dados de negócio.
