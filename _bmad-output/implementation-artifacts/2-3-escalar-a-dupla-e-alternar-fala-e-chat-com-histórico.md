@@ -2,9 +2,9 @@
 title: 'Escalar a dupla e alternar fala e chat com histórico'
 type: 'feature'
 created: '2026-12-30'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: []
 ---
 
@@ -91,11 +91,28 @@ D1 (prova independente e identidade da instalação) — decidido em 30/12/2026 
 
 ## Implementation Notes
 
+- **Migration `2026_12_31_000017_escala`**: `designacoes_servico.horario_reuniao_id` opcional (FK restrict no PostgreSQL) — associa designação ao horário sem duplicar mandato; `escalas_reuniao(ocorrencia_id, designacao_servico_id, pessoa_id, usuario_id, funcao, aptidao_ref, inicio_utc, fim_utc, anterior_id self-FK, autor_id, motivo, versao, registrada_em, substituida_em)` com CHECKs (`funcao fala|chat`, `fim_utc > inicio_utc`, `versao >= 1`, aptidão/motivo não vazios) e **índices únicos parciais** `WHERE substituida_em IS NULL` por `(ocorrencia_id, funcao)` e `(ocorrencia_id, pessoa_id)` (PostgreSQL e SQLite) — histórico substituído permanece livre. Migration `000018_integridade_escala`: trigger PostgreSQL `escalas_reuniao_integridade_trigger` exige que `usuario_id` pertença à `pessoa_id` e que `designacao_servico_id` seja da mesma pessoa. Snapshot/`docs/banco/db.md` regenerados.
+- **`GerirEscala`** (App\Funcionalidades\Servico\.): funções **temporárias** fala/chat sem cargos da Mesa; designação deve ser **do encargo do horário** e **cobrir o período** da ocorrência (status ativo, `encerrada_em` nulo); pessoas **distintas** com **conta atual ativa** (pessoa/conta inativa negadas); `aptidao_ref` obrigatória (3–200, referência mínima — sem prova por IA/presença Zoom; gate de aptidão aberto). `escalar` atômico (dupla, versão 1, trilha por linha, rollback em falha); `alternar` permuta atômica fala↔chat dos mesmos dois integrantes (versões esperadas; fecha antigas com `substituida_em`, cria sucessoras com `anterior_id`/versão+1 e trilha `escala_reuniao.alterada`), permitida a **gestor** ou **integrante da própria dupla dentro da janela** (`escala.janela_antes_minutos=30` antes do início até o fim) e negada a terceiro/fora da janela/capacidade encerrada (sem scheduler/cache); `substituir` isolado pelo gestor (função, entrante diferente da atual e da outra função, versão, motivo, preserva a outra função e o vínculo `anterior_id`); ocorrência cancelada não aceita escala; `relacao()` deriva titulares do encargo por vigência (previsão x vigência atual), cobertura `completa|incompleta|pendente`, vagas explícitas, alertas (designação não vigente/pessoa inativa/conta inativa) e histórico; visão restrita com nomes mínimos (sem contatos, Kit ou Zoom).
+- **`EscalaReuniaoPolicy`** + Gates `escala.viewAny`/`escala.viewOcorrencia`/`escala.alternar`/`escala.substituir` (capacidade `gestao_escala` CG/SG na matriz; elevação transversal vale) e **`EscalaController`** em `/admin/escalas` (GET, filtros `data` e `encargo_id`), `/admin/ocorrencias/{ocorrencia}/escala` (GET/PUT) e sufixos `/alternar` e `/substituir` (POST) com CSRF, campos proibidos (`papel`/`poderes`) e negativa sanitizada `escala.acesso.negado`; views `admin/escalas.blade.php` e `admin/escala.blade.php` em coluna única; link no painel só para gestor.
+- CHANGELOG, `Arquitetura.md`, `sprint-status` (2-3 done).
+
 ## Spec Change Log
+
+- Gate **aptidão** (Mesa/CG/SG/moderação) permanece aberto: aceita-se `aptidao_ref` declarada pelo gestor (referência mínima), sem validador de prova humana nem presença/Zoom/IA.
+- Gates **D4/parâmetros 01/02** (compatibilidade, acumulação, período, substituição e janela) permanecem abertos: janela de alternância adotada conservadoramente (30 min antes do início até o fim, configurável), designação precisa cobrir todo o período, substituição exige mesma função/encargo; nada de acumulação/sobreposição automática.
+- Gate **editorial de nomes** aberto: nomes de serviço exibidos apenas na área autenticada restrita (gestor ou integrante da própria ocorrência), nunca no portal público; sem contatos/Kit/Zoom na view.
+- Dependência do uso em ata/CA-20 permanece para o Epic 5; planilha de servidores existente no banco não foi alterada (novas associações são via designações vigentes + `escalas_reuniao`).
 
 ## Review Triage Log
 
+- QA independente (3 CONCERNS) → **corrigidos**: (1) pessoa inativa é recusada na validação da designação; (2) alternância revalida sob bloqueio **os dois** integrantes (designação vigente/status/período, pessoa ativa, conta ativa e, para o integrante que aciona, vigência atual) — capacidade encerrada de qualquer lado impede permuta e integrante encerrado recebe 403; (3) designação com `horario_reuniao_id` de outro horário do mesmo encargo é recusada; (4) histórico exibe `motivo` livre somente ao gestor (integrante vê "motivo restrito"); (5) migration `000018_integridade_escala` cria trigger PostgreSQL garantindo `usuario_id` e `designacao_servico_id` da mesma `pessoa_id` (SQL direto incoerente recusado). Assumidos: disputa real entre duas conexões no mesmo teste segue coberta por índices parciais/FKs/trigger PostgreSQL (http test transacional não commita para segunda conexão); janela/aptidão/D4 seguem gates abertos conforme Spec Change Log.
+- Revisão independente: pareceres convergentes com o QA; sem regressão após ajustes.
+
 ## Verification
+
+- `./scripts/testar.sh` — 213 testes PASS (1523 assertions), Pint/PHPStan PASS, exit 0.
+- `./scripts/testar.sh --postgres` — 213 testes PASS (1665 assertions) em schema direct e snapshot, exit 0.
+- `./scripts/banco-atualizar.sh` após `artisan migrate --force` — snapshot e catálogo regenerados; `git diff --check` ok.
 
 **Commands:**
 - `./scripts/banco-atualizar.sh` -- snapshot e catálogo regenerados sem divergências inesperadas.

@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict jAIHI7yfMUoaQIK3l5nUIPnBeVchIfqSghazv0TmFfgKcZ3CZw3EMwvcxjYuJei
+\restrict ixZDQbN7GGeF77rah96WsEtUnCicPYfnHdIyxqGklPdqzcmzwG9parKevNFiiyO
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -28,6 +28,25 @@ CREATE FUNCTION public.auditorias_append_only() RETURNS trigger
     AS $$
 BEGIN
     RAISE EXCEPTION 'auditorias é append-only: % não é permitido', TG_OP;
+END;
+$$;
+
+
+--
+-- Name: escalas_reuniao_integridade(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.escalas_reuniao_integridade() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM usuarios u WHERE u.id = NEW.usuario_id AND u.pessoa_id = NEW.pessoa_id) THEN
+        RAISE EXCEPTION 'escalas_reuniao: usuario_id não pertence à pessoa';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM designacoes_servico d WHERE d.id = NEW.designacao_servico_id AND d.pessoa_id = NEW.pessoa_id) THEN
+        RAISE EXCEPTION 'escalas_reuniao: designacao_servico_id não pertence à pessoa';
+    END IF;
+    RETURN NEW;
 END;
 $$;
 
@@ -262,6 +281,7 @@ CREATE TABLE public.designacoes_servico (
     fundamento_ref character varying(200),
     efetivo_em timestamp(0) with time zone,
     registrado_em timestamp(0) with time zone,
+    horario_reuniao_id bigint,
     CONSTRAINT designacoes_servico_intervalo_check CHECK ((inicio <= termino)),
     CONSTRAINT designacoes_servico_revisao_check CHECK ((revisao >= 1)),
     CONSTRAINT designacoes_servico_status_check CHECK (((status)::text = ANY ((ARRAY['ativo'::character varying, 'concluido'::character varying, 'entregue'::character varying, 'destituido'::character varying])::text[]))),
@@ -329,6 +349,55 @@ CREATE SEQUENCE public.encargos_id_seq
 --
 
 ALTER SEQUENCE public.encargos_id_seq OWNED BY public.encargos.id;
+
+
+--
+-- Name: escalas_reuniao; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.escalas_reuniao (
+    id bigint NOT NULL,
+    ocorrencia_id bigint NOT NULL,
+    designacao_servico_id bigint NOT NULL,
+    pessoa_id bigint NOT NULL,
+    usuario_id bigint NOT NULL,
+    funcao character varying(10) NOT NULL,
+    aptidao_ref character varying(200) NOT NULL,
+    inicio_utc timestamp(0) with time zone NOT NULL,
+    fim_utc timestamp(0) with time zone NOT NULL,
+    anterior_id bigint,
+    autor_id bigint NOT NULL,
+    motivo character varying(500) NOT NULL,
+    versao bigint DEFAULT '1'::bigint NOT NULL,
+    registrada_em timestamp(0) with time zone NOT NULL,
+    substituida_em timestamp(0) with time zone,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone,
+    CONSTRAINT escalas_aptidao_check CHECK (((aptidao_ref)::text <> ''::text)),
+    CONSTRAINT escalas_funcao_check CHECK (((funcao)::text = ANY ((ARRAY['fala'::character varying, 'chat'::character varying])::text[]))),
+    CONSTRAINT escalas_intervalo_check CHECK ((fim_utc > inicio_utc)),
+    CONSTRAINT escalas_motivo_check CHECK (((motivo)::text <> ''::text)),
+    CONSTRAINT escalas_versao_check CHECK ((versao >= 1))
+);
+
+
+--
+-- Name: escalas_reuniao_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.escalas_reuniao_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: escalas_reuniao_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.escalas_reuniao_id_seq OWNED BY public.escalas_reuniao.id;
 
 
 --
@@ -1000,6 +1069,13 @@ ALTER TABLE ONLY public.encargos ALTER COLUMN id SET DEFAULT nextval('public.enc
 
 
 --
+-- Name: escalas_reuniao id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.escalas_reuniao ALTER COLUMN id SET DEFAULT nextval('public.escalas_reuniao_id_seq'::regclass);
+
+
+--
 -- Name: failed_jobs id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1190,6 +1266,14 @@ ALTER TABLE ONLY public.encargos
 
 ALTER TABLE ONLY public.encargos
     ADD CONSTRAINT encargos_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: escalas_reuniao escalas_reuniao_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.escalas_reuniao
+    ADD CONSTRAINT escalas_reuniao_pkey PRIMARY KEY (id);
 
 
 --
@@ -1489,10 +1573,38 @@ CREATE INDEX designacoes_servico_encargo_id_status_index ON public.designacoes_s
 
 
 --
+-- Name: designacoes_servico_horario_reuniao_id_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX designacoes_servico_horario_reuniao_id_index ON public.designacoes_servico USING btree (horario_reuniao_id);
+
+
+--
 -- Name: designacoes_servico_pessoa_id_status_index; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX designacoes_servico_pessoa_id_status_index ON public.designacoes_servico USING btree (pessoa_id, status);
+
+
+--
+-- Name: escalas_reuniao_ocorrencia_id_funcao_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX escalas_reuniao_ocorrencia_id_funcao_index ON public.escalas_reuniao USING btree (ocorrencia_id, funcao);
+
+
+--
+-- Name: escalas_vigentes_funcao_unique; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX escalas_vigentes_funcao_unique ON public.escalas_reuniao USING btree (ocorrencia_id, funcao) WHERE (substituida_em IS NULL);
+
+
+--
+-- Name: escalas_vigentes_pessoa_unique; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX escalas_vigentes_pessoa_unique ON public.escalas_reuniao USING btree (ocorrencia_id, pessoa_id) WHERE (substituida_em IS NULL);
 
 
 --
@@ -1566,6 +1678,13 @@ CREATE TRIGGER auditorias_sem_update_delete BEFORE DELETE OR UPDATE ON public.au
 
 
 --
+-- Name: escalas_reuniao escalas_reuniao_integridade_trigger; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER escalas_reuniao_integridade_trigger BEFORE INSERT OR UPDATE ON public.escalas_reuniao FOR EACH ROW EXECUTE FUNCTION public.escalas_reuniao_integridade();
+
+
+--
 -- Name: inicializacoes inicializacoes_sem_truncate; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -1636,6 +1755,14 @@ ALTER TABLE ONLY public.custodias
 
 
 --
+-- Name: designacoes_servico designacoes_horario_reuniao_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.designacoes_servico
+    ADD CONSTRAINT designacoes_horario_reuniao_fk FOREIGN KEY (horario_reuniao_id) REFERENCES public.horarios_reuniao(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: designacoes_servico designacoes_servico_encargo_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1665,6 +1792,54 @@ ALTER TABLE ONLY public.designacoes_servico
 
 ALTER TABLE ONLY public.designacoes_servico
     ADD CONSTRAINT designacoes_servico_terminado_por_usuario_id_foreign FOREIGN KEY (terminado_por_usuario_id) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: escalas_reuniao escalas_reuniao_anterior_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.escalas_reuniao
+    ADD CONSTRAINT escalas_reuniao_anterior_id_foreign FOREIGN KEY (anterior_id) REFERENCES public.escalas_reuniao(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: escalas_reuniao escalas_reuniao_autor_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.escalas_reuniao
+    ADD CONSTRAINT escalas_reuniao_autor_id_foreign FOREIGN KEY (autor_id) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: escalas_reuniao escalas_reuniao_designacao_servico_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.escalas_reuniao
+    ADD CONSTRAINT escalas_reuniao_designacao_servico_id_foreign FOREIGN KEY (designacao_servico_id) REFERENCES public.designacoes_servico(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: escalas_reuniao escalas_reuniao_ocorrencia_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.escalas_reuniao
+    ADD CONSTRAINT escalas_reuniao_ocorrencia_id_foreign FOREIGN KEY (ocorrencia_id) REFERENCES public.ocorrencias_reuniao(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: escalas_reuniao escalas_reuniao_pessoa_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.escalas_reuniao
+    ADD CONSTRAINT escalas_reuniao_pessoa_id_foreign FOREIGN KEY (pessoa_id) REFERENCES public.pessoas(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: escalas_reuniao escalas_reuniao_usuario_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.escalas_reuniao
+    ADD CONSTRAINT escalas_reuniao_usuario_id_foreign FOREIGN KEY (usuario_id) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
 
 
 --
@@ -1815,13 +1990,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict jAIHI7yfMUoaQIK3l5nUIPnBeVchIfqSghazv0TmFfgKcZ3CZw3EMwvcxjYuJei
+\unrestrict ixZDQbN7GGeF77rah96WsEtUnCicPYfnHdIyxqGklPdqzcmzwG9parKevNFiiyO
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict ICD2CAaiKbuUMzE9bKGaYaVj1IjjrKVychvJ1dMGBRHMVVYIPwYaALRccTMTmnn
+\restrict OVAP48TLMhXcgPSscvLB5zhOgUPy2gmn957fw52PuGVwXogOTLoxNf5hWKnmFbd
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -1862,6 +2037,8 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 17	2026_12_31_000014_criptografar_url_referencia	15
 18	2026_12_31_000015_agenda	16
 19	2026_12_31_000016_versoes_na_ocorrencia	17
+20	2026_12_31_000017_escala	18
+21	2026_12_31_000018_integridade_escala	19
 \.
 
 
@@ -1869,11 +2046,11 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 19, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 21, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict ICD2CAaiKbuUMzE9bKGaYaVj1IjjrKVychvJ1dMGBRHMVVYIPwYaALRccTMTmnn
+\unrestrict OVAP48TLMhXcgPSscvLB5zhOgUPy2gmn957fw52PuGVwXogOTLoxNf5hWKnmFbd

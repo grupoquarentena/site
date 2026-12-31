@@ -10,6 +10,7 @@ use App\Http\Controllers\DelegarCapacidadeController;
 use App\Http\Controllers\DesignarTitularController;
 use App\Http\Controllers\ElevarSessaoController;
 use App\Http\Controllers\EncerrarMandatoController;
+use App\Http\Controllers\EscalaController;
 use App\Http\Controllers\GerirContaController;
 use App\Http\Controllers\ManterEncargoController;
 use App\Http\Controllers\ManterPessoaController;
@@ -92,4 +93,10 @@ Route::middleware(['auth', 'usuario.ativo'])->group(function (): void {
     Route::post('/admin/agenda/horarios', [AgendaController::class, 'storeHorario'])->name('admin.agenda.horarios.store');
     Route::patch('/admin/agenda/horarios/{horario}', [AgendaController::class, 'updateHorario'])->whereNumber('horario')->name('admin.agenda.horarios.update');
     Route::post('/admin/agenda/ocorrencias/{ocorrencia}/cancelar', [AgendaController::class, 'cancelarOcorrencia'])->whereNumber('ocorrencia')->name('admin.agenda.ocorrencias.cancelar');
+
+    Route::get('/admin/escalas', [EscalaController::class, 'index'])->name('admin.escalas.index');
+    Route::get('/admin/ocorrencias/{ocorrencia}/escala', [EscalaController::class, 'show'])->whereNumber('ocorrencia')->name('admin.escalas.show');
+    Route::put('/admin/ocorrencias/{ocorrencia}/escala', [EscalaController::class, 'atualizar'])->whereNumber('ocorrencia')->name('admin.escalas.atualizar');
+    Route::post('/admin/ocorrencias/{ocorrencia}/escala/alternar', [EscalaController::class, 'alternar'])->whereNumber('ocorrencia')->name('admin.escalas.alternar');
+    Route::post('/admin/ocorrencias/{ocorrencia}/escala/substituir', [EscalaController::class, 'substituir'])->whereNumber('ocorrencia')->name('admin.escalas.substituir');
 });

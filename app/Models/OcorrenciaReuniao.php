@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Casts\InstanteUtc;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class OcorrenciaReuniao extends Model
 {
@@ -42,5 +43,11 @@ class OcorrenciaReuniao extends Model
     public function tipo(): BelongsTo
     {
         return $this->belongsTo(TipoReuniao::class, 'tipo_reuniao_id');
+    }
+
+    /** @return HasMany<EscalaReuniao, $this> */
+    public function escalas(): HasMany
+    {
+        return $this->hasMany(EscalaReuniao::class, 'ocorrencia_id');
     }
 }
