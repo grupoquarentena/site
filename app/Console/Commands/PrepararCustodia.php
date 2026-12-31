@@ -83,6 +83,7 @@ class PrepararCustodia extends Command
 
         $confirmou = $this->confirm('Confirma a operação de custódia (D7)?', false);
         if (! $confirmou) {
+            $this->registrarNegacao($auditoria, $usuario);
             $this->error('Operação cancelada pelo operador.');
 
             return self::FAILURE;
@@ -118,8 +119,14 @@ class PrepararCustodia extends Command
             $this->error('Operador sem autoridade de custódia (D7); operação negada.');
 
             return self::FAILURE;
-        } catch (Throwable $e) {
+        } catch (\InvalidArgumentException $e) {
+            $this->registrarNegacao($auditoria, $usuario);
             $this->error('Operação de custódia recusada: '.$e->getMessage());
+
+            return self::FAILURE;
+        } catch (Throwable) {
+            $this->registrarNegacao($auditoria, $usuario);
+            $this->error('Operação de custódia recusada (falha interna); nada foi habilitado.');
 
             return self::FAILURE;
         }

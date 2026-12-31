@@ -40,6 +40,12 @@ class PrepararCustodia
         if (! (bool) config('identidade.custodia_ensaio_recuperacao_ok', false)) {
             $pendencias[] = 'Ensaio de recuperação não demonstrado.';
         }
+        if ((int) config('identidade.custodia_ttl_horas', 0) <= 0) {
+            $pendencias[] = 'TTL máximo de elevação/contingência não definido (D7).';
+        }
+        if ((int) config('identidade.custodia_inatividade_dias', 0) <= 0) {
+            $pendencias[] = 'Prazo de inatividade não definido (D7).';
+        }
 
         return ['habilitada' => $pendencias === [], 'pendencias' => $pendencias];
     }
@@ -112,6 +118,9 @@ class PrepararCustodia
             if ((int) $custodia->usuario_id !== (int) $ator->getKey()) {
                 throw new \InvalidArgumentException('Somente o custodiente pessoal da própria custódia pode rotacioná-la.');
             }
+            if (hash_equals((string) $custodia->verificador, $this->fatores->hash($novoFator))) {
+                throw new \InvalidArgumentException('Novo fator deve ser distinto do fator atual (reutilização rejeitada).');
+            }
             $antes = $this->redigir($custodia);
             $custodia->versao = (int) $custodia->versao + 1;
             $custodia->verificador = $this->fatores->hash($novoFator);
@@ -162,6 +171,9 @@ class PrepararCustodia
             }
             if ((int) $custodia->usuario_id !== (int) $ator->getKey() || $custodia->instalacao_id !== $instalacao) {
                 throw new \InvalidArgumentException('Custódia não pertence a esta instalação/operador.');
+            }
+            if (hash_equals((string) $custodia->verificador, $this->fatores->hash($novoFator))) {
+                throw new \InvalidArgumentException('Novo fator deve ser distinto do material comprometido (reutilização rejeitada).');
             }
             $antes = $this->redigir($custodia);
             $custodia->estado = 'revogada';
@@ -214,6 +226,15 @@ class PrepararCustodia
         $politica = trim((string) config('identidade.custodia_politica_versao', ''));
         if ($politica === '') {
             throw new CustodiaIndisponivelException('Política D7 (versão) não homologada; custódia indisponível.');
+        }
+        if (trim((string) config('identidade.custodia_prova_recuperacao_hash', '')) === '') {
+            throw new CustodiaIndisponivelException('Prova independente de recuperação não homologada (D7); custódia indisponível.');
+        }
+        if (! (bool) config('identidade.custodia_ensaio_recuperacao_ok', false)) {
+            throw new CustodiaIndisponivelException('Ensaio de recuperação não demonstrado (D7); custódia indisponível.');
+        }
+        if ((int) config('identidade.custodia_ttl_horas', 0) <= 0 || (int) config('identidade.custodia_inatividade_dias', 0) <= 0) {
+            throw new CustodiaIndisponivelException('TTL/inatividade não definidos (D7); custódia indisponível.');
         }
 
         return $politica;

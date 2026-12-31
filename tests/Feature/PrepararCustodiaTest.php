@@ -61,6 +61,8 @@ class PrepararCustodiaTest extends TestCase
             'identidade.custodia_metodos_mfa' => ['totp_sintetico'],
             'identidade.custodia_prova_recuperacao_hash' => app(VerificarFatores::class)->hash('PROVA-INDEPENDENTE-1'),
             'identidade.custodia_ensaio_recuperacao_ok' => true,
+            'identidade.custodia_ttl_horas' => 12,
+            'identidade.custodia_inatividade_dias' => 30,
         ], $extra));
     }
 
@@ -70,6 +72,7 @@ class PrepararCustodiaTest extends TestCase
         $prontidao = $servico->prontidao();
         $this->assertFalse($prontidao['habilitada']);
         $this->assertStringContainsString('D7 pendente', implode(' ', $prontidao['pendencias']));
+        $this->assertStringContainsString('TTL', implode(' ', $prontidao['pendencias']));
 
         $this->artisan('contingencia:preparar', ['--acao' => 'prontidao'])
             ->expectsOutputToContain('Contingência habilitada: não')
@@ -193,6 +196,13 @@ class PrepararCustodiaTest extends TestCase
         $this->assertFalse($servico->verificarFator($rotacionada, 'FATOR-1'));
         $this->assertTrue($servico->verificarFator($rotacionada, 'FATOR-2'));
 
+        try {
+            $servico->rotacionar($custodia->id, $usuario, 'FATOR-2', 'Reutilização', true);
+            $this->fail('Fator reutilizado deveria ser rejeitado.');
+        } catch (\InvalidArgumentException) {
+            $this->addToAssertionCount(1);
+        }
+
         $audit = Auditoria::query()->where('acao', 'custodia.rotacionada')->firstOrFail();
         $this->assertStringNotContainsString('FATOR-2', json_encode($audit->depois_redigido));
         $this->assertSame(1, $audit->antes_redigido['versao'] ?? null);
@@ -292,6 +302,31 @@ class PrepararCustodiaTest extends TestCase
         $this->assertSame(1, $custodia->versao);
         $this->assertTrue($servico->verificarFator($custodia, 'F1'));
         $this->assertFalse($servico->verificarFator($custodia, 'F2'));
+
+        // Rollback da recuperação quando a trilha falha: custódia ativa permanece íntegra (sem duplicar nova).
+        $this->app->bind(RegistrarAuditoria::class, fn () => new class extends RegistrarAuditoria
+        {
+            public function registrar(array $dados): Auditoria
+            {
+                if (($dados['acao'] ?? null) === 'custodia.recuperada') {
+                    throw new \RuntimeException('falha simulada de trilha');
+                }
+
+                return parent::registrar($dados);
+            }
+        });
+        try {
+            app(PrepararCustodia::class)->recuperar($custodia->id, $usuario, 'PROVA-INDEPENDENTE-1', 'F3', 'Recuperação', true);
+            $this->fail('Falha de trilha deveria reverter a recuperação.');
+        } catch (\RuntimeException) {
+            $this->addToAssertionCount(1);
+        }
+        $this->app->bind(RegistrarAuditoria::class, fn () => $original);
+        $custodia->refresh();
+        $this->assertSame('ativa', $custodia->estado);
+        $this->assertSame(1, $custodia->versao);
+        $this->assertSame(1, Custodia::query()->count());
+        $this->assertTrue(app(PrepararCustodia::class)->verificarFator($custodia, 'F1'));
     }
 
     public function test_instalacao_sem_evidencia_valida_nega_e_nao_ha_rotas_novas(): void

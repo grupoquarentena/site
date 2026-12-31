@@ -26,6 +26,8 @@ return [
     'custodia_metodos_mfa' => ['totp_sintetico'],
     'custodia_prova_recuperacao_hash' => env('QUARENTENA_CUSTODIA_PROVA_RECUPERACAO_HASH', ''),
     'custodia_ensaio_recuperacao_ok' => (bool) env('QUARENTENA_CUSTODIA_ENSAIO_OK', false),
+    'custodia_ttl_horas' => (int) env('QUARENTENA_CUSTODIA_TTL_HORAS', 0),
+    'custodia_inatividade_dias' => (int) env('QUARENTENA_CUSTODIA_INATIVIDADE_DIAS', 0),
 
     /* Gate D6: delegações excepcionais só são concedidas após decisão institucional (allowlist positiva). */
     'delegacoes_habilitadas' => (bool) env('QUARENTENA_DELEGACOES_HABILITADAS', false),

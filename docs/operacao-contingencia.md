@@ -10,6 +10,7 @@ Procedimento protegido (somente CLI controlado; nenhuma rota web). **Nenhum segr
 - Método de fator homologado (`QUARENTENA_CUSTODIA_METODOS`; padrão `totp_sintetico`).
 - Prova independente de recuperação homologada (hash em `QUARENTENA_CUSTODIA_PROVA_RECUPERACAO_HASH`).
 - Ensaio de recuperação demonstrado (`QUARENTENA_CUSTODIA_ENSAIO_OK=true`).
+- TTL e inatividade definidos (`QUARENTENA_CUSTODIA_TTL_HORAS` > 0 e `QUARENTENA_CUSTODIA_INATIVIDADE_DIAS` > 0).
 
 ## Comandos
 

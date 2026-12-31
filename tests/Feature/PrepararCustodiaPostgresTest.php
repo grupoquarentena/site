@@ -51,6 +51,8 @@ class PrepararCustodiaPostgresTest extends TestCase
             'identidade.custodia_metodos_mfa' => ['totp_sintetico'],
             'identidade.custodia_prova_recuperacao_hash' => app(VerificarFatores::class)->hash('PROVA-PG-1'),
             'identidade.custodia_ensaio_recuperacao_ok' => true,
+            'identidade.custodia_ttl_horas' => 12,
+            'identidade.custodia_inatividade_dias' => 30,
         ]);
 
         return $u;
