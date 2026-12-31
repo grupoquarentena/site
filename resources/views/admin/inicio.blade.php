@@ -8,6 +8,9 @@
     @can('viewAny', App\Models\Pessoa::class)
         <p><a href="{{ route('admin.pessoas.index') }}">Pessoas</a> — buscar, cadastrar e manter pessoas sem criar logins desnecessários.</p>
     @endcan
+    @can('viewAny', App\Models\Configuracao::class)
+        <p><a href="{{ route('admin.configuracao.index') }}">Configuração institucional</a> — textos oficiais e referências públicas versionadas.</p>
+    @endcan
     @can('viewAny', App\Models\SessaoElevada::class)
         <p><a href="{{ route('admin.contingencia.index') }}">Contingência</a> — elevação excepcional de sessão (D7) e revogação.</p>
     @endcan

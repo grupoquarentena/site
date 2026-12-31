@@ -2,9 +2,9 @@
 title: 'Manter informações institucionais e referências públicas seguras'
 type: 'feature'
 created: '2026-12-30'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: []
 ---
 
@@ -86,11 +86,26 @@ D1 (prova independente e identidade da instalação) — decidido em 30/12/2026 
 
 ## Implementation Notes
 
+- **Migration `2026_12_31_000013_configuracao`**: `configuracoes(id, chave, versao, valor_publicavel jsonb, autor_id FK, criado_em)` com `UNIQUE(chave, versao)` e CHECKs (`versao >= 1`, chave não vazia); `referencias_publicas(id, rotulo, url, classificacao, ativa, revisao, autor_id FK, timestamps)` com CHECKs de classificação (`publica|restrita|privada`), `revisao >= 1`, `url LIKE 'https://%'` e rótulo não vazio. Snapshot/`docs/banco/db.md` regenerados.
+- **`ManterConfiguracao`** (App\Funcionalidades\Comunicacao): catálogo fechado de chaves (`nome_grupo`, `conteudo_na`, `historia`, `texto_boas_vindas`, `contato_institucional`); texto em puro (rejeita `<`/`>`, `javascript:`/`data:`, >2000 chars); **validação estática de URL** (`https://`, sem credenciais/IP/localhost/porta não padrão, host em `comunicacao.hosts_permitidos` = `na.org.br`, `www.na.org.br`; nenhuma requisição ao host — sem SSRF); **versão otimista** por chave sob `lockForUpdate` (`ConflitoRevisaoException`); autoridade revalidada sob lock (`gestao_configuracao` CG/SG via matriz, elevação excepcional transversal vale); trilha redigida `configuracao.salva`/`referencia_publica.criada`/`referencia_publica.revogada` na mesma transação (falha de trilha reverte).
+- **`ConfiguracaoPolicy`** (gate por ação: viewAny leitura; update/createReferencia/revogarReferencia gestão) + **`ConfiguracaoController`** em `/admin/configuracao` (GET, PUT, POST `referencias`, POST `referencias/{id}/revogar`) com CSRF, `papel`/`poderes` proibidos e negativa sanitizada `configuracao.acesso.negado`; view com **prévia sanitizada escapada**, edição versionada por chave, lista/registro/revogação de referências e ausência explícita ("Informação ainda não publicada"); link no painel só conforme capacidade.
+- **Portal público** (`/`) consome os textos atuais e somente referências **ativas e classificadas pública** resolvidas na renderização (revogação/classificação retiram da próxima renderização; `restrita`/`privada` nunca aparecem); sem login de visitante e sem agenda concorrente (2.2).
+- Capacidade `gestao_configuracao` adicionada à `Capacidades::MATRIZ` (CG/SG); CHANGELOG e `sprint-status` (2-1 done).
+
 ## Spec Change Log
+
+- Gate editorial/contatos/hosts e gate #30 permanecem abertos: nenhum texto real, contato real ou arte final homologada foi publicado; a home usa fallback explícito quando não há configuração publicada.
+- RF-PUBLICO-003 (relatórios) permanece pendente de produtor/classificação pública: nenhum endpoint vazio foi criado; referências públicas existem apenas como links registrados por CG/SG com classificação.
 
 ## Review Triage Log
 
+- (preenchido após QA/revisão independentes)
+
 ## Verification
+
+- `./scripts/testar.sh` — 197 testes PASS (1246 assertions), Pint/PHPStan PASS, exit 0.
+- `./scripts/testar.sh --postgres` — 197 testes PASS (1364 assertions) em schema direct e snapshot, exit 0.
+- `./scripts/banco-atualizar.sh` após `artisan migrate --force` — snapshot e catálogo regenerados; `git diff --check` ok.
 
 **Commands:**
 - `./scripts/banco-atualizar.sh` -- snapshot e catálogo regenerados sem divergências inesperadas.

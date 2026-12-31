@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict ec1FIRMgxlhMt2oJyklPKP6BDiIO4ptaXYMm4RfAYXCpNbvItf2hXYqBenLqHKP
+\restrict pQoZlfnAsBXLVeLwNB6beSMBwzrr0vgAaGFvEBgjZB1A54dG6IVLu2efhiRgH0w
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -115,6 +115,41 @@ CREATE TABLE public.cache_locks (
     owner character varying(255) NOT NULL,
     expiration integer NOT NULL
 );
+
+
+--
+-- Name: configuracoes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.configuracoes (
+    id bigint NOT NULL,
+    chave character varying(80) NOT NULL,
+    versao bigint NOT NULL,
+    valor_publicavel jsonb NOT NULL,
+    autor_id bigint NOT NULL,
+    criado_em timestamp(0) with time zone NOT NULL,
+    CONSTRAINT configuracoes_chave_check CHECK (((chave)::text <> ''::text)),
+    CONSTRAINT configuracoes_versao_check CHECK ((versao >= 1))
+);
+
+
+--
+-- Name: configuracoes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.configuracoes_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: configuracoes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.configuracoes_id_seq OWNED BY public.configuracoes.id;
 
 
 --
@@ -581,6 +616,46 @@ ALTER SEQUENCE public.pessoas_id_seq OWNED BY public.pessoas.id;
 
 
 --
+-- Name: referencias_publicas; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.referencias_publicas (
+    id bigint NOT NULL,
+    rotulo character varying(120) NOT NULL,
+    url character varying(500) NOT NULL,
+    classificacao character varying(20) DEFAULT 'publica'::character varying NOT NULL,
+    ativa boolean DEFAULT true NOT NULL,
+    revisao bigint DEFAULT '1'::bigint NOT NULL,
+    autor_id bigint NOT NULL,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone,
+    CONSTRAINT referencias_classificacao_check CHECK (((classificacao)::text = ANY ((ARRAY['publica'::character varying, 'restrita'::character varying, 'privada'::character varying])::text[]))),
+    CONSTRAINT referencias_revisao_check CHECK ((revisao >= 1)),
+    CONSTRAINT referencias_rotulo_check CHECK (((rotulo)::text <> ''::text)),
+    CONSTRAINT referencias_url_check CHECK (((url)::text ~~ 'https://%'::text))
+);
+
+
+--
+-- Name: referencias_publicas_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.referencias_publicas_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: referencias_publicas_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.referencias_publicas_id_seq OWNED BY public.referencias_publicas.id;
+
+
+--
 -- Name: regras_servico; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -724,6 +799,13 @@ ALTER TABLE ONLY public.auditorias ALTER COLUMN id SET DEFAULT nextval('public.a
 
 
 --
+-- Name: configuracoes id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.configuracoes ALTER COLUMN id SET DEFAULT nextval('public.configuracoes_id_seq'::regclass);
+
+
+--
 -- Name: confirmacoes_servico id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -801,6 +883,13 @@ ALTER TABLE ONLY public.pessoas ALTER COLUMN id SET DEFAULT nextval('public.pess
 
 
 --
+-- Name: referencias_publicas id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.referencias_publicas ALTER COLUMN id SET DEFAULT nextval('public.referencias_publicas_id_seq'::regclass);
+
+
+--
 -- Name: regras_servico id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -843,6 +932,22 @@ ALTER TABLE ONLY public.cache_locks
 
 ALTER TABLE ONLY public.cache
     ADD CONSTRAINT cache_pkey PRIMARY KEY (key);
+
+
+--
+-- Name: configuracoes configuracoes_chave_versao_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.configuracoes
+    ADD CONSTRAINT configuracoes_chave_versao_unique UNIQUE (chave, versao);
+
+
+--
+-- Name: configuracoes configuracoes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.configuracoes
+    ADD CONSTRAINT configuracoes_pkey PRIMARY KEY (id);
 
 
 --
@@ -1014,6 +1119,14 @@ ALTER TABLE ONLY public.pessoas
 
 
 --
+-- Name: referencias_publicas referencias_publicas_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.referencias_publicas
+    ADD CONSTRAINT referencias_publicas_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: regras_servico regras_servico_chave_unique; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1089,6 +1202,13 @@ CREATE INDEX auditorias_correlacao_id_index ON public.auditorias USING btree (co
 --
 
 CREATE INDEX auditorias_modulo_acao_index ON public.auditorias USING btree (modulo, acao);
+
+
+--
+-- Name: configuracoes_chave_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX configuracoes_chave_index ON public.configuracoes USING btree (chave);
 
 
 --
@@ -1220,6 +1340,14 @@ ALTER TABLE ONLY public.auditorias
 
 
 --
+-- Name: configuracoes configuracoes_autor_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.configuracoes
+    ADD CONSTRAINT configuracoes_autor_id_foreign FOREIGN KEY (autor_id) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: confirmacoes_servico confirmacoes_servico_designacao_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1348,6 +1476,14 @@ ALTER TABLE ONLY public.permissoes_usuario
 
 
 --
+-- Name: referencias_publicas referencias_publicas_autor_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.referencias_publicas
+    ADD CONSTRAINT referencias_publicas_autor_id_foreign FOREIGN KEY (autor_id) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: regras_servico regras_servico_autor_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1375,13 +1511,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict ec1FIRMgxlhMt2oJyklPKP6BDiIO4ptaXYMm4RfAYXCpNbvItf2hXYqBenLqHKP
+\unrestrict pQoZlfnAsBXLVeLwNB6beSMBwzrr0vgAaGFvEBgjZB1A54dG6IVLu2efhiRgH0w
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict 3pyElhOsHdcHLhTehsj1eznuy4D4pu44hz5TJxFC2tpuPoF8X4hckR6RAk1CShj
+\restrict 6xROM8C4hhTKrQc9PpGwk2UwOKvWgTTVgFEWBxwjIsKP6EflExwUHmusyyHBGxk
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -1418,6 +1554,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 13	2026_12_31_000010_trilha_append_only	11
 14	2026_12_31_000011_registrar_custodia	12
 15	2026_12_31_000012_vincular_elevacao	13
+16	2026_12_31_000013_configuracao	14
 \.
 
 
@@ -1425,11 +1562,11 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 15, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 16, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 3pyElhOsHdcHLhTehsj1eznuy4D4pu44hz5TJxFC2tpuPoF8X4hckR6RAk1CShj
+\unrestrict 6xROM8C4hhTKrQc9PpGwk2UwOKvWgTTVgFEWBxwjIsKP6EflExwUHmusyyHBGxk
