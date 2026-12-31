@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict EvrYneda1VT3lUKhKP0aY0H7Sq7JJeCz4Lcbi6xiYm037udcY3NYoXtmwrVrRrl
+\restrict reBTJgmqpvQev2EcVeZET4lpelwv4fhphtv0I2m4054LdHOtDwOhdjBfjDMO8Ke
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -101,6 +101,50 @@ CREATE TABLE public.cache_locks (
     owner character varying(255) NOT NULL,
     expiration integer NOT NULL
 );
+
+
+--
+-- Name: confirmacoes_servico; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.confirmacoes_servico (
+    id bigint NOT NULL,
+    designacao_id bigint NOT NULL,
+    regra_id bigint NOT NULL,
+    versao_regra bigint NOT NULL,
+    confirmador_ref character varying(200) NOT NULL,
+    registrado_por_usuario_id bigint NOT NULL,
+    motivo character varying(500) NOT NULL,
+    referencia character varying(200) NOT NULL,
+    correlacao_id uuid NOT NULL,
+    estado character varying(20) DEFAULT 'pendente'::character varying NOT NULL,
+    revisao bigint DEFAULT '1'::bigint NOT NULL,
+    processado_em timestamp(0) with time zone,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone,
+    CONSTRAINT confirmacoes_servico_estado_check CHECK (((estado)::text = ANY ((ARRAY['pendente'::character varying, 'aplicada'::character varying, 'cancelada'::character varying])::text[]))),
+    CONSTRAINT confirmacoes_servico_revisao_check CHECK ((revisao >= 1)),
+    CONSTRAINT confirmacoes_servico_versao_check CHECK ((versao_regra >= 1))
+);
+
+
+--
+-- Name: confirmacoes_servico_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.confirmacoes_servico_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: confirmacoes_servico_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.confirmacoes_servico_id_seq OWNED BY public.confirmacoes_servico.id;
 
 
 --
@@ -404,6 +448,41 @@ ALTER SEQUENCE public.pessoas_id_seq OWNED BY public.pessoas.id;
 
 
 --
+-- Name: regras_servico; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.regras_servico (
+    id bigint NOT NULL,
+    chave character varying(80) NOT NULL,
+    habilitada boolean DEFAULT false NOT NULL,
+    revisao bigint DEFAULT '1'::bigint NOT NULL,
+    autor_id bigint,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone,
+    CONSTRAINT regras_servico_revisao_check CHECK ((revisao >= 1))
+);
+
+
+--
+-- Name: regras_servico_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.regras_servico_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: regras_servico_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.regras_servico_id_seq OWNED BY public.regras_servico.id;
+
+
+--
 -- Name: sessions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -464,6 +543,13 @@ ALTER TABLE ONLY public.auditorias ALTER COLUMN id SET DEFAULT nextval('public.a
 
 
 --
+-- Name: confirmacoes_servico id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.confirmacoes_servico ALTER COLUMN id SET DEFAULT nextval('public.confirmacoes_servico_id_seq'::regclass);
+
+
+--
 -- Name: designacoes_servico id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -513,6 +599,13 @@ ALTER TABLE ONLY public.pessoas ALTER COLUMN id SET DEFAULT nextval('public.pess
 
 
 --
+-- Name: regras_servico id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.regras_servico ALTER COLUMN id SET DEFAULT nextval('public.regras_servico_id_seq'::regclass);
+
+
+--
 -- Name: usuarios id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -541,6 +634,14 @@ ALTER TABLE ONLY public.cache_locks
 
 ALTER TABLE ONLY public.cache
     ADD CONSTRAINT cache_pkey PRIMARY KEY (key);
+
+
+--
+-- Name: confirmacoes_servico confirmacoes_servico_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.confirmacoes_servico
+    ADD CONSTRAINT confirmacoes_servico_pkey PRIMARY KEY (id);
 
 
 --
@@ -672,6 +773,22 @@ ALTER TABLE ONLY public.pessoas
 
 
 --
+-- Name: regras_servico regras_servico_chave_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.regras_servico
+    ADD CONSTRAINT regras_servico_chave_unique UNIQUE (chave);
+
+
+--
+-- Name: regras_servico regras_servico_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.regras_servico
+    ADD CONSTRAINT regras_servico_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: sessions sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -715,6 +832,20 @@ CREATE INDEX auditorias_correlacao_id_index ON public.auditorias USING btree (co
 --
 
 CREATE INDEX auditorias_modulo_acao_index ON public.auditorias USING btree (modulo, acao);
+
+
+--
+-- Name: confirmacoes_servico_efeito_unico; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX confirmacoes_servico_efeito_unico ON public.confirmacoes_servico USING btree (designacao_id, regra_id, versao_regra) WHERE ((estado)::text = 'aplicada'::text);
+
+
+--
+-- Name: confirmacoes_servico_estado_designacao_id_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX confirmacoes_servico_estado_designacao_id_index ON public.confirmacoes_servico USING btree (estado, designacao_id);
 
 
 --
@@ -803,6 +934,30 @@ ALTER TABLE ONLY public.auditorias
 
 
 --
+-- Name: confirmacoes_servico confirmacoes_servico_designacao_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.confirmacoes_servico
+    ADD CONSTRAINT confirmacoes_servico_designacao_id_foreign FOREIGN KEY (designacao_id) REFERENCES public.designacoes_servico(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: confirmacoes_servico confirmacoes_servico_registrado_por_usuario_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.confirmacoes_servico
+    ADD CONSTRAINT confirmacoes_servico_registrado_por_usuario_id_foreign FOREIGN KEY (registrado_por_usuario_id) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: confirmacoes_servico confirmacoes_servico_regra_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.confirmacoes_servico
+    ADD CONSTRAINT confirmacoes_servico_regra_id_foreign FOREIGN KEY (regra_id) REFERENCES public.regras_servico(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: designacoes_servico designacoes_servico_encargo_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -867,6 +1022,14 @@ ALTER TABLE ONLY public.inicializacoes
 
 
 --
+-- Name: regras_servico regras_servico_autor_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.regras_servico
+    ADD CONSTRAINT regras_servico_autor_id_foreign FOREIGN KEY (autor_id) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: usuarios usuarios_pessoa_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -878,13 +1041,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict EvrYneda1VT3lUKhKP0aY0H7Sq7JJeCz4Lcbi6xiYm037udcY3NYoXtmwrVrRrl
+\unrestrict reBTJgmqpvQev2EcVeZET4lpelwv4fhphtv0I2m4054LdHOtDwOhdjBfjDMO8Ke
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict afRldx0t2csSoUUOHhzK13iw7GBijArPs3fEha58HjQIQfY1TA9i5t5BxiakqN9
+\restrict siqdxtggyt8pV89j2qiR9Euj1ktHjoeLcEuBOVECzwBUnGeWm7ktm4TXhu2zWcZ
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -916,6 +1079,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 8	2026_12_30_000005_versionar_designacoes	6
 9	2026_12_30_000006_encerramento_efetivo_designacoes	7
 10	2026_12_30_000007_registrar_encerramento	8
+11	2026_12_30_000008_registrar_confirmacoes	9
 \.
 
 
@@ -923,11 +1087,11 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 10, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 11, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict afRldx0t2csSoUUOHhzK13iw7GBijArPs3fEha58HjQIQfY1TA9i5t5BxiakqN9
+\unrestrict siqdxtggyt8pV89j2qiR9Euj1ktHjoeLcEuBOVECzwBUnGeWm7ktm4TXhu2zWcZ

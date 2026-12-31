@@ -19,6 +19,9 @@ return [
     /* Gate D3: criação de conta com credencial inicial só é liberada após decisão institucional. */
     'contas_habilitadas' => (bool) env('QUARENTENA_CONTAS_HABILITADAS', false),
 
+    /* Gate D5: autoridades confirmadoras homologadas (lista de referências institucionais; vazio = nenhuma confirmação aceita). */
+    'confirmadores_d5' => array_values(array_filter(array_map('trim', explode(',', (string) env('QUARENTENA_CONFIRMADORES_D5', ''))), fn ($v) => $v !== '')),
+
     /* Gate D5: destituição manual só é liberada após decisão institucional (autoridade, prova mínima, fundamento). */
     'destituicao_habilitada' => (bool) env('QUARENTENA_DESTITUICAO_HABILITADA', false),
 

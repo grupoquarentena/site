@@ -110,6 +110,66 @@ class EncerrarMandato
         });
     }
 
+    /**
+     * Transição aplicada por manutenção/job: sem usuário humano executor (ator técnico `job`),
+     * mantendo separados operador/confirmador registrados e executor.
+     */
+    public function encerrarPorSistema(
+        int $designacaoId,
+        string $estadoFinal,
+        string $motivo,
+        string $origem = 'job',
+        ?string $correlacao = null,
+        ?string $atorReferencia = null,
+        ?string $fundamentoRef = null,
+    ): ?DesignacaoServico {
+        if (! in_array($estadoFinal, ['concluido', 'destituido'], true)) {
+            throw new \InvalidArgumentException('Estado final de sistema inválido.');
+        }
+
+        return DB::transaction(function () use ($designacaoId, $estadoFinal, $motivo, $origem, $correlacao, $atorReferencia, $fundamentoRef): ?DesignacaoServico {
+            $designacao = DesignacaoServico::query()->lockForUpdate()->find($designacaoId);
+            if (! $designacao instanceof DesignacaoServico || $designacao->status !== 'ativo') {
+                return null;
+            }
+            $agora = CarbonImmutable::now()->utc();
+            $terminoPrevisto = $this->comoUtc($designacao->termino);
+            if ($estadoFinal === 'concluido' && ($terminoPrevisto === null || $agora < $terminoPrevisto)) {
+                return null;
+            }
+            $efetivo = $estadoFinal === 'concluido' ? $terminoPrevisto : $agora;
+
+            $antes = $this->redigir($designacao);
+            $designacao->status = $estadoFinal;
+            $designacao->encerrada_em = $efetivo;
+            $designacao->efetivo_em = $efetivo;
+            $designacao->registrado_em = $agora;
+            $designacao->terminado_por_usuario_id = null;
+            $designacao->motivo_termino = mb_substr(trim($motivo), 0, 500);
+            $designacao->fundamento_ref = $estadoFinal === 'destituido' && $fundamentoRef !== null && trim($fundamentoRef) !== ''
+                ? mb_substr(trim($fundamentoRef), 0, 200)
+                : null;
+            $designacao->revisao = (int) $designacao->revisao + 1;
+            $designacao->save();
+
+            $this->auditoria->registrar([
+                'ator_tipo' => 'job',
+                'ator_referencia' => $atorReferencia ?? 'job:conciliar-mandatos',
+                'correlacao_id' => $correlacao ?? (string) Str::uuid(),
+                'origem' => $origem,
+                'modulo' => 'servico',
+                'acao' => 'mandato.encerrado',
+                'justificativa' => mb_substr(trim($motivo), 0, 200),
+                'entidade' => 'designacoes_servico',
+                'entidade_id' => (string) $designacao->getKey(),
+                'antes' => $antes,
+                'depois' => $this->redigir($designacao),
+            ]);
+
+            return $designacao->refresh();
+        });
+    }
+
     /** @return array<string, mixed> */
     private function redigir(DesignacaoServico $designacao): array
     {
