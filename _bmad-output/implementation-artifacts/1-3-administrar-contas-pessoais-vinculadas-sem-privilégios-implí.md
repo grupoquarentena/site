@@ -2,9 +2,9 @@
 title: 'Administrar contas pessoais vinculadas sem privilégios implícitos'
 type: 'feature'
 created: '2026-12-30'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: []
 ---
 
@@ -83,13 +83,23 @@ Matriz principal — RF-ACESSO-001 AC-01/05/06 · RF-ACESSO-002 AC-05 · RF-ACES
 
 ## Implementation Notes
 
+- `UsuarioPolicy` (CG/SG vigente) registrada no `AppServiceProvider`; `GerirConta` valida autoridade e atividade sob lock (`travarEConfirmarVigencia` com `FOR UPDATE` nas designações) em criação e alteração de atividade.
+- `GerirConta::criar`: gate D3 também no serviço (`ContaIndisponivelException`; controller responde 503), valida e-mail válido e senha (12+ caracteres, máximo 72 bytes UTF-8), bloqueia pessoa inexistente/inativa, pessoa com conta e e-mail já usado (case-insensitive), traduz colisão de unicidade concorrente em `ContaConflitanteException`; cria conta ativa sem poderes e audita `conta.criada` sem senha/hash/e-mail.
+- `GerirConta::alterarAtividade`: revisão otimista sob lock, motivo obrigatório na desativação, confirmação de perda para a própria conta/última autoridade CG/SG, bloqueia reativação com pessoa inativa, incrementa `versao_autenticacao`/limpa `remember_token` via `InvalidarAutenticacao` em desativação e reativação, audita `conta.desativada`/`conta.reativada` (motivo truncado em 200).
+- Rotas `/admin/contas` (GET/POST/PATCH `/{usuario}/atividade`) com CSRF, validação, `papel`/`poderes`/`notas` proibidos; negativa sanitizada `conta.acesso.negado`; view `admin/contas/index.blade.php` com menu por Policy, criação/atividade, e-mail mascarado (`p***@dominio`) e aviso de D3 pendente; link em `admin/inicio`.
+- Sem migration (reuso `usuarios(pessoa_id, email, password, ativo, revisao, versao_autenticacao)`).
+
 ## Spec Change Log
+
+- Gate D3 permanece aberto: o fluxo positivo de credenciais fica **indisponível por padrão** (`identidade.contas_habilitadas` = env `QUARENTENA_CONTAS_HABILITADAS`, default false), com aviso na tela e 503 no POST/ serviço; a decisão institucional (ativação pessoal/uso único/troca obrigatória) apenas precisa habilitar e ajustar o fluxo.
 
 ## Review Triage Log
 
+- QA independente (carbon/neon/hydrogen — FAIL): D3 aberto com fluxo positivo habilitado → **corrigido**: gate `contas_habilitadas` default false na tela, controller e serviço (503); nova autoridade revalidada com `FOR UPDATE` nas designações → **corrigido** (`Capacidades::travarEConfirmarVigencia`); e-mail mascarado na lista → **corrigido**. Pendências assumidas: concorrência real entre duas conexões PostgreSQL, duas sessões persistentes independentes e acessibilidade (mesmas de 1.2).
+- Revisão independente (16 modelos gemini-web2api-go: 12 CONCERNS, 2 FAIL, 2 sem resposta por timeout; herdr GPT-6.3-Astra low: CONCERNS) → **corrigidos**: máscara Blade (`@{{` escapava a interpolação), gate D3 no serviço e CHANGELOG/Arquitetura. Pendência assumida: anônimo redirecionado pelo middleware (sem evento de negativa) e validação de versão autenticada do operador fica coberta pelo middleware `auth_versao`.
+
 ## Verification
 
-**Commands:**
-- `./scripts/testar.sh` -- saída zero na suíte Feature, incluindo matriz e regressões da fundação.
-- `./scripts/testar.sh --postgres` -- saída zero com os cenários reais de concorrência, integridade e rollback executados no banco de teste.
-- `git diff --check` -- saída zero e nenhum erro de espaços no diff.
+- `./scripts/testar.sh` — Pint PASS, PHPStan PASS, 100 testes PASS (374 assertions), exit 0.
+- `./scripts/testar.sh --postgres` — 100 testes PASS (400 assertions) em schema direct e snapshot, exit 0.
+- `git diff --check` ok.

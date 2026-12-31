@@ -42,7 +42,7 @@
                     @if ($pessoa->usuario)
                         @php($conta = $pessoa->usuario)
                         @php($partesEmail = explode('@', (string) $conta->email, 2))
-                        — conta: {{ substr($partesEmail[0], 0, 1) }}***@{{ $partesEmail[1] ?? '' }} — {{ $conta->ativo ? 'ativa' : 'desativada' }} (revisão {{ $conta->revisao }})
+                        — conta: {{ substr($partesEmail[0], 0, 1).'***@'.($partesEmail[1] ?? '') }} — {{ $conta->ativo ? 'ativa' : 'desativada' }} (revisão {{ $conta->revisao }})
                         @can('alterarAtividade', $conta)
                         <form method="POST" action="{{ route('admin.contas.atividade', $conta) }}">
                             @csrf @method('PATCH')

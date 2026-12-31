@@ -21,6 +21,9 @@ class GerirConta
 
     public function criar(int $pessoaId, string $email, string $senha, Usuario $ator): Usuario
     {
+        if (! config('identidade.contas_habilitadas', false)) {
+            throw new ContaIndisponivelException('Criação de conta indisponível até a decisão institucional D3 (entrega e ativação de credenciais).');
+        }
         $email = mb_strtolower(trim($email));
         if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || mb_strlen($email) > 254) {
             throw new \InvalidArgumentException('Informe um e-mail pessoal válido.');

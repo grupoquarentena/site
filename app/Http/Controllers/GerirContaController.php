@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Funcionalidades\Identidade\ConfirmacaoPerdaNecessariaException;
 use App\Funcionalidades\Identidade\ConflitoRevisaoException;
 use App\Funcionalidades\Identidade\ContaConflitanteException;
+use App\Funcionalidades\Identidade\ContaIndisponivelException;
 use App\Funcionalidades\Identidade\GerirConta;
 use App\Funcionalidades\Identidade\InativacaoSemMotivoException;
 use App\Funcionalidades\Identidade\ManterPessoa;
@@ -66,6 +67,8 @@ class GerirContaController extends Controller
 
         try {
             $conta = $this->gerirConta->criar((int) $dados['pessoa_id'], $dados['email'], $dados['password'], $this->ator($request));
+        } catch (ContaIndisponivelException $e) {
+            abort(503, $e->getMessage());
         } catch (ContaConflitanteException|\InvalidArgumentException $e) {
             $chave = str_contains(mb_strtolower($e->getMessage()), 'senha') ? 'password' : 'email';
 
