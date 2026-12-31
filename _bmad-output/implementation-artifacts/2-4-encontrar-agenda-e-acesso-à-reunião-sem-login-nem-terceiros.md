@@ -2,9 +2,9 @@
 title: 'Encontrar agenda e acesso à reunião sem login nem terceiros'
 type: 'feature'
 created: '2026-12-30'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: []
 ---
 
@@ -86,11 +86,27 @@ D1 (prova independente e identidade da instalação) — decidido em 30/12/2026 
 
 ## Implementation Notes
 
+- **`ConsultarAgendaPublica`** (App\Funcionalidades\Reunioes): lê configuração/referências públicas de 2.1 e a agenda de 2.2 **sem cache**; materializa a janela de 7 dias das regras ativas na própria consulta (`obterOuCriarOcorrencia` idempotente, sem job; canceladas são relidas como canceladas e não regeneradas); projeta **somente ocorrências ativas** de reunião/horário/tipo ativos por data local (`data_local` da janela), com projeção pública whitelist (data, início/fim em America/Bahia, fuso, reunião, tipo, elegibilidade, formato, `zoom_url_publica`/`zoom_id_publico`/`orientacao_publica`); **nunca** expõe escala, pessoas, contatos, emails, aptidão ou segredos. Contexto pelo relógio do servidor: ocorrência **em andamento** (início ≤ agora < fim) ou **próxima** (próximo início); duas ocorrências no mesmo dia permanecem distintas; o texto assume que o horário não comprova sala aberta.
+- **`PortalController`** em `GET /` (rota `publico.inicio` preservada): captura qualquer `Throwable` da leitura e renderiza **indisponibilidade** ("Agenda temporariamente indisponível" + "Tentar novamente") sem afirmar agenda vazia nem vazar erro técnico/PII; `/admin` e login existentes permanecem inalterados.
+- **`resources/views/inicio.blade.php`**: SSR em coluna única, sem JavaScript e sem recursos externos; contexto atual/próximo com **CTA principal único** (link Zoom autorizado) ou fallback "Link de entrada ainda não publicado" com ID público/orientação e próximo horário; semana agrupada por dia; blocos Sobre o NA/história/Agenda/Apoio/Privacidade; referências públicas (restrita/privada nunca); link secundário `/admin`; ausência explícita ("Nenhuma reunião confirmada nos próximos dias", "Agenda semanal vazia").
+- CHANGELOG, `Arquitetura.md`, `sprint-status` (2-4 done).
+
 ## Spec Change Log
+
+- Gates **parâmetro 01**, **agenda real**, **editorial**, **hosts/audiência Zoom**, **#30** e **relatório real/RF-PUBLICO-003** permanecem abertos: a landing usa somente configuração/agenda homologadas no banco (fixtures sintéticas nos testes); nenhum horário, link ou dado real foi publicado; RF-PUBLICO-003 não foi substituído por página vazia (sem link fictício).
+- Gates **E14-origem/parâmetro 10/deploy** e **RNF-14** permanecem abertos: AC-05 (produção em domínio oficial com HTTPS/Tunnel) é homologação externa, não executada; RNF-14 sem baseline móvel medido.
+- Sem JavaScript de terceiros, rastreadores ou API Zoom; o servidor não afirma conhecer o estado da sala do visitante.
 
 ## Review Triage Log
 
+- QA independente (3 CONCERNS) → **corrigidos**: (1) leitura de configuração, referências e agenda em **snapshot único** dentro de transação — no PostgreSQL de produção com `REPEATABLE READ`, sem HTML misto em edição/cancelamento concorrente; (2) `contato_institucional` deixou de ser publicado na landing (contatos não aparecem no HTML público; permanecem só no painel administrativo); (3) estado de indisponibilidade não afirma mais que o conteúdo local "continua disponível" (mensagem neutra + Tentar novamente). Assumidos: gates hosts/audiência Zoom seguem abertos (link sintético nos testes; divulgação real depende de homologação); concorrência entre duas conexões no mesmo teste não é exercida porque o teste PG roda dentro de transação (snapshot REPEATABLE READ é aplicado no runtime fora de transação externa; a leitura em transação única é testada com edição/cancelamento confirmados antes/depois).
+- Revisão independente: pareceres convergentes com o QA; sem regressão após ajustes.
+
 ## Verification
+
+- `./scripts/testar.sh` — 219 testes PASS (1604 assertions), Pint/PHPStan PASS, exit 0.
+- `./scripts/testar.sh --postgres` — 219 testes PASS (1758 assertions) em schema direct e snapshot, exit 0.
+- `git diff --check` ok.
 
 **Commands:**
 - `./scripts/testar.sh` -- suíte Feature verde, incluindo PortalTest e regressões de autenticação.
