@@ -150,6 +150,8 @@ class AgendaTest extends TestCase
         $this->assertSame('America/Bahia', $o1->fuso);
         $this->assertSame('recorrente', $o1->origem);
         $this->assertSame($tipo->id, $o1->tipo_reuniao_id);
+        $this->assertSame(1, $o1->tipo_versao);
+        $this->assertSame(1, $o1->reuniao_versao);
         // 20h–22h em America/Bahia (UTC-3) → 23:00 UTC do mesmo dia a 01:00 UTC do dia seguinte.
         $this->assertSame('2027-01-07 23:00:00', CarbonImmutable::instance($o1->inicio_utc)->utc()->format('Y-m-d H:i:s'));
         $this->assertSame('2027-01-08 01:00:00', CarbonImmutable::instance($o1->fim_utc)->utc()->format('Y-m-d H:i:s'));
@@ -285,6 +287,9 @@ class AgendaTest extends TestCase
             'motivo' => 'Feriado local', 'versao' => 2,
         ])->assertRedirect(route('admin.agenda.index'));
         $this->actingAs($gestor)->post('/admin/agenda/ocorrencias/'.$nova->id.'/cancelar', [
+            'motivo' => 'Feriado local', 'versao' => 1,
+        ])->assertSessionHasErrors('agenda');
+        $this->actingAs($gestor)->post('/admin/agenda/ocorrencias/'.$nova->id.'/cancelar', [
             'motivo' => 'Outro motivo', 'versao' => 2,
         ])->assertSessionHasErrors('agenda');
         $this->assertSame('Feriado local', $nova->fresh()->motivo_cancelamento);
@@ -317,6 +322,57 @@ class AgendaTest extends TestCase
             'nome' => 'Reunião diária', 'formato' => 'online', 'elegibilidade' => 'fechada',
             'versao' => 1,
         ])->assertSessionHasErrors('agenda');
+    }
+
+    public function test_inativacao_de_tipo_e_reuniao_cancela_futuras_e_geracao_exige_vigencia(): void
+    {
+        [$gestor, , $servico, $tipo, $reuniao] = $this->equipe();
+        $encargo = Encargo::query()->where('codigo', 'RSG')->firstOrFail();
+        $horario = $servico->criarHorario($reuniao->id, $encargo->id, 4, '20:00', '22:00', 'America/Bahia', $gestor);
+        $futura = $servico->obterOuCriarOcorrencia($horario->id, '2027-06-03');
+        $this->assertSame('ativa', $futura->estado);
+
+        // Alteração do tipo cancela futuras afetadas (mesmo ID, motivo e auditoria individual).
+        $this->actingAs($gestor)->patch('/admin/agenda/tipos/'.$tipo->id, [
+            'nome' => 'Reunião diária', 'formato' => 'hibrida', 'elegibilidade' => 'fechada',
+            'ativo' => '1', 'versao' => 1,
+        ])->assertRedirect(route('admin.agenda.index'));
+        $futura->refresh();
+        $this->assertSame('cancelada', $futura->estado);
+        $this->assertStringContainsString('Tipo alterado', (string) $futura->motivo_cancelamento);
+        $this->assertDatabaseHas('auditorias', ['acao' => 'ocorrencia_reuniao.cancelada', 'entidade_id' => (string) $futura->id]);
+
+        $outra = $servico->obterOuCriarOcorrencia($horario->id, '2027-06-10');
+        $this->assertSame('ativa', $outra->estado);
+
+        // Inativação da reunião cancela futuras e bloqueia geração.
+        $this->actingAs($gestor)->patch('/admin/agenda/reunioes/'.$reuniao->id, [
+            'nome' => 'Grupo QuarenteNA', 'tipo_padrao_id' => $tipo->id, 'versao' => 1,
+        ])->assertRedirect(route('admin.agenda.index'));
+        $outra->refresh();
+        $this->assertSame('cancelada', $outra->estado);
+        $this->assertStringContainsString('Reunião inativada', (string) $outra->motivo_cancelamento);
+        try {
+            $servico->obterOuCriarOcorrencia($horario->id, '2027-06-17');
+            $this->fail('Reunião inativa não deveria gerar ocorrência.');
+        } catch (\InvalidArgumentException) {
+            $this->addToAssertionCount(1);
+        }
+
+        // Reativa reunião e inativa o tipo: geração também é bloqueada.
+        $this->actingAs($gestor)->patch('/admin/agenda/reunioes/'.$reuniao->id, [
+            'nome' => 'Grupo QuarenteNA', 'tipo_padrao_id' => $tipo->id, 'ativo' => '1', 'versao' => 2,
+        ])->assertRedirect(route('admin.agenda.index'));
+        $this->actingAs($gestor)->patch('/admin/agenda/tipos/'.$tipo->id, [
+            'nome' => 'Reunião diária', 'formato' => 'hibrida', 'elegibilidade' => 'fechada',
+            'versao' => 2,
+        ])->assertRedirect(route('admin.agenda.index'));
+        try {
+            $servico->obterOuCriarOcorrencia($horario->id, '2027-06-24');
+            $this->fail('Tipo inativo não deveria gerar ocorrência.');
+        } catch (\InvalidArgumentException) {
+            $this->addToAssertionCount(1);
+        }
     }
 
     public function test_falha_de_trilha_reverte_e_autoridade_revalidada(): void

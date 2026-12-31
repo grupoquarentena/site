@@ -12,7 +12,7 @@ class OcorrenciaReuniao extends Model
 
     protected $fillable = [
         'horario_reuniao_id', 'reuniao_id', 'tipo_reuniao_id', 'origem', 'data_local', 'fuso',
-        'inicio_utc', 'fim_utc', 'estado', 'motivo_cancelamento', 'versao',
+        'inicio_utc', 'fim_utc', 'estado', 'motivo_cancelamento', 'versao', 'tipo_versao', 'reuniao_versao',
     ];
 
     protected function casts(): array
@@ -21,6 +21,8 @@ class OcorrenciaReuniao extends Model
             'inicio_utc' => InstanteUtc::class,
             'fim_utc' => InstanteUtc::class,
             'versao' => 'integer',
+            'tipo_versao' => 'integer',
+            'reuniao_versao' => 'integer',
         ];
     }
 

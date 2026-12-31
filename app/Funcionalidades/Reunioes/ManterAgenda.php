@@ -16,6 +16,7 @@ use Carbon\CarbonImmutable;
 use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -98,7 +99,12 @@ class ManterAgenda
             $tipo->ativo = $ativo;
             $tipo->versao = (int) $tipo->versao + 1;
             $tipo->save();
-            $this->auditar($ator, 'tipo_reuniao.atualizado', 'tipos_reuniao', $tipo->getKey(), $antes, ['nome' => $tipo->nome, 'formato' => $formato, 'elegibilidade' => $elegibilidade, 'ativo' => $ativo, 'versao' => (int) $tipo->versao]);
+            $afetadas = $this->cancelarFuturas(
+                OcorrenciaReuniao::query()->where('tipo_reuniao_id', $tipo->getKey()),
+                $ator,
+                ($ativo ? 'Tipo alterado: ' : 'Tipo inativado: ').$nome,
+            );
+            $this->auditar($ator, 'tipo_reuniao.atualizado', 'tipos_reuniao', $tipo->getKey(), $antes, ['nome' => $tipo->nome, 'formato' => $formato, 'elegibilidade' => $elegibilidade, 'ativo' => $ativo, 'versao' => (int) $tipo->versao, 'ocorrencias_futuras_canceladas' => $afetadas]);
 
             return $tipo->refresh();
         });
@@ -170,7 +176,15 @@ class ManterAgenda
             $reuniao->ativo = $ativo;
             $reuniao->versao = (int) $reuniao->versao + 1;
             $reuniao->save();
-            $this->auditar($ator, 'reuniao.atualizada', 'reunioes', $reuniao->getKey(), $antes, ['nome' => $nome, 'tipo_padrao_id' => $tipoPadraoId, 'ativo' => $ativo, 'versao' => (int) $reuniao->versao, 'tem_zoom_url' => $zoomUrl !== null]);
+            $afetadas = 0;
+            if (! $ativo || $tipoPadraoId !== (int) $antes['tipo_padrao_id']) {
+                $afetadas = $this->cancelarFuturas(
+                    OcorrenciaReuniao::query()->where('reuniao_id', $reuniao->getKey()),
+                    $ator,
+                    $ativo ? 'Reunião alterada (tipo/identidade): '.$nome : 'Reunião inativada: '.$nome,
+                );
+            }
+            $this->auditar($ator, 'reuniao.atualizada', 'reunioes', $reuniao->getKey(), $antes, ['nome' => $nome, 'tipo_padrao_id' => $tipoPadraoId, 'ativo' => $ativo, 'versao' => (int) $reuniao->versao, 'tem_zoom_url' => $zoomUrl !== null, 'ocorrencias_futuras_canceladas' => $afetadas]);
 
             return $reuniao->refresh();
         });
@@ -250,20 +264,11 @@ class ManterAgenda
             // Ocorrências futuras afetadas são canceladas (preservadas, nunca reidentificadas); passadas ficam intactas.
             $afetadas = 0;
             if ($regraMudou || ! $ativo) {
-                $agora = CarbonImmutable::now()->utc();
-                $futuras = OcorrenciaReuniao::query()
-                    ->where('horario_reuniao_id', $horario->getKey())
-                    ->where('estado', 'ativa')
-                    ->where('inicio_utc', '>=', $agora)
-                    ->lockForUpdate()
-                    ->get();
-                foreach ($futuras as $ocorrencia) {
-                    $ocorrencia->estado = 'cancelada';
-                    $ocorrencia->motivo_cancelamento = mb_substr($ativo ? 'Regra alterada: '.$motivo : 'Horário inativado: '.$motivo, 0, 500);
-                    $ocorrencia->versao = (int) $ocorrencia->versao + 1;
-                    $ocorrencia->save();
-                    $afetadas++;
-                }
+                $afetadas = $this->cancelarFuturas(
+                    OcorrenciaReuniao::query()->where('horario_reuniao_id', $horario->getKey()),
+                    $ator,
+                    ($ativo ? 'Regra alterada: ' : 'Horário inativado: ').$motivo,
+                );
             }
 
             $this->auditar($ator, 'horario_reuniao.atualizado', 'horarios_reuniao', $horario->getKey(), $antes, [
@@ -278,7 +283,8 @@ class ManterAgenda
 
     /**
      * Gera ou relê a ocorrência de um horário em determinada data local (idempotente e à prova de disputa).
-     * Pode ser chamada na consulta da agenda sem job; única por (horário, data local, origem).
+     * Bloqueia a regra (FOR UPDATE) e revalida estado/versões dentro da transação: nunca materializa com dados
+     * antigos em corrida com alteração/inativação. Única por (horário, data local, origem); sem job.
      */
     public function obterOuCriarOcorrencia(int $horarioId, string $dataLocal, string $origem = 'recorrente'): OcorrenciaReuniao
     {
@@ -288,34 +294,43 @@ class ManterAgenda
         if (preg_match('/^[a-z0-9_\-]{1,64}$/', $origem) !== 1) {
             throw new \InvalidArgumentException('Origem inválida.');
         }
-        $horario = HorarioReuniao::query()->with('reuniao')->find($horarioId);
-        if (! $horario instanceof HorarioReuniao || ! $horario->reuniao instanceof Reuniao) {
-            throw new \InvalidArgumentException('Horário inexistente.');
-        }
-        $existente = OcorrenciaReuniao::query()
-            ->where('horario_reuniao_id', $horario->getKey())
-            ->where('data_local', $dataLocal)
-            ->where('origem', $origem)
-            ->first();
-        if ($existente instanceof OcorrenciaReuniao) {
-            return $existente;
-        }
-        if (! $horario->ativo) {
-            throw new \InvalidArgumentException('Horário inativado não gera novas ocorrências.');
-        }
-        $dia = CarbonImmutable::parse($dataLocal, new DateTimeZone($horario->fuso))->dayOfWeekIso;
-        if ($dia !== (int) $horario->dia_semana) {
-            throw new \InvalidArgumentException('A data local não corresponde ao dia da semana da regra.');
-        }
-
-        [$inicioUtc, $fimUtc] = $this->instantesUtc($horario->fuso, $dataLocal, substr((string) $horario->inicio_local, 0, 5), substr((string) $horario->fim_local, 0, 5));
 
         try {
-            return DB::transaction(function () use ($horario, $dataLocal, $origem, $inicioUtc, $fimUtc): OcorrenciaReuniao {
+            return DB::transaction(function () use ($horarioId, $dataLocal, $origem): OcorrenciaReuniao {
+                $horario = HorarioReuniao::query()->with('reuniao')->lockForUpdate()->find($horarioId);
+                if (! $horario instanceof HorarioReuniao || ! $horario->reuniao instanceof Reuniao) {
+                    throw new \InvalidArgumentException('Horário inexistente.');
+                }
+                $existente = OcorrenciaReuniao::query()
+                    ->where('horario_reuniao_id', $horario->getKey())
+                    ->where('data_local', $dataLocal)
+                    ->where('origem', $origem)
+                    ->first();
+                if ($existente instanceof OcorrenciaReuniao) {
+                    return $existente;
+                }
+                if (! $horario->ativo) {
+                    throw new \InvalidArgumentException('Horário inativado não gera novas ocorrências.');
+                }
+                $reuniao = $horario->reuniao;
+                if (! $reuniao->ativo) {
+                    throw new \InvalidArgumentException('Reunião inativa não gera novas ocorrências.');
+                }
+                $tipo = TipoReuniao::query()->find($reuniao->tipo_padrao_id);
+                if (! $tipo instanceof TipoReuniao || ! $tipo->ativo) {
+                    throw new \InvalidArgumentException('Tipo de reunião inativo não gera novas ocorrências.');
+                }
+                $dia = CarbonImmutable::parse($dataLocal, new DateTimeZone((string) $horario->fuso))->dayOfWeekIso;
+                if ($dia !== (int) $horario->dia_semana) {
+                    throw new \InvalidArgumentException('A data local não corresponde ao dia da semana da regra.');
+                }
+
+                [$inicioUtc, $fimUtc] = $this->instantesUtc((string) $horario->fuso, $dataLocal, substr((string) $horario->inicio_local, 0, 5), substr((string) $horario->fim_local, 0, 5));
+
                 $ocorrencia = new OcorrenciaReuniao;
                 $ocorrencia->horario_reuniao_id = $horario->getKey();
                 $ocorrencia->reuniao_id = (int) $horario->reuniao_id;
-                $ocorrencia->tipo_reuniao_id = (int) $horario->reuniao->tipo_padrao_id;
+                $ocorrencia->tipo_reuniao_id = (int) $reuniao->tipo_padrao_id;
                 $ocorrencia->origem = $origem;
                 $ocorrencia->data_local = $dataLocal;
                 $ocorrencia->fuso = $horario->fuso;
@@ -323,6 +338,8 @@ class ManterAgenda
                 $ocorrencia->fim_utc = $fimUtc;
                 $ocorrencia->estado = 'ativa';
                 $ocorrencia->versao = 1;
+                $ocorrencia->tipo_versao = (int) $tipo->versao;
+                $ocorrencia->reuniao_versao = (int) $reuniao->versao;
                 $ocorrencia->save();
 
                 $this->auditoria->registrar([
@@ -337,7 +354,7 @@ class ManterAgenda
                     'depois' => [
                         'horario_reuniao_id' => (int) $horario->getKey(), 'data_local' => $dataLocal,
                         'inicio_utc' => $inicioUtc->format('Y-m-d H:i:s'), 'fim_utc' => $fimUtc->format('Y-m-d H:i:s'),
-                        'estado' => 'ativa', 'versao' => 1,
+                        'estado' => 'ativa', 'versao' => 1, 'tipo_versao' => (int) $tipo->versao, 'reuniao_versao' => (int) $reuniao->versao,
                     ],
                 ]);
 
@@ -346,7 +363,7 @@ class ManterAgenda
         } catch (QueryException $e) {
             // Disputa: outra conexão inseriu a mesma chave lógica; relê a linha vencedora.
             $vencedora = OcorrenciaReuniao::query()
-                ->where('horario_reuniao_id', $horario->getKey())
+                ->where('horario_reuniao_id', $horarioId)
                 ->where('data_local', $dataLocal)
                 ->where('origem', $origem)
                 ->first();
@@ -370,13 +387,13 @@ class ManterAgenda
             if (! $ocorrencia instanceof OcorrenciaReuniao) {
                 throw new \InvalidArgumentException('Ocorrência inexistente.');
             }
+            $this->conferirVersao((int) $ocorrencia->versao, $versaoEsperada);
             if ($ocorrencia->estado === 'cancelada') {
                 if ((string) $ocorrencia->motivo_cancelamento === $motivo) {
                     return $ocorrencia;
                 }
                 throw new \InvalidArgumentException('Ocorrência já cancelada com outro motivo.');
             }
-            $this->conferirVersao((int) $ocorrencia->versao, $versaoEsperada);
             $antes = ['estado' => $ocorrencia->estado, 'versao' => (int) $ocorrencia->versao];
             $ocorrencia->estado = 'cancelada';
             $ocorrencia->motivo_cancelamento = $motivo;
@@ -386,6 +403,35 @@ class ManterAgenda
 
             return $ocorrencia->refresh();
         });
+    }
+
+    /**
+     * Cancela ocorrências futuras ativas de uma consulta (preservando histórico/ID), com auditoria individual.
+     *
+     * @param  Builder<OcorrenciaReuniao>  $consulta
+     */
+    private function cancelarFuturas($consulta, Usuario $ator, string $motivo): int
+    {
+        $agora = CarbonImmutable::now()->utc();
+        $futuras = $consulta
+            ->where('estado', 'ativa')
+            ->where('inicio_utc', '>=', $agora)
+            ->lockForUpdate()
+            ->get();
+        $afetadas = 0;
+        foreach ($futuras as $ocorrencia) {
+            $antes = ['estado' => $ocorrencia->estado, 'versao' => (int) $ocorrencia->versao];
+            $ocorrencia->estado = 'cancelada';
+            $ocorrencia->motivo_cancelamento = mb_substr($motivo, 0, 500);
+            $ocorrencia->versao = (int) $ocorrencia->versao + 1;
+            $ocorrencia->save();
+            $this->auditar($ator, 'ocorrencia_reuniao.cancelada', 'ocorrencias_reuniao', $ocorrencia->getKey(), $antes, [
+                'estado' => 'cancelada', 'versao' => (int) $ocorrencia->versao, 'motivo' => mb_substr($motivo, 0, 500),
+            ], mb_substr($motivo, 0, 500));
+            $afetadas++;
+        }
+
+        return $afetadas;
     }
 
     /** Aceita null; valida https, host de Zoom homologado e recusa credenciais/senha embutida (pwd=). */

@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict mE7CtbcxEQ7vjcpBLPobzzLt2tfnQSf9gOsy3WzhD0m3TUPO5SgTEMKhOTfRaFN
+\restrict jAIHI7yfMUoaQIK3l5nUIPnBeVchIfqSghazv0TmFfgKcZ3CZw3EMwvcxjYuJei
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -548,9 +548,13 @@ CREATE TABLE public.ocorrencias_reuniao (
     versao bigint DEFAULT '1'::bigint NOT NULL,
     created_at timestamp(0) with time zone,
     updated_at timestamp(0) with time zone,
+    tipo_versao bigint DEFAULT '1'::bigint NOT NULL,
+    reuniao_versao bigint DEFAULT '1'::bigint NOT NULL,
     CONSTRAINT ocorrencias_estado_check CHECK (((estado)::text = ANY ((ARRAY['ativa'::character varying, 'cancelada'::character varying])::text[]))),
     CONSTRAINT ocorrencias_intervalo_check CHECK ((fim_utc > inicio_utc)),
     CONSTRAINT ocorrencias_motivo_check CHECK ((((estado)::text <> 'cancelada'::text) OR ((motivo_cancelamento IS NOT NULL) AND ((motivo_cancelamento)::text <> ''::text)))),
+    CONSTRAINT ocorrencias_reuniao_versao_check CHECK ((reuniao_versao >= 1)),
+    CONSTRAINT ocorrencias_tipo_versao_check CHECK ((tipo_versao >= 1)),
     CONSTRAINT ocorrencias_versao_check CHECK ((versao >= 1))
 );
 
@@ -1811,13 +1815,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict mE7CtbcxEQ7vjcpBLPobzzLt2tfnQSf9gOsy3WzhD0m3TUPO5SgTEMKhOTfRaFN
+\unrestrict jAIHI7yfMUoaQIK3l5nUIPnBeVchIfqSghazv0TmFfgKcZ3CZw3EMwvcxjYuJei
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict XtYCsNjXHOsZgMscSTofXFn2mDBMYFyzmhKijqQbkS8L8I3tdZzgNDe8gObYppI
+\restrict ICD2CAaiKbuUMzE9bKGaYaVj1IjjrKVychvJ1dMGBRHMVVYIPwYaALRccTMTmnn
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -1857,6 +1861,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 16	2026_12_31_000013_configuracao	14
 17	2026_12_31_000014_criptografar_url_referencia	15
 18	2026_12_31_000015_agenda	16
+19	2026_12_31_000016_versoes_na_ocorrencia	17
 \.
 
 
@@ -1864,11 +1869,11 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 18, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 19, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict XtYCsNjXHOsZgMscSTofXFn2mDBMYFyzmhKijqQbkS8L8I3tdZzgNDe8gObYppI
+\unrestrict ICD2CAaiKbuUMzE9bKGaYaVj1IjjrKVychvJ1dMGBRHMVVYIPwYaALRccTMTmnn

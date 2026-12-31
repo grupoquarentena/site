@@ -155,6 +155,8 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | ocorrencias_reuniao | versao | bigint | NO |
 | ocorrencias_reuniao | created_at | timestamp with time zone | YES |
 | ocorrencias_reuniao | updated_at | timestamp with time zone | YES |
+| ocorrencias_reuniao | tipo_versao | bigint | NO |
+| ocorrencias_reuniao | reuniao_versao | bigint | NO |
 | password_reset_tokens | email | character varying | NO |
 | password_reset_tokens | token | character varying | NO |
 | password_reset_tokens | created_at | timestamp with time zone | YES |
