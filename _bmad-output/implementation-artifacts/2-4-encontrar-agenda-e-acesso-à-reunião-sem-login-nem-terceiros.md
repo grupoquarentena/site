@@ -112,3 +112,8 @@ D1 (prova independente e identidade da instalação) — decidido em 30/12/2026 
 - `./scripts/testar.sh` -- suíte Feature verde, incluindo PortalTest e regressões de autenticação.
 - `./scripts/testar.sh --postgres` -- PortalPostgresTest executado sem falhas nem omissões de concorrência.
 - `git diff --check` -- saída vazia e código zero.
+
+## Retrospectiva (Story 2.4)
+
+- **Funcionou:** landing SSR sem login/JS/terceiros com agenda única e ocorrências ativas distintas no mesmo dia; materialização idempotente da janela de 7 dias na consulta (sem job, canceladas relidas e excluídas); CTA único com link Zoom autorizado e fallbacks explícitos para link ausente/revogado, cancelamento, agenda vazia e erro de leitura (indisponibilidade ≠ agenda vazia, sem erro técnico/PII); snapshot único de leitura (REPEATABLE READ no PG de produção); projeção whitelist sem escala/pessoas/contatos/segredos; contato institucional fora do HTML; /admin e login preservados.
+- **A melhorar:** gates hosts/audiência Zoom, editorial, #30, relatório real/RF-PUBLICO-003, E14-origem/deploy e RNF-14 seguem abertos (nada real publicado; AC-05 é homologação externa); concorrência real entre duas conexões durante leitura não é exercida dentro da transação de teste PG; acessibilidade fina (CT-04 360/375/768/1024/1440 px/zoom 200%) depende de ensaio humano/browser.
