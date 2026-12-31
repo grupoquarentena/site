@@ -9,11 +9,25 @@ class Encargo extends Model
 {
     protected $table = 'encargos';
 
-    protected $fillable = ['codigo', 'nome', 'tipo', 'ativo'];
+    protected $fillable = [
+        'codigo',
+        'nome',
+        'tipo',
+        'ativo',
+        'responsabilidades',
+        'duracao_quantidade',
+        'duracao_unidade',
+        'decisao_ref',
+    ];
 
     protected function casts(): array
     {
-        return ['ativo' => 'boolean'];
+        return [
+            'ativo' => 'boolean',
+            'responsabilidades' => 'array',
+            'duracao_quantidade' => 'integer',
+            'revisao' => 'integer',
+        ];
     }
 
     /** @return HasMany<DesignacaoServico, $this> */

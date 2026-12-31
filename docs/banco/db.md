@@ -42,6 +42,11 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | encargos | ativo | boolean | NO |
 | encargos | created_at | timestamp with time zone | YES |
 | encargos | updated_at | timestamp with time zone | YES |
+| encargos | responsabilidades | jsonb | YES |
+| encargos | duracao_quantidade | smallint | YES |
+| encargos | duracao_unidade | character varying | YES |
+| encargos | decisao_ref | character varying | YES |
+| encargos | revisao | bigint | NO |
 | failed_jobs | id | bigint | NO |
 | failed_jobs | uuid | character varying | NO |
 | failed_jobs | connection | text | NO |

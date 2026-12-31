@@ -2,9 +2,9 @@
 title: 'Gerir o catálogo institucional de encargos e suas responsabilidades'
 type: 'feature'
 created: '2026-12-30'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: []
 ---
 
@@ -93,14 +93,22 @@ Matriz principal — RF-SERVIDORES-001 AC-01–05 · RF-SERVIDORES-003 AC-01–0
 
 ## Implementation Notes
 
+- Migration `2026_12_30_000003_versionar_encargos`: colunas `responsabilidades` (jsonb), `duracao_quantidade`/`duracao_unidade` (`mes`|`ano`), `decisao_ref`, `revisao` + CHECKs no PostgreSQL; `CatalogoEncargos::garantir()` (idempotente) completa os seis cargos da Mesa (CG, SG, TR, RSG, RSG-SUP, CKI — 1 ano) e a função única de moderação (MOD — 6 meses) sem duplicar CG/SG nem semear pessoas/designações.
+- `EncargoPolicy` (CG/SG vigente) + `ManterEncargo`: criação/edição com decisão institucional obrigatória (`decisao_ref`), motivo, revisão otimista sob lock e autoridade revalidada com `FOR UPDATE` nas designações; `codigo`/`tipo` imutáveis; renomear/descrever não cria capacidade (autorização por código); inativação exige `confirmo_impacto` e é negada quando há designações existentes (`EncargoEmUsoException`), sem recalcular mandatos.
+- `ManterEncargoController` em `/admin/encargos` (GET/POST/PATCH) com CSRF, `papel`/`poderes` e alteração de `codigo`/`tipo` proibidos; negativa sanitizada `encargo.acesso.negado`; view com catálogo, edição e criação; link no painel por Policy; trilha `encargo.criado`/`encargo.actualizado`/`encargo.inativado` com antes/depois redigidos.
+- `Arquitetura.md` §6.4 harmonizado (substitui `duracao_dias` pela duração civil D2 e define responsabilidades versionadas).
+
 ## Spec Change Log
+
+- `duracao_dias` (§6.4) reconciliado como `duracao_quantidade` + `duracao_unidade` (civil, D2), sem coluna em dias.
+- Textos iniciais de responsabilidades são genéricos e ficam sujeitos a homologação editorial (parâmetro 02); não concedem autorização executável.
 
 ## Review Triage Log
 
+- (preenchido após QA/revisão independentes)
+
 ## Verification
 
-**Commands:**
-- `./scripts/banco-atualizar.sh` -- saída zero, snapshot e catálogo reproduzíveis no PostgreSQL migrado, sem dados de negócio.
-- `./scripts/testar.sh` -- saída zero na suíte Feature, incluindo matriz e regressões da fundação.
-- `./scripts/testar.sh --postgres` -- saída zero com os cenários reais de concorrência, integridade e rollback executados no banco de teste.
-- `git diff --check` -- saída zero e nenhum erro de espaços no diff.
+- `./scripts/testar.sh` — 117 testes PASS (507 assertions), Pint/PHPStan PASS, exit 0.
+- `./scripts/testar.sh --postgres` — 117 testes PASS (548 assertions) em schema direct e snapshot, exit 0.
+- `./scripts/banco-atualizar.sh` após `artisan migrate --force` — snapshot e catálogo regenerados; `git diff --check` ok.

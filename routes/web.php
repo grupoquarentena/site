@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AutenticacaoController;
 use App\Http\Controllers\GerirContaController;
+use App\Http\Controllers\ManterEncargoController;
 use App\Http\Controllers\ManterPessoaController;
 use App\Http\Controllers\RecuperarSenhaController;
 use Illuminate\Support\Facades\Route;
@@ -29,4 +30,8 @@ Route::middleware(['auth', 'usuario.ativo'])->group(function (): void {
 
     Route::get('/admin/recuperacao/{usuario}', [RecuperarSenhaController::class, 'form'])->name('admin.recuperacao.form');
     Route::post('/admin/recuperacao/{usuario}', [RecuperarSenhaController::class, 'store'])->name('admin.recuperacao.store');
+
+    Route::get('/admin/encargos', [ManterEncargoController::class, 'index'])->name('admin.encargos.index');
+    Route::post('/admin/encargos', [ManterEncargoController::class, 'store'])->name('admin.encargos.store');
+    Route::patch('/admin/encargos/{encargo}', [ManterEncargoController::class, 'update'])->name('admin.encargos.update');
 });

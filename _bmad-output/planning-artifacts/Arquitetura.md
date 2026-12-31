@@ -259,6 +259,8 @@ Não criar root compartilhado, papel comercial, ID humano privilegiado fixo ou b
 
 **Registro de implementação — Story 1.4 (30/12/2026):** recuperação administrativa de senha em `/admin/recuperacao/{usuario}` (GET/POST) com `RecuperacaoPolicy` (`Gate::define('redefinir-senha')`, CG/SG vigente) e `RecuperarSenha`: gate D3 default-off, motivo e confirmação do destinatário obrigatórios, senha 12+ caracteres/≤72 bytes (multibyte) diferente da atual, revisão otimista sob lock, revalidação de autoridade com `FOR UPDATE` nas designações e alvo ativo; na mesma transação troca o hash, incrementa `revisao`, invalida sessões/`remember_token` via `versao_autenticacao` e apaga `password_reset_tokens`; autorredefinição encerra a sessão atual; trilha `senha.redefinida` sem senha/hash/e-mail; negativa sanitizada `recuperacao.acesso.negado`.
 
+**Registro de implementação — Story 1.5 (30/12/2026):** catálogo institucional de encargos versionado em `encargos(codigo UNIQUE estável, nome UNIQUE, tipo mesa|moderacao, responsabilidades jsonb, duracao_quantidade, duracao_unidade mes|ano, decisao_ref, ativo, revisao)` — harmoniza §6.4 substituindo `duracao_dias` pela duração civil (D2) e define responsabilidades persistidas com histórico na trilha (`antes`/`depois`). `CatalogoEncargos::garantir()` (idempotente, também chamado na migration `2026_12_30_000003_versionar_encargos`) completa os seis cargos da Mesa (CG, SG, TR, RSG, RSG-SUP, CKI — 1 ano) e a função única de moderação (MOD — 6 meses) sem duplicar nem criar titulares. `EncargoPolicy` (CG/SG vigente) + `ManterEncargo` (criação/edição com decisão registrada, motivo, revisão sob lock, revalidação de autoridade com `FOR UPDATE`; código/tipo imutáveis; inativação exige ciência de impacto e é negada com designações existentes); `ManterEncargoController` em `/admin/encargos` (GET/POST/PATCH) com CSRF, `papel`/`poderes` proibidos e negativa sanitizada `encargo.acesso.negado`; trilha `encargo.criado`/`encargo.actualizado`/`encargo.inativado` redigida.
+
 ## 5. Estratégia de PostgreSQL e modelagem
 
 
@@ -582,7 +584,11 @@ stateDiagram-v2
 | `encargos` | `id bigint PK` | Identificador interno estável; nunca igualar à linha da planilha |
 | ↳ | `nome varchar UNIQUE` | Encargo |
 | ↳ | `tipo varchar` | Escopo |
-| ↳ | `duracao_dias integer?` | Duração aprovada |
+| ↳ | `codigo varchar(20) UNIQUE` | Código estável (não muda; nunca vira privilégio por rótulo) |
+| ↳ | `responsabilidades jsonb?` | Lista versionada de responsabilidades (1–10 textos; versão anterior fica na trilha antes/depois) |
+| ↳ | `duracao_quantidade smallint?` + `duracao_unidade varchar(10)?` | Duração civil aprovada em meses/anos (D2: 00:00 America/Bahia, ajuste ao último dia do mês; substitui `duracao_dias`, que não é usado) |
+| ↳ | `decisao_ref varchar(200)?` | Decisão institucional registrada que autoriza a versão |
+| ↳ | `revisao bigint NOT NULL DEFAULT 1` | Revisão otimista (conflito exige recarga) |
 | ↳ | `ativo bool` | Válido |
 | `designacoes_servico` | `id bigint PK` | Identificador interno estável; nunca igualar à linha da planilha |
 | ↳ | `pessoa_id FK NOT NULL` | Titular real **sempre obrigatório** em toda designação, sem linha fictícia para vaga |

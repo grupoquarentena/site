@@ -123,7 +123,7 @@ class InicializarMesaPostgresTest extends TestCase
         if (! $this->exigirPostgres()) {
             return;
         }
-        $encargo = Encargo::query()->create(['codigo' => 'CG', 'nome' => 'Coordenador Geral', 'tipo' => 'mesa', 'ativo' => true]);
+        $encargo = Encargo::query()->firstOrCreate(['codigo' => 'CG'], ['nome' => 'Coordenador Geral', 'tipo' => 'mesa', 'ativo' => true]);
 
         try {
             DesignacaoServico::query()->create([
