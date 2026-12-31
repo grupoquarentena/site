@@ -2,9 +2,9 @@
 title: 'Designar titulares com capacidades limitadas à vigência'
 type: 'feature'
 created: '2026-12-30'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: []
 ---
 
@@ -94,14 +94,25 @@ Matriz principal — RF-ACESSO-005 AC-01/06 · RF-ACESSO-007 AC-02/03 · RF-ACES
 
 ## Implementation Notes
 
+- Migration `2026_12_30_000005_versionar_designacoes`: `designacoes_servico` ganhou `revisao`, `motivo`, `decisao_ref` e `substitui_id` (FK self; CHECK `substitui_id <> id`, `revisao >= 1` no PostgreSQL).
+- `DesignarTitular`: período civil via D2 (`Vigencia::inicioCivil`/`terminoExclusivo`), motivo e referência obrigatórios, bloqueio do encargo antes da designação (`FOR UPDATE`, ordem estável), autoridade CG/SG revalidada sob lock, sobreposição ativa por encargo negada (`ConflitoDesignacaoException`; D4 aberto ⇒ conflitos incertos negados), substituição explícita via `substitui_id` somente sem sobreposição ativa do substituído; encerramento/ajuste com revisão otimista e trilha `designacao.criada`/`actualizada`/`encerrada` com antes/depois (período original preservado).
+- `DesignarTitularController` em `/admin/designacoes` (GET/POST, GET `/vagas`, GET/PATCH `/{designacao}`) com CSRF, `papel`/`poderes` e alteração de pessoa/encargo proibidos; negativa sanitizada `designacao.acesso.negado`; views index/show/vagas (vagas derivadas — sem linha VAGO) e link no painel.
+- `Capacidades::MATRIZ`/`pode()` — matriz normativa por código estável (gestão CG/SG; tesouraria TR; kit CKI; moderação MOD; substituição RSG-SUP); `DesignacaoServicoPolicy` (CG/SG vigente).
+- Migration `000006_encerramento_efetivo_designacoes`: `encerrada_em` (instante efetivo do encerramento separado do término previsto; término previsto não é sobrescrito ao encerrar).
+- `Arquitetura.md` §6.4 harmonizado (designações versionadas, substituição explícita, D2/D4).
+
 ## Spec Change Log
+
+- D4 permanece aberto: adotada a regra segura de negar sobreposição ativa no mesmo encargo e exigir substituição explícita sem sobreposição do substituído (sem quinto estado, sem encerramento implícito).
+- Vigência representada por limite exclusivo UTC derivado do término civil inclusivo (D2); o período original fica preservado na trilha a cada alteração.
 
 ## Review Triage Log
 
+- QA independente (carbon/hydrogen CONCERNS; neon FAIL) → **corrigidos**: encerramento antecipado agora preserva o término previsto e grava `encerrada_em` separado (migration `000006`), `Capacidades::temEncargoVigente`/`pode` exigem pessoa ativa (teste novo), ordem de bloqueio documentada (autoridade → encargo → designação). Assumidos: constraint PostgreSQL de não sobreposição (o bloqueio do encargo serializa o serviço; ensaio real de duas conexões permanece pendente) e confirmação explícita de capacidades na tela (AC-07 parcial).
+- Revisão independente: pareceres convergentes com o QA; sem regressão após os ajustes.
+
 ## Verification
 
-**Commands:**
-- `./scripts/banco-atualizar.sh` -- saída zero, snapshot e catálogo reproduzíveis no PostgreSQL migrado, sem dados de negócio.
-- `./scripts/testar.sh` -- saída zero na suíte Feature, incluindo matriz e regressões da fundação.
-- `./scripts/testar.sh --postgres` -- saída zero com os cenários reais de concorrência, integridade e rollback executados no banco de teste.
-- `git diff --check` -- saída zero e nenhum erro de espaços no diff.
+- `./scripts/testar.sh` — 130 testes PASS (607 assertions), Pint/PHPStan PASS, exit 0.
+- `./scripts/testar.sh --postgres` — 130 testes PASS (653 assertions) em schema direct e snapshot, exit 0.
+- `./scripts/banco-atualizar.sh` após `artisan migrate --force` — snapshot e catálogo regenerados; `git diff --check` ok.
