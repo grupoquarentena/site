@@ -113,6 +113,11 @@ Matriz principal — RF-ACESSO-011 AC-01/02 · RF-AUDITORIA-001 AC-01/03–06 ·
 - `./scripts/testar.sh --postgres` — 151 testes PASS (865 assertions) em schema direct e snapshot, exit 0.
 - `./scripts/banco-atualizar.sh` após `artisan migrate --force` — snapshot e catálogo regenerados; `git diff --check` ok.
 
+## Retrospectiva (Story 1.8)
+
+- **Funcionou:** conclusão temporal por término com ator `job` (sem usuário fictício) e efetivo/registro separados; confirmação D5 com lista homologada vazia por padrão, autoridade distinta do registrador e revalidação também na aplicação; aplicação idempotente sob lock com obsoletas canceladas sem efeito; rollback em falha de trilha; recuperação de confirmação sem dispatch por `executar`/`reprocessar`; índice único parcial de efeito aplicado no PostgreSQL; leitura sensível auditada sem conteúdo e referência restrita mascarada na trilha.
+- **A melhorar:** ensaio com dois workers/conexões simultâneas; homologar worker/scheduler no runtime antes de efeitos reais; definir D5 (autoridades confirmadoras) e revisar o texto de referência restrita na tela (mínimo necessário).
+
 **Commands:**
 - `./scripts/banco-atualizar.sh` -- saída zero, snapshot e catálogo reproduzíveis no PostgreSQL migrado, sem dados de negócio.
 - `./scripts/testar.sh` -- saída zero na suíte Feature, incluindo matriz e regressões da fundação.
