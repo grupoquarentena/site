@@ -282,6 +282,43 @@ class ConciliarMandatosTest extends TestCase
         $this->assertSame(2, Auditoria::query()->where('acao', 'mandato.encerrado')->count());
     }
 
+    public function test_revalidacao_d5_na_aplicacao_e_leitura_sensivel_auditada(): void
+    {
+        $gestor = $this->gestor();
+        Queue::fake();
+        config(['identidade.confirmadores_d5' => ['Conselho Fiscal NA']]);
+        $regra = RegraServico::query()->where('chave', 'destituicao_duas_faltas_recaida')->firstOrFail();
+        $servico = app(ConciliarMandatos::class);
+        $servico->habilitarRegra($regra->id, true, 'DELIB-REG-005', true, $gestor);
+        $regra->refresh();
+
+        $d = $this->designacaoAtiva($this->pessoa('Titular D5 Revalidado'), 'TR');
+        $c = $servico->criarConfirmacao($d->id, $regra->id, 'Conselho Fiscal NA', 'ATA-SECRETA-1', 'Fato confirmado', $gestor);
+        $this->assertSame('pendente', $c->estado);
+
+        // A trilha não guarda o conteúdo da referência restrita.
+        $auditoriaRegistro = Auditoria::query()->where('acao', 'confirmacao.registrada')->firstOrFail();
+        $this->assertStringNotContainsString('ATA-SECRETA-1', json_encode($auditoriaRegistro->depois_redigido));
+
+        // Homologação removida antes da aplicação: efeito negado e confirmação cancelada.
+        config(['identidade.confirmadores_d5' => []]);
+        $this->assertNull($servico->processarConfirmacao($c->id));
+        $this->assertSame('cancelada', $c->fresh()->estado);
+        $this->assertSame('ativo', $d->fresh()->status);
+        $this->assertDatabaseHas('auditorias', ['acao' => 'confirmacao.obsoleta', 'entidade_id' => (string) $c->id]);
+
+        // Homologação restaurada: nova confirmação é aceita; a leitura da tela é auditada sem conteúdo.
+        config(['identidade.confirmadores_d5' => ['Conselho Fiscal NA']]);
+        $c2 = $servico->criarConfirmacao($d->id, $regra->id, 'Conselho Fiscal NA', 'ATA-SECRETA-2', 'Fato confirmado', $gestor);
+        $this->actingAs($gestor)->get('/admin/manutencao')->assertOk();
+        $this->assertDatabaseHas('auditorias', ['acao' => 'manutencao.leitura_sensivel', 'usuario_id' => $gestor->id]);
+        $auditoriaLeitura = Auditoria::query()->where('acao', 'manutencao.leitura_sensivel')->firstOrFail();
+        $this->assertStringNotContainsString('ATA-SECRETA-2', json_encode($auditoriaLeitura->depois_redigido));
+
+        $this->assertInstanceOf(DesignacaoServico::class, $servico->processarConfirmacao($c2->id));
+        $this->assertSame('destituido', $d->fresh()->status);
+    }
+
     public function test_negativas_de_acesso_e_payload(): void
     {
         $gestor = $this->gestor();

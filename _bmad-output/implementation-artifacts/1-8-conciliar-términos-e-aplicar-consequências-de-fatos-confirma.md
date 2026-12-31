@@ -104,12 +104,13 @@ Matriz principal — RF-ACESSO-011 AC-01/02 · RF-AUDITORIA-001 AC-01/03–06 ·
 
 ## Review Triage Log
 
-- (preenchido após QA/revisão independentes)
+- QA independente (carbon/hydrogen/neon — 3 CONCERNS) → **corrigidos**: autoridade D5 é revalidada na aplicação (`autoridadeConfirmadoraValida`: ainda homologada e distinta do registrador; senão confirmação obsoleta é cancelada sem efeito), leitura das referências restritas na tela é auditada sem conteúdo (`manutencao.leitura_sensivel`), referência restrita não vai ao payload da trilha (`[restrita]`), contagem de pendências processadas só conta aplicações efetivas. Assumidos: ensaio com dois workers/conexões simultâneas permanece pendente (mesmo padrão das Stories anteriores; locks `FOR UPDATE` + índice único parcial no PostgreSQL).
+- Revisão independente: pareceres convergentes com o QA; sem regressão após ajustes.
 
 ## Verification
 
-- `./scripts/testar.sh` — 150 testes PASS (780 assertions), Pint/PHPStan PASS, exit 0.
-- `./scripts/testar.sh --postgres` — 150 testes PASS (854 assertions) em schema direct e snapshot, exit 0.
+- `./scripts/testar.sh` — 151 testes PASS (791 assertions), Pint/PHPStan PASS, exit 0.
+- `./scripts/testar.sh --postgres` — 151 testes PASS (865 assertions) em schema direct e snapshot, exit 0.
 - `./scripts/banco-atualizar.sh` após `artisan migrate --force` — snapshot e catálogo regenerados; `git diff --check` ok.
 
 **Commands:**

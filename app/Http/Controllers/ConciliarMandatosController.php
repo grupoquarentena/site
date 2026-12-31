@@ -27,6 +27,18 @@ class ConciliarMandatosController extends Controller
     {
         $this->autorizar($request);
 
+        // Leitura de dados institucionais restritos é auditada sem conteúdo (fail-closed).
+        $ator = $this->ator($request);
+        $this->auditoria->registrar([
+            'usuario_id' => $ator->getKey(),
+            'ator_tipo' => 'usuario',
+            'correlacao_id' => (string) Str::uuid(),
+            'origem' => 'web',
+            'modulo' => 'servico',
+            'acao' => 'manutencao.leitura_sensivel',
+            'entidade' => 'confirmacoes_servico',
+        ]);
+
         return view('admin.manutencao.index', [
             'regras' => $this->servico->listarRegras(),
             'confirmacoes' => $this->servico->listarConfirmacoes(),

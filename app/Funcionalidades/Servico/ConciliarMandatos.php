@@ -256,6 +256,7 @@ class ConciliarMandatos
             $obsoleta = ! $regra instanceof RegraServico
                 || ! $regra->habilitada
                 || (int) $regra->revisao !== (int) $confirmacao->versao_regra
+                || ! $this->autoridadeConfirmadoraValida($confirmacao)
                 || ! $designacao instanceof DesignacaoServico
                 || $designacao->status !== 'ativo'
                 || $termino === null
@@ -310,8 +311,9 @@ class ConciliarMandatos
         $processadas = 0;
         foreach ($ids as $id) {
             $resultado = $this->processarConfirmacao((int) $id, $origem);
-            $processadas++;
-            unset($resultado);
+            if ($resultado instanceof DesignacaoServico) {
+                $processadas++;
+            }
         }
 
         return $processadas;
@@ -356,11 +358,26 @@ class ConciliarMandatos
             'confirmador_ref' => $confirmacao->confirmador_ref,
             'registrado_por_usuario_id' => $confirmacao->registrado_por_usuario_id,
             'motivo' => $confirmacao->motivo,
-            'referencia' => $confirmacao->referencia,
+            'referencia' => '[restrita]',
             'estado' => $confirmacao->estado,
             'revisao' => (int) $confirmacao->revisao,
             'processado_em' => $this->comoUtc($confirmacao->processado_em)?->toIso8601String(),
         ];
+    }
+
+    /** Revalida na aplicação: autoridade ainda homologada (D5) e distinta do registrador. */
+    private function autoridadeConfirmadoraValida(ConfirmacaoServico $confirmacao): bool
+    {
+        $permitidos = config('identidade.confirmadores_d5', []);
+        if (! is_array($permitidos) || ! in_array((string) $confirmacao->confirmador_ref, $permitidos, true)) {
+            return false;
+        }
+        $registrador = Usuario::query()->with('pessoa')->find($confirmacao->registrado_por_usuario_id);
+        if (! $registrador instanceof Usuario) {
+            return false;
+        }
+
+        return ! $this->eAutoconfirmacao($registrador, (string) $confirmacao->confirmador_ref);
     }
 
     private function eAutoconfirmacao(Usuario $ator, string $confirmadorRef): bool
