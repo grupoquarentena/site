@@ -21,6 +21,7 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | auditorias | antes_redigido | jsonb | YES |
 | auditorias | depois_redigido | jsonb | YES |
 | auditorias | ocorrido_em | timestamp with time zone | NO |
+| auditorias | sessao_elevada_id | bigint | YES |
 | cache | key | character varying | NO |
 | cache | value | text | NO |
 | cache | expiration | integer | NO |
@@ -171,6 +172,24 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | sessions | user_agent | text | YES |
 | sessions | payload | text | NO |
 | sessions | last_activity | integer | NO |
+| sessoes_elevadas | id | bigint | NO |
+| sessoes_elevadas | usuario_id | bigint | NO |
+| sessoes_elevadas | sessao_id | character varying | NO |
+| sessoes_elevadas | verificado_em | timestamp with time zone | NO |
+| sessoes_elevadas | mfa_metodo | character varying | NO |
+| sessoes_elevadas | aberto_em | timestamp with time zone | NO |
+| sessoes_elevadas | expira_em | timestamp with time zone | NO |
+| sessoes_elevadas | ultima_atividade_em | timestamp with time zone | NO |
+| sessoes_elevadas | limite_inatividade_minutos | integer | NO |
+| sessoes_elevadas | justificativa | character varying | NO |
+| sessoes_elevadas | politica_versao | character varying | NO |
+| sessoes_elevadas | versao_custodia | bigint | NO |
+| sessoes_elevadas | versao_autenticacao | bigint | NO |
+| sessoes_elevadas | encerrado_em | timestamp with time zone | YES |
+| sessoes_elevadas | encerrado_motivo | character varying | YES |
+| sessoes_elevadas | revisao | bigint | NO |
+| sessoes_elevadas | created_at | timestamp with time zone | YES |
+| sessoes_elevadas | updated_at | timestamp with time zone | YES |
 | usuarios | id | bigint | NO |
 | usuarios | pessoa_id | bigint | NO |
 | usuarios | email | character varying | NO |

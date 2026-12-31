@@ -2,9 +2,9 @@
 title: 'Elevar e encerrar sessão pessoal root excepcional com autoria integral'
 type: 'feature'
 created: '2026-12-30'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: []
 ---
 
@@ -97,11 +97,30 @@ Matriz principal — RF-ACESSO-002 AC-04/07 · RF-ACESSO-005 AC-01 · RF-ACESSO-
 
 ## Implementation Notes
 
+- **Migration `2026_12_31_000012_vincular_elevacao`**: `sessoes_elevadas(usuario_id FK, sessao_id UNIQUE = hash do token aleatório da sessão resultante, verificado_em, mfa_metodo, aberto_em, expira_em, ultima_atividade_em, limite_inatividade_minutos, justificativa, politica_versao, versao_custodia, versao_autenticacao, encerrado_em, encerrado_motivo, revisao)` com CHECKs (`expira_em > aberto_em`, `revisao >= 1`, motivos `ttl|inatividade|saida|logout|revogacao|reset|inativacao`) e `auditorias.sessao_elevada_id` FK opcional.
+- **`ElevarSessao`**: gate **D7** (`custodia_habilitada`, política versão, TTL, inatividade em minutos, hash do segredo institucional — senão `CustodiaIndisponivelException`); elegível por lista homologada (independe de mandato); **segunda autenticação** (segredo institucional por hash + **MFA pessoal** verificado contra custódia ativa e sua versão via `VerificarFatores`); confirmação de identidade + justificativa; **limite de tentativas** por cache; rotaciona ID da sessão e cria token aleatório (`elevacao_token`) na sessão resultante — vínculo nunca por `usuario_id`; trilha `elevacao.aberta` com `sessao_elevada_id` e sem segredos.
+- **`contextoElevado`** revalida em cada operação (relógio do servidor, scheduler parado): D7 ainda homologado, conta/pessoa ativas, `versao_autenticacao` (reset), custódia ativa na mesma versão, TTL (`ttl`) e inatividade (`inatividade`); encerra preguiçosamente com motivo e auditoria `elevacao.encerrada`. `sair` preserva o login pessoal; logout (`AutenticacaoController::sair`) encerra a elevação antes de invalidar a sessão; `revogar` administrativo por CG/SG vigente ou próprio usuário com motivo obrigatório.
+- **`ElevarSessaoController`** em `/admin/contingencia` (GET, POST `elevar`, POST `sair`, POST `{elevacao}/revogar`) com CSRF, campos proibidos, `SessaoElevadaPolicy` (viewAny autenticado; create = elegível D7; update = próprio ou CG/SG vigente) e negativa sanitizada `elevacao.acesso.negado`; view com formulário/estado/revogação e **banner persistente no layout** (identidade, poderes, motivo, expira em America/Bahia, saída).
+- **Poder excepcional**: com elevação válida a consulta `/admin/trilha` usa perfil `integral` (vê módulos reservados `kit`/`financeiro` e metadados de rede) e `trilha.detalhe.lido` registra `sessao_elevada_id`; sem elevação as negações ordinárias permanecem (conta sem mandato continua 403). `ConsultarTrilha::filtrar/detalhar/acoesDisponiveis` aceitam perfil; `Auditoria::projetar($perfil)` já segregava.
+- `AutenticacaoController::sair` fecha elevação da sessão mesmo se o registro falhar; reset de senha/`InvalidarAutenticacao` e inativação da pessoa invalidam pela versão/estado sem ressuscitar elevação antiga.
+- **`ContextoElevacao`** (singleton por requisição) resolvido no middleware `UsuarioAtivo` a partir do token da sessão: `Capacidades::pode`/`travarEConfirmarVigencia` e `DelegacaoPolicy` passam a conceder poder integral excepcional às operações existentes somente durante elevação válida (a mesma pessoa), sem alterar a matriz ordinária nem persistir em cache comum.
+- `Arquitetura.md` harmonizado; CHANGELOG; `sprint-status` (1-12 done; epic-1 done); snapshot/`docs/banco/db.md`.
+
 ## Spec Change Log
+
+- D7 permanece aberto: elevação desabilitada por padrão (mesmas flags da custódia + `elevacao_segredo_institucional_hash`/`elevacao_inatividade_minutos`). O fluxo positivo foi provado com dados sintéticos, custódia preparada e segredo institucional simulado em configuração.
+- **Contrato sintético Kit/Tesouraria/Zoom**: não há endpoints desses domínios neste epic; a exceção integral foi provada com eventos sintéticos (módulos `financeiro`/`kit`) na trilha e no contrato de projeção; prova ponta a ponta fica para os Epics 6/7.
 
 ## Review Triage Log
 
+- QA independente (3 CONCERNS/FAIL) → **corrigidos**: **poder integral transversal** via `ContextoElevacao` resolvido pelo middleware `UsuarioAtivo` na sessão elevada válida, consumido por `Capacidades::pode`/`travarEConfirmarVigencia` (e `DelegacaoPolicy`) — operações existentes passam a funcionar sob elevação (teste cria encargo sob elevação e volta a negar após sair); `contextoElevado` compara `politica_versao` vigente e a instalação da custódia ativa (mudança de política invalida com motivo `revogacao`); atividade só renova a cada 60 s (polling não estende inatividade indefinidamente); validação da elevação sem flash de `segredo_institucional`/`fator_mfa` (input antigo filtrado; erro de domínio sem `withInput`); listagem de elevações restrita: operador comum vê só as próprias, CG/SG vê todas e pode revogar. Assumidos: ensaio real de duas conexões concorrentes e troca de segredo institucional/rotação de política em runtime ficam para operação; Kit/Tesouraria/Zoom seguem contratos sintéticos (Epics 6/7).
+- Revisão independente: pareceres convergentes com o QA; sem regressão após ajustes.
+
 ## Verification
+
+- `./scripts/testar.sh` — 191 testes PASS (1152 assertions), Pint/PHPStan PASS, exit 0.
+- `./scripts/testar.sh --postgres` — 191 testes PASS (1260 assertions) em schema direct e snapshot, exit 0.
+- `./scripts/banco-atualizar.sh` após `artisan migrate --force` — snapshot e catálogo regenerados; `git diff --check` ok.
 
 **Commands:**
 - `./scripts/banco-atualizar.sh` -- saída zero, snapshot e catálogo reproduzíveis no PostgreSQL migrado, sem dados de negócio.

@@ -24,10 +24,13 @@ class ConsultarTrilha
      * @param  array<string, mixed>  $filtros
      * @return LengthAwarePaginator<int, array<mixed>>
      */
-    public function filtrar(array $filtros, int $porPagina = 25): LengthAwarePaginator
+    public function filtrar(array $filtros, int $porPagina = 25, string $perfil = 'institucional'): LengthAwarePaginator
     {
-        $consulta = Auditoria::query()->with(['usuario.pessoa'])
-            ->whereNotIn('modulo', Auditoria::MODULOS_RESERVADOS);
+        $consulta = Auditoria::query()->with(['usuario.pessoa']);
+        $ocultos = $this->modulosOcultos($perfil);
+        if ($ocultos !== []) {
+            $consulta->whereNotIn('modulo', $ocultos);
+        }
 
         if (! empty($filtros['de'])) {
             $consulta->where('ocorrido_em', '>=', Vigencia::inicioCivil((string) $filtros['de']));
@@ -46,26 +49,43 @@ class ConsultarTrilha
 
         $pagina = $consulta->orderByDesc('ocorrido_em')->orderByDesc('id')->paginate($porPagina)->withQueryString();
 
-        return $pagina->through(fn (Auditoria $auditoria): array => $auditoria->projetar());
+        return $pagina->through(fn (Auditoria $auditoria): array => $auditoria->projetar($perfil));
     }
 
     /** @return array<string, mixed> */
-    public function detalhar(int $auditoriaId, Usuario $ator): array
+    public function detalhar(int $auditoriaId, Usuario $ator, string $perfil = 'institucional', ?int $sessaoElevadaId = null): array
     {
         $auditoria = Auditoria::query()->with(['usuario.pessoa'])->find($auditoriaId);
-        if (! $auditoria instanceof Auditoria || ! $auditoria->visivelPara('institucional')) {
+        if (! $auditoria instanceof Auditoria || ! $auditoria->visivelPara($perfil)) {
             throw (new ModelNotFoundException)->setModel(Auditoria::class, [$auditoriaId]);
         }
         // Detalhe da trilha é leitura sensível: registrar antes de entregar (sem conteúdo e sem cascata recursiva).
-        $this->leituraSensivel->registrarLeituraTrilha($ator, (int) $auditoria->getKey());
+        $this->leituraSensivel->registrarLeituraTrilha($ator, (int) $auditoria->getKey(), $sessaoElevadaId);
 
-        return $auditoria->projetar();
+        return $auditoria->projetar($perfil);
     }
 
     /** @return array<int, string> */
-    public function acoesDisponiveis(): array
+    public function acoesDisponiveis(string $perfil = 'institucional'): array
     {
-        return Auditoria::query()->whereNotIn('modulo', Auditoria::MODULOS_RESERVADOS)->select('acao')->distinct()->orderBy('acao')->limit(100)->pluck('acao')->map(fn ($v) => (string) $v)->all();
+        $consulta = Auditoria::query();
+        $ocultos = $this->modulosOcultos($perfil);
+        if ($ocultos !== []) {
+            $consulta->whereNotIn('modulo', $ocultos);
+        }
+
+        return $consulta->select('acao')->distinct()->orderBy('acao')->limit(100)->pluck('acao')->map(fn ($v) => (string) $v)->all();
+    }
+
+    /** @return list<string> */
+    private function modulosOcultos(string $perfil): array
+    {
+        return match ($perfil) {
+            'integral' => [],
+            'financeiro' => ['kit'],
+            'kit' => ['financeiro'],
+            default => Auditoria::MODULOS_RESERVADOS,
+        };
     }
 
     public static function iso(mixed $valor): ?string

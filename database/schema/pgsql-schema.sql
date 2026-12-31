@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict bhFmq8h1pG9dn7M70oD3YflmlUnk7GK5UsnlShLE0J40sE6MaE8l9crfE6s4cEg
+\restrict ec1FIRMgxlhMt2oJyklPKP6BDiIO4ptaXYMm4RfAYXCpNbvItf2hXYqBenLqHKP
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -71,6 +71,7 @@ CREATE TABLE public.auditorias (
     antes_redigido jsonb,
     depois_redigido jsonb,
     ocorrido_em timestamp(0) with time zone NOT NULL,
+    sessao_elevada_id bigint,
     CONSTRAINT auditorias_ator_tipo_check CHECK (((ator_tipo)::text = ANY ((ARRAY['usuario'::character varying, 'integracao'::character varying, 'job'::character varying, 'sistema'::character varying])::text[])))
 );
 
@@ -629,6 +630,54 @@ CREATE TABLE public.sessions (
 
 
 --
+-- Name: sessoes_elevadas; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.sessoes_elevadas (
+    id bigint NOT NULL,
+    usuario_id bigint NOT NULL,
+    sessao_id character varying(128) NOT NULL,
+    verificado_em timestamp(0) with time zone NOT NULL,
+    mfa_metodo character varying(40) NOT NULL,
+    aberto_em timestamp(0) with time zone NOT NULL,
+    expira_em timestamp(0) with time zone NOT NULL,
+    ultima_atividade_em timestamp(0) with time zone NOT NULL,
+    limite_inatividade_minutos integer NOT NULL,
+    justificativa character varying(500) NOT NULL,
+    politica_versao character varying(60) NOT NULL,
+    versao_custodia bigint NOT NULL,
+    versao_autenticacao bigint NOT NULL,
+    encerrado_em timestamp(0) with time zone,
+    encerrado_motivo character varying(30),
+    revisao bigint DEFAULT '1'::bigint NOT NULL,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone,
+    CONSTRAINT sessoes_elevadas_expiracao_check CHECK ((expira_em > aberto_em)),
+    CONSTRAINT sessoes_elevadas_motivo_check CHECK (((encerrado_motivo IS NULL) OR ((encerrado_motivo)::text = ANY ((ARRAY['ttl'::character varying, 'inatividade'::character varying, 'saida'::character varying, 'logout'::character varying, 'revogacao'::character varying, 'reset'::character varying, 'inativacao'::character varying])::text[])))),
+    CONSTRAINT sessoes_elevadas_revisao_check CHECK ((revisao >= 1))
+);
+
+
+--
+-- Name: sessoes_elevadas_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.sessoes_elevadas_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: sessoes_elevadas_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.sessoes_elevadas_id_seq OWNED BY public.sessoes_elevadas.id;
+
+
+--
 -- Name: usuarios; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -756,6 +805,13 @@ ALTER TABLE ONLY public.pessoas ALTER COLUMN id SET DEFAULT nextval('public.pess
 --
 
 ALTER TABLE ONLY public.regras_servico ALTER COLUMN id SET DEFAULT nextval('public.regras_servico_id_seq'::regclass);
+
+
+--
+-- Name: sessoes_elevadas id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sessoes_elevadas ALTER COLUMN id SET DEFAULT nextval('public.sessoes_elevadas_id_seq'::regclass);
 
 
 --
@@ -982,6 +1038,22 @@ ALTER TABLE ONLY public.sessions
 
 
 --
+-- Name: sessoes_elevadas sessoes_elevadas_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sessoes_elevadas
+    ADD CONSTRAINT sessoes_elevadas_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: sessoes_elevadas sessoes_elevadas_sessao_id_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sessoes_elevadas
+    ADD CONSTRAINT sessoes_elevadas_sessao_id_unique UNIQUE (sessao_id);
+
+
+--
 -- Name: usuarios usuarios_email_unique; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1132,6 +1204,14 @@ CREATE TRIGGER inicializacoes_sem_update_delete BEFORE DELETE OR UPDATE ON publi
 
 
 --
+-- Name: auditorias auditorias_sessao_elevada_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auditorias
+    ADD CONSTRAINT auditorias_sessao_elevada_id_foreign FOREIGN KEY (sessao_elevada_id) REFERENCES public.sessoes_elevadas(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: auditorias auditorias_usuario_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1276,6 +1356,14 @@ ALTER TABLE ONLY public.regras_servico
 
 
 --
+-- Name: sessoes_elevadas sessoes_elevadas_usuario_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sessoes_elevadas
+    ADD CONSTRAINT sessoes_elevadas_usuario_id_foreign FOREIGN KEY (usuario_id) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: usuarios usuarios_pessoa_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1287,13 +1375,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict bhFmq8h1pG9dn7M70oD3YflmlUnk7GK5UsnlShLE0J40sE6MaE8l9crfE6s4cEg
+\unrestrict ec1FIRMgxlhMt2oJyklPKP6BDiIO4ptaXYMm4RfAYXCpNbvItf2hXYqBenLqHKP
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict 0QsQyBVIg5VVcpe7A1BmdntagLkrhMpfuaZeG06sauZzcUjtZgYrUqUHKm6t8DM
+\restrict 3pyElhOsHdcHLhTehsj1eznuy4D4pu44hz5TJxFC2tpuPoF8X4hckR6RAk1CShj
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -1329,6 +1417,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 12	2026_12_30_000009_registrar_delegacoes	10
 13	2026_12_31_000010_trilha_append_only	11
 14	2026_12_31_000011_registrar_custodia	12
+15	2026_12_31_000012_vincular_elevacao	13
 \.
 
 
@@ -1336,11 +1425,11 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 14, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 15, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 0QsQyBVIg5VVcpe7A1BmdntagLkrhMpfuaZeG06sauZzcUjtZgYrUqUHKm6t8DM
+\unrestrict 3pyElhOsHdcHLhTehsj1eznuy4D4pu44hz5TJxFC2tpuPoF8X4hckR6RAk1CShj

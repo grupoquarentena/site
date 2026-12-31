@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Funcionalidades\Identidade\ElevarSessao;
 use App\Funcionalidades\Identidade\RegistrarAuditoria;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -87,6 +88,7 @@ class AutenticacaoController extends Controller
     {
         $falhaAuditoria = false;
         $usuario = $request->user();
+        $sessaoId = (string) $request->session()->get('elevacao_token', '');
 
         try {
             $this->auditoria->registrar([
@@ -99,6 +101,15 @@ class AutenticacaoController extends Controller
                 'ip_origem' => $request->ip(),
                 'user_agent' => $this->userAgent($request),
             ]);
+        } catch (Throwable) {
+            $falhaAuditoria = true;
+        }
+
+        // Encerrar elevação antes de invalidar a sessão; falha aqui não impede a retirada de poder.
+        try {
+            if ($sessaoId !== '') {
+                app(ElevarSessao::class)->encerrarPorSessao($sessaoId, 'logout');
+            }
         } catch (Throwable) {
             $falhaAuditoria = true;
         }

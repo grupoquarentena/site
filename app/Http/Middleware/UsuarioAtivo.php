@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Funcionalidades\Identidade\ContextoElevacao;
+use App\Funcionalidades\Identidade\ElevarSessao;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -22,11 +24,24 @@ class UsuarioAtivo
             return $this->derrubar($request);
         }
 
+        // Resolve a elevação excepcional da sessão (token) para esta requisição; sem token não há contexto elevado.
+        $contexto = app(ContextoElevacao::class);
+        $contexto->limpar();
+        $token = (string) $request->session()->get('elevacao_token', '');
+        if ($token !== '') {
+            try {
+                $contexto->definir(app(ElevarSessao::class)->contextoElevado($usuario, $token));
+            } catch (\Throwable) {
+                $contexto->limpar();
+            }
+        }
+
         return $next($request);
     }
 
     private function derrubar(Request $request): Response
     {
+        app(ContextoElevacao::class)->limpar();
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

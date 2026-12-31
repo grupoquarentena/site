@@ -44,6 +44,9 @@ class Capacidades
 
     public function pode(int $pessoaId, string $capacidade, ?CarbonInterface $em = null, string $escopoNecessario = 'gestao_completa'): bool
     {
+        if (app()->bound(ContextoElevacao::class) && app(ContextoElevacao::class)->ativaParaPessoa($pessoaId)) {
+            return true;
+        }
         $codigos = self::MATRIZ[$capacidade] ?? [];
         foreach ($codigos as $codigo) {
             if ($this->temEncargoVigente($pessoaId, $codigo, $em)) {
@@ -109,6 +112,9 @@ class Capacidades
     /** Igual a temEncargoVigente, porém bloqueia as designações (FOR UPDATE) para revalidação sob transação. */
     public function travarEConfirmarVigencia(int $pessoaId): bool
     {
+        if (app()->bound(ContextoElevacao::class) && app(ContextoElevacao::class)->ativaParaPessoa($pessoaId)) {
+            return true;
+        }
         $agora = CarbonImmutable::now()->utc();
 
         return DesignacaoServico::query()

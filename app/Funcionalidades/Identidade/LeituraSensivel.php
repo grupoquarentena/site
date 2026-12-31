@@ -11,7 +11,7 @@ class LeituraSensivel
     public function __construct(private readonly RegistrarAuditoria $auditoria) {}
 
     /** Registra a leitura do detalhe da trilha antes da entrega (sem conteúdo; sem cascata recursiva). */
-    public function registrarLeituraTrilha(Usuario $ator, int $auditoriaId): void
+    public function registrarLeituraTrilha(Usuario $ator, int $auditoriaId, ?int $sessaoElevadaId = null): void
     {
         $this->auditoria->registrar([
             'usuario_id' => $ator->getKey(),
@@ -24,6 +24,7 @@ class LeituraSensivel
             'entidade_id' => (string) $auditoriaId,
             'justificativa' => 'detalhe',
             'tipo_acesso' => 'leitura_sensivel',
+            'sessao_elevada_id' => $sessaoElevadaId,
         ]);
     }
 
