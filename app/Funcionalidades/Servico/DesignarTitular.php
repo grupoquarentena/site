@@ -155,7 +155,7 @@ class DesignarTitular
             if (! $original instanceof DesignacaoServico) {
                 throw new \InvalidArgumentException('Designação inexistente.');
             }
-            // Ordem estável de bloqueio: encargo primeiro (serializa concessões do mesmo cargo), depois designação.
+            // Ordem global de bloqueio: autoridade (usuário→pessoa→designações do ator) → encargo → designação alvo.
             Encargo::query()->lockForUpdate()->find($original->encargo_id);
             $designacao = DesignacaoServico::query()->lockForUpdate()->find($designacaoId);
             if (! $designacao instanceof DesignacaoServico) {
@@ -170,9 +170,18 @@ class DesignarTitular
 
             $antes = $this->redigir($designacao);
             $encerrando = $designacao->status === 'ativo' && $status !== 'ativo';
-            $designacao->inicio = $inicio;
-            $designacao->termino = $termino;
-            $designacao->status = $status;
+            if ($encerrando) {
+                // Encerramento antecipado não sobrescreve o término previsto: registra o instante efetivo à parte.
+                $designacao->status = $status;
+                $designacao->encerrada_em = CarbonImmutable::now()->utc();
+            } else {
+                $designacao->inicio = $inicio;
+                $designacao->termino = $termino;
+                $designacao->status = $status;
+                if ($status === 'ativo') {
+                    $designacao->encerrada_em = null;
+                }
+            }
             $designacao->motivo = mb_substr($motivo, 0, 500);
             $designacao->decisao_ref = mb_substr($decisao, 0, 200);
             $designacao->revisao = $revisaoEsperada + 1;
@@ -235,6 +244,7 @@ class DesignarTitular
             'inicio' => $this->comoUtc($designacao->inicio)?->toIso8601String(),
             'termino' => $this->comoUtc($designacao->termino)?->toIso8601String(),
             'status' => $designacao->status,
+            'encerrada_em' => $this->comoUtc($designacao->encerrada_em)?->toIso8601String(),
             'motivo' => $designacao->motivo,
             'decisao_ref' => $designacao->decisao_ref,
             'substitui_id' => $designacao->substitui_id,

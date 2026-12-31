@@ -203,7 +203,9 @@ class DesignarTitularTest extends TestCase
         $designacao->refresh();
         $this->assertSame('destituido', $designacao->status);
         $this->assertSame(2, $designacao->revisao);
-        $this->assertSame('2027-01-01 03:00:00', $designacao->termino->utc()->format('Y-m-d H:i:s'));
+        // Encerramento antecipado preserva o término previsto e registra o instante efetivo à parte.
+        $this->assertSame('2027-06-01 03:00:00', $designacao->termino->utc()->format('Y-m-d H:i:s'));
+        $this->assertNotNull($designacao->encerrada_em);
 
         $auditoria = Auditoria::query()->where('acao', 'designacao.encerrada')->firstOrFail();
         $antes = is_string($auditoria->antes_redigido) ? json_decode($auditoria->antes_redigido, true) : $auditoria->antes_redigido;
@@ -301,6 +303,23 @@ class DesignarTitularTest extends TestCase
         foreach (array_keys(Capacidades::MATRIZ) as $capacidade) {
             $this->assertFalse($capacidades->pode($semEncargo->id, $capacidade, $meio));
         }
+    }
+
+    public function test_pessoa_inativa_nao_recebe_capacidade(): void
+    {
+        $gestor = $this->gestor();
+        $titular = $this->pessoa('Pessoa Desligada');
+        $this->actingAs($gestor)->post('/admin/designacoes', $this->payload($titular, 'TR', [
+            'inicio' => '2026-12-01',
+            'termino' => '2027-12-31',
+        ]))->assertRedirect();
+
+        $capacidades = app(Capacidades::class);
+        $meio = CarbonImmutable::parse('2027-06-15 12:00', 'America/Bahia');
+        $this->assertTrue($capacidades->pode($titular->id, 'tesouraria', $meio));
+
+        $titular->update(['ativo' => false]);
+        $this->assertFalse($capacidades->pode($titular->id, 'tesouraria', $meio));
     }
 
     public function test_titular_historico_sem_conta_pode_ser_designado(): void

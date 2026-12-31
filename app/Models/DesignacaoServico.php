@@ -12,13 +12,14 @@ class DesignacaoServico extends Model
 
     protected $table = 'designacoes_servico';
 
-    protected $fillable = ['pessoa_id', 'encargo_id', 'inicio', 'termino', 'status', 'motivo', 'decisao_ref', 'substitui_id'];
+    protected $fillable = ['pessoa_id', 'encargo_id', 'inicio', 'termino', 'status', 'motivo', 'decisao_ref', 'substitui_id', 'encerrada_em'];
 
     protected function casts(): array
     {
         return [
             'inicio' => UtcDatetime::class,
             'termino' => UtcDatetime::class,
+            'encerrada_em' => UtcDatetime::class,
             'revisao' => 'integer',
         ];
     }

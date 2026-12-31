@@ -17,6 +17,7 @@ class Capacidades
             ->where('status', 'ativo')
             ->where('inicio', '<=', $agora)
             ->where('termino', '>', $agora)
+            ->whereHas('pessoa', fn ($q) => $q->where('ativo', true))
             ->whereHas('encargo', fn ($q) => $q->where('codigo', $codigo)->where('ativo', true))
             ->exists();
     }
@@ -55,6 +56,7 @@ class Capacidades
             ->where('status', 'ativo')
             ->where('inicio', '<=', $agora)
             ->where('termino', '>', $agora)
+            ->whereHas('pessoa', fn ($q) => $q->where('ativo', true))
             ->whereHas('encargo', fn ($q) => $q->whereIn('codigo', ['CG', 'SG'])->where('ativo', true))
             ->lockForUpdate()
             ->first() !== null;

@@ -39,6 +39,7 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | designacoes_servico | motivo | character varying | YES |
 | designacoes_servico | decisao_ref | character varying | YES |
 | designacoes_servico | substitui_id | bigint | YES |
+| designacoes_servico | encerrada_em | timestamp with time zone | YES |
 | encargos | id | bigint | NO |
 | encargos | codigo | character varying | NO |
 | encargos | nome | character varying | NO |

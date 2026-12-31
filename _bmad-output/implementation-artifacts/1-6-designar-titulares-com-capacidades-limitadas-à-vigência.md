@@ -98,6 +98,7 @@ Matriz principal — RF-ACESSO-005 AC-01/06 · RF-ACESSO-007 AC-02/03 · RF-ACES
 - `DesignarTitular`: período civil via D2 (`Vigencia::inicioCivil`/`terminoExclusivo`), motivo e referência obrigatórios, bloqueio do encargo antes da designação (`FOR UPDATE`, ordem estável), autoridade CG/SG revalidada sob lock, sobreposição ativa por encargo negada (`ConflitoDesignacaoException`; D4 aberto ⇒ conflitos incertos negados), substituição explícita via `substitui_id` somente sem sobreposição ativa do substituído; encerramento/ajuste com revisão otimista e trilha `designacao.criada`/`actualizada`/`encerrada` com antes/depois (período original preservado).
 - `DesignarTitularController` em `/admin/designacoes` (GET/POST, GET `/vagas`, GET/PATCH `/{designacao}`) com CSRF, `papel`/`poderes` e alteração de pessoa/encargo proibidos; negativa sanitizada `designacao.acesso.negado`; views index/show/vagas (vagas derivadas — sem linha VAGO) e link no painel.
 - `Capacidades::MATRIZ`/`pode()` — matriz normativa por código estável (gestão CG/SG; tesouraria TR; kit CKI; moderação MOD; substituição RSG-SUP); `DesignacaoServicoPolicy` (CG/SG vigente).
+- Migration `000006_encerramento_efetivo_designacoes`: `encerrada_em` (instante efetivo do encerramento separado do término previsto; término previsto não é sobrescrito ao encerrar).
 - `Arquitetura.md` §6.4 harmonizado (designações versionadas, substituição explícita, D2/D4).
 
 ## Spec Change Log
@@ -107,10 +108,11 @@ Matriz principal — RF-ACESSO-005 AC-01/06 · RF-ACESSO-007 AC-02/03 · RF-ACES
 
 ## Review Triage Log
 
-- (preenchido após QA/revisão independentes)
+- QA independente (carbon/hydrogen CONCERNS; neon FAIL) → **corrigidos**: encerramento antecipado agora preserva o término previsto e grava `encerrada_em` separado (migration `000006`), `Capacidades::temEncargoVigente`/`pode` exigem pessoa ativa (teste novo), ordem de bloqueio documentada (autoridade → encargo → designação). Assumidos: constraint PostgreSQL de não sobreposição (o bloqueio do encargo serializa o serviço; ensaio real de duas conexões permanece pendente) e confirmação explícita de capacidades na tela (AC-07 parcial).
+- Revisão independente: pareceres convergentes com o QA; sem regressão após os ajustes.
 
 ## Verification
 
-- `./scripts/testar.sh` — 129 testes PASS (603 assertions), Pint/PHPStan PASS, exit 0.
-- `./scripts/testar.sh --postgres` — 129 testes PASS (649 assertions) em schema direct e snapshot, exit 0.
+- `./scripts/testar.sh` — 130 testes PASS (607 assertions), Pint/PHPStan PASS, exit 0.
+- `./scripts/testar.sh --postgres` — 130 testes PASS (653 assertions) em schema direct e snapshot, exit 0.
 - `./scripts/banco-atualizar.sh` após `artisan migrate --force` — snapshot e catálogo regenerados; `git diff --check` ok.
