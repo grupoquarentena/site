@@ -103,3 +103,8 @@ Matriz principal — RF-ACESSO-001 AC-01/05/06 · RF-ACESSO-002 AC-05 · RF-ACES
 - `./scripts/testar.sh` — Pint PASS, PHPStan PASS, 100 testes PASS (374 assertions), exit 0.
 - `./scripts/testar.sh --postgres` — 100 testes PASS (400 assertions) em schema direct e snapshot, exit 0.
 - `git diff --check` ok.
+
+## Retrospectiva (Story 1.3)
+
+- **Funcionou:** gate D3 explícito no serviço/controller/tela (default indisponível, 503); revalidação de autoridade com `FOR UPDATE` nas designações; invalidação de sessões reutilizando `versao_autenticacao` de 1.2; e-mail mascarado e proibição de campos de papel/poderes.
+- **A melhorar:** rodar a suíte PostgreSQL também após mudanças de config/gate (o QA/revisão pegou o `GerirContaPostgresTest` sem habilitar D3); criar ensaio real de concorrência (duas conexões) e de duas sessões persistentes; levar `auth_versao`/negativa de anônimo para middleware.
