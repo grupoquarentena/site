@@ -11,7 +11,7 @@ class Integracao extends Model
 
     protected $fillable = [
         'chave', 'nome', 'endpoint', 'versao_api', 'webhook_url', 'parametros',
-        'ativo', 'editavel_por', 'escopo', 'modificado_por', 'revisao',
+        'ativo', 'editavel_por', 'escopo', 'modificado_por', 'revisao', 'teste_seq',
     ];
 
     protected $hidden = ['parametros'];
@@ -22,6 +22,7 @@ class Integracao extends Model
             'parametros' => 'array',
             'ativo' => 'boolean',
             'revisao' => 'integer',
+            'teste_seq' => 'integer',
         ];
     }
 

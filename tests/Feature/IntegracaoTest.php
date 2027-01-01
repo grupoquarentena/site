@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Funcionalidades\Identidade\ConflitoRevisaoException;
 use App\Funcionalidades\Identidade\RegistrarAuditoria;
 use App\Funcionalidades\Integracoes\ResolverEnderecos;
 use App\Funcionalidades\Integracoes\ValidarIntegracao;
@@ -13,6 +14,7 @@ use App\Models\Integracao;
 use App\Models\Pessoa;
 use App\Models\Usuario;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -149,7 +151,7 @@ class IntegracaoTest extends TestCase
         $respostaIndex = $this->actingAs($gestor)->get('/admin/integracoes')->assertOk()->assertDontSee($segredo);
         $this->assertStringContainsString('no-store', (string) $respostaIndex->headers->get('Cache-Control'));
 
-        Http::fake(['https://integracoes.example.com/api/health' => Http::response(['ok' => true], 200)]);
+        Http::fake(['https://integracoes.example.com/api/health' => Http::response([['name' => 'teste']], 200, ['Content-Type' => 'application/json'])]);
         $this->actingAs($gestor)->post('/admin/integracoes/testar', ['integracao_id' => $integracao->id])->assertRedirect()->assertSessionHas('status');
         $this->assertNotNull($credencial->fresh()->confirmada_em);
         Http::assertSent(fn ($request): bool => $request->url() === 'https://integracoes.example.com/api/health'
@@ -229,7 +231,7 @@ class IntegracaoTest extends TestCase
         ])->assertRedirect();
         $httpStatus = 200;
         Http::fake(function () use (&$httpStatus) {
-            return Http::response(['ok' => $httpStatus === 200], $httpStatus);
+            return Http::response($httpStatus === 200 ? [['name' => 'teste']] : ['erro' => 'x'], $httpStatus, ['Content-Type' => 'application/json']);
         });
         $this->actingAs($gestor)->post('/admin/integracoes/testar', ['integracao_id' => $integracao->id])->assertRedirect();
         $v1 = CredencialIntegracao::query()->where('versao', 1)->firstOrFail();
@@ -322,7 +324,7 @@ class IntegracaoTest extends TestCase
             'integracao_id' => $integracao->id, 'segredo' => 'segredo-super-secreto-123', 'revisao' => 1,
         ])->assertRedirect();
         $resolver->chamadas = 0;
-        Http::fake(['https://integracoes.example.com/api/health' => Http::response(['ok' => true], 200)]);
+        Http::fake(['https://integracoes.example.com/api/health' => Http::response([['name' => 'teste']], 200, ['Content-Type' => 'application/json'])]);
         $this->actingAs($gestor)->post('/admin/integracoes/testar', ['integracao_id' => $integracao->id])->assertRedirect();
         $this->assertSame(1, $resolver->chamadas);
         $this->assertNotNull(CredencialIntegracao::query()->firstOrFail()->confirmada_em);
@@ -347,7 +349,7 @@ class IntegracaoTest extends TestCase
         $gestor = $this->gestor();
         $httpStatus = 200;
         Http::fake(function () use (&$httpStatus) {
-            return Http::response(['ok' => $httpStatus === 200], $httpStatus, ['Content-Type' => 'application/json']);
+            return Http::response($httpStatus === 200 ? [['name' => 'teste']] : ['erro' => 'x'], $httpStatus, ['Content-Type' => 'application/json']);
         });
         $this->actingAs($gestor)->post('/admin/integracoes/salvar', $this->payload())->assertRedirect();
         $integracao = Integracao::query()->firstOrFail();
@@ -387,7 +389,7 @@ class IntegracaoTest extends TestCase
         $gestor = $this->gestor();
         $httpStatus = 200;
         Http::fake(function () use (&$httpStatus) {
-            return Http::response(['ok' => $httpStatus === 200], $httpStatus, ['Content-Type' => 'application/json']);
+            return Http::response($httpStatus === 200 ? [['name' => 'teste']] : ['erro' => 'x'], $httpStatus, ['Content-Type' => 'application/json']);
         });
         $this->actingAs($gestor)->post('/admin/integracoes/salvar', $this->payload())->assertRedirect();
         $integracao = Integracao::query()->firstOrFail();
@@ -436,6 +438,36 @@ class IntegracaoTest extends TestCase
         Http::fake(['https://integracoes.example.com/api/health' => Http::response('<html>ok</html>', 200, ['Content-Type' => 'text/html'])]);
         $this->actingAs($gestor)->post('/admin/integracoes/testar', ['integracao_id' => $integracao->id])
             ->assertRedirect()->assertSessionHas('status', fn (string $s): bool => str_contains($s, 'falha'));
+        $this->assertNull(CredencialIntegracao::query()->firstOrFail()->confirmada_em);
+    }
+
+    public function test_json_objeto_200_nao_confirma_e_resultado_concorrente_obsoleto_e_rejeitado(): void
+    {
+        $gestor = $this->gestor();
+        $this->actingAs($gestor)->post('/admin/integracoes/salvar', $this->payload())->assertRedirect();
+        $integracao = Integracao::query()->firstOrFail();
+        $this->actingAs($gestor)->post('/admin/integracoes/rotacionar', [
+            'integracao_id' => $integracao->id, 'segredo' => 'segredo-super-secreto-123', 'revisao' => 1,
+        ])->assertRedirect();
+        Http::fake(['https://integracoes.example.com/api/health' => Http::response(['ok' => true], 200, ['Content-Type' => 'application/json'])]);
+        $this->actingAs($gestor)->post('/admin/integracoes/testar', ['integracao_id' => $integracao->id])
+            ->assertRedirect()->assertSessionHas('status', fn (string $s): bool => str_contains($s, 'falha'));
+        $this->assertNull(CredencialIntegracao::query()->firstOrFail()->confirmada_em);
+
+        // Resultado atrasado não pode restaurar confirmação após outro teste/401.
+        Http::fake(function (): Response {
+            DB::table('integracoes')->where('id', Integracao::query()->value('id'))->update([
+                'teste_seq' => (int) Integracao::query()->value('teste_seq') + 1,
+            ]);
+
+            return Http::response([['name' => 'teste']], 200, ['Content-Type' => 'application/json']);
+        });
+        try {
+            app(ValidarIntegracao::class)->testar($integracao->id, null, $gestor);
+            $this->fail('Resultado concorrente obsoleto deveria ser rejeitado.');
+        } catch (ConflitoRevisaoException) {
+            $this->addToAssertionCount(1);
+        }
         $this->assertNull(CredencialIntegracao::query()->firstOrFail()->confirmada_em);
     }
 }

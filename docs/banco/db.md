@@ -178,6 +178,7 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | integracoes | revisao | bigint | NO |
 | integracoes | created_at | timestamp with time zone | YES |
 | integracoes | updated_at | timestamp with time zone | YES |
+| integracoes | teste_seq | bigint | NO |
 | job_batches | id | character varying | NO |
 | job_batches | name | character varying | NO |
 | job_batches | total_jobs | integer | NO |

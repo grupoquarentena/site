@@ -234,6 +234,7 @@ class ValidarIntegracao
             throw new \InvalidArgumentException('Credencial indisponível para teste.');
         }
         $revisaoBase = (int) $integracao->revisao;
+        $seqBase = (int) $integracao->getAttribute('teste_seq');
         $url = rtrim($destino['url'], '/').'/'.ltrim((string) config('comunicacao.integracoes.verify_path', '/instance/fetchInstances'), '/');
         $timeout = $this->timeoutEfetivo($integracao);
         $estado = 'falha';
@@ -255,10 +256,10 @@ class ValidarIntegracao
             $httpStatus = $resposta->status();
             if ($httpStatus >= 200 && $httpStatus < 300) {
                 $contentType = strtolower((string) $resposta->header('Content-Type'));
-                $corpo = $resposta->json();
-                if (! str_contains($contentType, 'application/json') || ! is_array($corpo)) {
+                $decodificado = json_decode($resposta->body(), true);
+                if (! str_contains($contentType, 'application/json') || ! is_array($decodificado) || ! array_is_list($decodificado)) {
                     $estado = 'falha';
-                    $mensagem = 'Resposta 2xx não compatível com o contrato JSON autenticado; credencial não confirmada.';
+                    $mensagem = 'Resposta 2xx não compatível com o contrato JSON de lista autenticado; credencial não confirmada.';
                 } else {
                     $estado = 'sucesso';
                     $mensagem = 'Contrato técnico autenticado aceito pelo endpoint configurado (aceite técnico, não prova de entrega de mensagem).';
@@ -281,12 +282,13 @@ class ValidarIntegracao
             $mensagem = 'Não foi possível concluir o teste técnico.';
         }
 
-        DB::transaction(function () use ($integracao, $credencial, $estado, $httpStatus, $mensagem, $revisaoBase, $ator, $destino): void {
+        DB::transaction(function () use ($integracao, $credencial, $estado, $httpStatus, $mensagem, $revisaoBase, $seqBase, $ator, $destino): void {
             $ator = $this->exigirAutoridade($ator);
             $atual = Integracao::query()->lockForUpdate()->find($integracao->getKey());
-            if (! $atual instanceof Integracao || (int) $atual->revisao !== $revisaoBase) {
-                throw new ConflitoRevisaoException('A integração foi alterada durante o teste. Recarregue antes de continuar.');
+            if (! $atual instanceof Integracao || (int) $atual->revisao !== $revisaoBase || (int) $atual->getAttribute('teste_seq') !== $seqBase) {
+                throw new ConflitoRevisaoException('A integração ou o resultado do teste foi alterado durante a execução. Recarregue antes de continuar.');
             }
+            $atual->setAttribute('teste_seq', $seqBase + 1);
             if ($estado === 'sucesso') {
                 $credencialAtual = CredencialIntegracao::query()->lockForUpdate()->find($credencial->getKey());
                 if ($credencialAtual instanceof CredencialIntegracao) {
@@ -302,8 +304,8 @@ class ValidarIntegracao
                     $credencialAtual->save();
                 }
                 $atual->ativo = false;
-                $atual->save();
             }
+            $atual->save();
             $this->auditoria->registrar([
                 'usuario_id' => $ator->getKey(),
                 'ator_tipo' => 'usuario',

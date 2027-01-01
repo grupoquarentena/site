@@ -24,6 +24,7 @@ return new class extends Migration
             $table->string('escopo', 60)->default('comunicacao');
             $table->foreignId('modificado_por')->nullable()->constrained('usuarios')->restrictOnDelete();
             $table->unsignedBigInteger('revisao')->default(1);
+            $table->unsignedBigInteger('teste_seq')->default(0);
             $table->timestampsTz();
         });
 
@@ -46,6 +47,7 @@ return new class extends Migration
             DB::statement("ALTER TABLE integracoes ADD CONSTRAINT integracoes_chave_check CHECK (chave <> '')");
             DB::statement("ALTER TABLE integracoes ADD CONSTRAINT integracoes_nome_check CHECK (nome <> '')");
             DB::statement('ALTER TABLE integracoes ADD CONSTRAINT integracoes_revisao_check CHECK (revisao >= 1)');
+            DB::statement('ALTER TABLE integracoes ADD CONSTRAINT integracoes_teste_seq_check CHECK (teste_seq >= 0)');
             DB::statement("ALTER TABLE integracoes ADD CONSTRAINT integracoes_escopo_check CHECK (escopo IN ('comunicacao'))");
             DB::statement('ALTER TABLE credenciais_integracao ADD CONSTRAINT credenciais_versao_check CHECK (versao >= 1)');
             DB::statement("ALTER TABLE credenciais_integracao ADD CONSTRAINT credenciais_segredo_ref_check CHECK (segredo_ref <> '')");

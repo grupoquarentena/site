@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict z0Y6nWPdIgBJ8fcTiMzeYxBkUDC3KneYqynijpaBecgBfLbe8HyRyWzRgtenZgQ
+\restrict FRMyXHCWwtz87YXEYThdeGEYFfZbZATxNZfkPvDGRhk10PZ47p5YDu3z8G3uIJ9
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -667,10 +667,12 @@ CREATE TABLE public.integracoes (
     revisao bigint DEFAULT '1'::bigint NOT NULL,
     created_at timestamp(0) with time zone,
     updated_at timestamp(0) with time zone,
+    teste_seq bigint DEFAULT 0 NOT NULL,
     CONSTRAINT integracoes_chave_check CHECK (((chave)::text <> ''::text)),
     CONSTRAINT integracoes_escopo_check CHECK (((escopo)::text = 'comunicacao'::text)),
     CONSTRAINT integracoes_nome_check CHECK (((nome)::text <> ''::text)),
-    CONSTRAINT integracoes_revisao_check CHECK ((revisao >= 1))
+    CONSTRAINT integracoes_revisao_check CHECK ((revisao >= 1)),
+    CONSTRAINT integracoes_teste_seq_check CHECK ((teste_seq >= 0))
 );
 
 
@@ -2479,13 +2481,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict z0Y6nWPdIgBJ8fcTiMzeYxBkUDC3KneYqynijpaBecgBfLbe8HyRyWzRgtenZgQ
+\unrestrict FRMyXHCWwtz87YXEYThdeGEYFfZbZATxNZfkPvDGRhk10PZ47p5YDu3z8G3uIJ9
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict GWrVF4LBJ09zq6ETI7rSznxtLrlvWMDzM8B8GEuvIguxDILOCekvdVmBibW5MAH
+\restrict JCeRFAtmBrGYa6SIXAl0EdMv5dbKOYZ73euxNowzYStRoqhmJZlKtWgwBUbJAlU
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -2549,4 +2551,4 @@ SELECT pg_catalog.setval('public.migrations_id_seq', 28, true);
 -- PostgreSQL database dump complete
 --
 
-\unrestrict GWrVF4LBJ09zq6ETI7rSznxtLrlvWMDzM8B8GEuvIguxDILOCekvdVmBibW5MAH
+\unrestrict JCeRFAtmBrGYa6SIXAl0EdMv5dbKOYZ73euxNowzYStRoqhmJZlKtWgwBUbJAlU
