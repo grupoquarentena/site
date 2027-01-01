@@ -59,6 +59,7 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | credenciais_integracao | criado_por | bigint | YES |
 | credenciais_integracao | created_at | timestamp with time zone | YES |
 | credenciais_integracao | updated_at | timestamp with time zone | YES |
+| credenciais_integracao | endpoint_confirmado | character varying | YES |
 | custodias | id | bigint | NO |
 | custodias | instalacao_id | character varying | NO |
 | custodias | usuario_id | bigint | NO |

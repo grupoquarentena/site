@@ -84,7 +84,7 @@ class IntegracaoController extends Controller
             'modificado_por' => ['prohibited'],
         ]);
         if ($validator->fails()) {
-            return back()->withErrors($validator)->withInput($request->except(['segredo', 'papel', 'poderes', 'editavel_por', 'escopo', 'modificado_por']));
+            return back()->withErrors($validator)->withInput($request->only(['chave', 'versao_api', 'ativo', 'revisao', 'timeout_segundos', 'max_tentativas']));
         }
         $dados = $validator->validated();
         try {
@@ -116,7 +116,7 @@ class IntegracaoController extends Controller
                 || str_contains($textoErro, 'url')
                 ? 'endpoint' : 'revisao';
 
-            return back()->withErrors([$campo => $e->getMessage()])->withInput($request->except(['segredo', 'papel', 'poderes', 'editavel_por', 'escopo', 'modificado_por']));
+            return back()->withErrors([$campo => $e->getMessage()])->withInput($request->only(['chave', 'versao_api', 'ativo', 'revisao', 'timeout_segundos', 'max_tentativas']));
         }
 
         return redirect()->route('admin.integracoes.index')
@@ -135,7 +135,7 @@ class IntegracaoController extends Controller
             'escopo' => ['prohibited'],
         ]);
         if ($validator->fails()) {
-            return back()->withErrors($validator)->withInput($request->except(['segredo', 'papel', 'poderes', 'editavel_por', 'escopo']));
+            return back()->withErrors($validator)->withInput($request->only(['integracao_id', 'revisao']));
         }
         $dados = $validator->validated();
         try {
@@ -146,7 +146,7 @@ class IntegracaoController extends Controller
                 $this->ator($request),
             );
         } catch (ConflitoRevisaoException|\InvalidArgumentException $e) {
-            return back()->withErrors(['segredo' => $e->getMessage()])->withInput($request->except(['segredo', 'papel', 'poderes', 'editavel_por', 'escopo']));
+            return back()->withErrors(['segredo' => $e->getMessage()])->withInput($request->only(['integracao_id', 'revisao']));
         }
 
         return redirect()->route('admin.integracoes.index')

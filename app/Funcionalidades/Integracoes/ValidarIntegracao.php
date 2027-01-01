@@ -99,7 +99,7 @@ class ValidarIntegracao
             if ($revisaoAtual !== $revisaoEsperada) {
                 throw new ConflitoRevisaoException('A integração foi alterada por outra sessão. Recarregue antes de salvar.');
             }
-            $credencialConfirmada = $integracao instanceof Integracao ? $this->credencialConfirmada($integracao) : null;
+            $credencialConfirmada = $integracao instanceof Integracao ? $this->credencialAtivaPara($integracao, $endpoint) : null;
             $endpointAnterior = $integracao instanceof Integracao ? (string) ($integracao->getAttribute('endpoint') ?? '') : '';
             if ($ativo && $credencialConfirmada === null) {
                 throw new \InvalidArgumentException('Execute o teste técnico com uma credencial válida antes de ativar a integração.');
@@ -254,8 +254,15 @@ class ValidarIntegracao
             $resposta = $cliente->get($url);
             $httpStatus = $resposta->status();
             if ($httpStatus >= 200 && $httpStatus < 300) {
-                $estado = 'sucesso';
-                $mensagem = 'Conexão técnica aceita pelo endpoint configurado (aceite técnico, não prova de entrega de mensagem).';
+                $contentType = strtolower((string) $resposta->header('Content-Type'));
+                $corpo = $resposta->json();
+                if (! str_contains($contentType, 'application/json') || ! is_array($corpo)) {
+                    $estado = 'falha';
+                    $mensagem = 'Resposta 2xx não compatível com o contrato JSON autenticado; credencial não confirmada.';
+                } else {
+                    $estado = 'sucesso';
+                    $mensagem = 'Contrato técnico autenticado aceito pelo endpoint configurado (aceite técnico, não prova de entrega de mensagem).';
+                }
             } elseif ($httpStatus >= 300 && $httpStatus < 400) {
                 $mensagem = 'Redirecionamento bloqueado pela política de destino; informe o endpoint final homologado.';
             } elseif (in_array($httpStatus, [401, 403], true)) {
@@ -274,7 +281,7 @@ class ValidarIntegracao
             $mensagem = 'Não foi possível concluir o teste técnico.';
         }
 
-        DB::transaction(function () use ($integracao, $credencial, $estado, $httpStatus, $mensagem, $revisaoBase, $ator): void {
+        DB::transaction(function () use ($integracao, $credencial, $estado, $httpStatus, $mensagem, $revisaoBase, $ator, $destino): void {
             $ator = $this->exigirAutoridade($ator);
             $atual = Integracao::query()->lockForUpdate()->find($integracao->getKey());
             if (! $atual instanceof Integracao || (int) $atual->revisao !== $revisaoBase) {
@@ -282,10 +289,20 @@ class ValidarIntegracao
             }
             if ($estado === 'sucesso') {
                 $credencialAtual = CredencialIntegracao::query()->lockForUpdate()->find($credencial->getKey());
-                if ($credencialAtual instanceof CredencialIntegracao && $credencialAtual->confirmada_em === null) {
+                if ($credencialAtual instanceof CredencialIntegracao) {
                     $credencialAtual->confirmada_em = CarbonImmutable::now()->utc();
+                    $credencialAtual->endpoint_confirmado = $destino['url'];
                     $credencialAtual->save();
                 }
+            } elseif (in_array($httpStatus, [401, 403], true)) {
+                $credencialAtual = CredencialIntegracao::query()->lockForUpdate()->find($credencial->getKey());
+                if ($credencialAtual instanceof CredencialIntegracao) {
+                    $credencialAtual->confirmada_em = null;
+                    $credencialAtual->endpoint_confirmado = null;
+                    $credencialAtual->save();
+                }
+                $atual->ativo = false;
+                $atual->save();
             }
             $this->auditoria->registrar([
                 'usuario_id' => $ator->getKey(),
@@ -309,15 +326,20 @@ class ValidarIntegracao
         return ['estado' => $estado, 'http_status' => $httpStatus, 'mensagem' => $mensagem, 'credencial_versao' => (int) $credencial->versao];
     }
 
-    public function credencialConfirmada(Integracao $integracao): ?CredencialIntegracao
+    public function credencialAtivaPara(Integracao $integracao, string $endpoint): ?CredencialIntegracao
     {
-        $credencial = CredencialIntegracao::query()
+        $ultima = CredencialIntegracao::query()
             ->where('integracao_id', $integracao->getKey())
-            ->whereNotNull('confirmada_em')
             ->orderByDesc('versao')
             ->first();
+        if (! $ultima instanceof CredencialIntegracao || $ultima->confirmada_em === null) {
+            return null;
+        }
+        if ((string) ($ultima->getAttribute('endpoint_confirmado') ?? '') !== $endpoint) {
+            return null;
+        }
 
-        return $credencial instanceof CredencialIntegracao ? $credencial : null;
+        return $ultima;
     }
 
     /** @param array<string, mixed> $dados

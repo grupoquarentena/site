@@ -11,7 +11,7 @@ class CredencialIntegracao extends Model
 
     protected $fillable = [
         'integracao_id', 'provedor', 'segredo_ref', 'segredo_cifrado',
-        'rotacionado_em', 'versao', 'confirmada_em', 'criado_por',
+        'rotacionado_em', 'versao', 'confirmada_em', 'endpoint_confirmado', 'criado_por',
     ];
 
     protected $hidden = ['segredo_cifrado'];

@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict k0jtc3HdlIWsaWkJmaSeAJZN73Gvw1at5Zg6JudihymJBwDONgCZy2TgWhsa81y
+\restrict z0Y6nWPdIgBJ8fcTiMzeYxBkUDC3KneYqynijpaBecgBfLbe8HyRyWzRgtenZgQ
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -281,6 +281,7 @@ CREATE TABLE public.credenciais_integracao (
     criado_por bigint,
     created_at timestamp(0) with time zone,
     updated_at timestamp(0) with time zone,
+    endpoint_confirmado character varying(500),
     CONSTRAINT credenciais_segredo_ref_check CHECK (((segredo_ref)::text <> ''::text)),
     CONSTRAINT credenciais_versao_check CHECK ((versao >= 1))
 );
@@ -2478,13 +2479,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict k0jtc3HdlIWsaWkJmaSeAJZN73Gvw1at5Zg6JudihymJBwDONgCZy2TgWhsa81y
+\unrestrict z0Y6nWPdIgBJ8fcTiMzeYxBkUDC3KneYqynijpaBecgBfLbe8HyRyWzRgtenZgQ
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict u5lFtWg7GkzK0ekHek3bjmPLuB4JAPkUmnTMA3CYOQcdKMzqAcXaixx4fphJs3N
+\restrict GWrVF4LBJ09zq6ETI7rSznxtLrlvWMDzM8B8GEuvIguxDILOCekvdVmBibW5MAH
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -2548,4 +2549,4 @@ SELECT pg_catalog.setval('public.migrations_id_seq', 28, true);
 -- PostgreSQL database dump complete
 --
 
-\unrestrict u5lFtWg7GkzK0ekHek3bjmPLuB4JAPkUmnTMA3CYOQcdKMzqAcXaixx4fphJs3N
+\unrestrict GWrVF4LBJ09zq6ETI7rSznxtLrlvWMDzM8B8GEuvIguxDILOCekvdVmBibW5MAH

@@ -180,6 +180,8 @@ class IntegracaoTest extends TestCase
                 ->assertSessionHasErrors('endpoint');
         }
         $this->assertSame(0, Integracao::query()->count());
+        $this->assertNull(session()->getOldInput('endpoint'));
+        $this->assertNull(session()->getOldInput('webhook_url'));
 
         config(['comunicacao.integracoes.hosts_permitidos' => ['privado.example.com']]);
         $this->actingAs($gestor)->post('/admin/integracoes/salvar', $this->payload(['endpoint' => 'https://privado.example.com/api']))
@@ -251,7 +253,7 @@ class IntegracaoTest extends TestCase
         ]))->assertSessionHasErrors('revisao');
         $this->actingAs($gestor)->post('/admin/integracoes/salvar', $this->payload([
             'revisao' => 3, 'ativo' => '1', 'endpoint' => 'https://integracoes.example.net/api',
-        ]))->assertSessionHasErrors('endpoint');
+        ]))->assertSessionHasErrors('revisao');
 
         $aposFalha = Integracao::query()->firstOrFail();
         $this->app->instance(RegistrarAuditoria::class, new class extends RegistrarAuditoria
@@ -343,9 +345,12 @@ class IntegracaoTest extends TestCase
     public function test_rotacao_desativa_integracao_ativa_e_ipv6_mapeado_loopback_e_bloqueado(): void
     {
         $gestor = $this->gestor();
+        $httpStatus = 200;
+        Http::fake(function () use (&$httpStatus) {
+            return Http::response(['ok' => $httpStatus === 200], $httpStatus, ['Content-Type' => 'application/json']);
+        });
         $this->actingAs($gestor)->post('/admin/integracoes/salvar', $this->payload())->assertRedirect();
         $integracao = Integracao::query()->firstOrFail();
-        Http::fake(['https://integracoes.example.com/api/health' => Http::response(['ok' => true], 200)]);
         $this->actingAs($gestor)->post('/admin/integracoes/rotacionar', [
             'integracao_id' => $integracao->id, 'segredo' => 'segredo-super-secreto-123', 'revisao' => 1,
         ])->assertRedirect();
@@ -375,5 +380,62 @@ class IntegracaoTest extends TestCase
         });
         $this->actingAs($gestor)->post('/admin/integracoes/testar', ['integracao_id' => 1])->assertForbidden();
         $this->assertDatabaseHas('auditorias', ['acao' => 'integracao.acesso.negado', 'usuario_id' => $gestor->id]);
+    }
+
+    public function test_troca_de_endpoint_exige_novo_teste_e_versao_mais_recente_confirmada(): void
+    {
+        $gestor = $this->gestor();
+        $httpStatus = 200;
+        Http::fake(function () use (&$httpStatus) {
+            return Http::response(['ok' => $httpStatus === 200], $httpStatus, ['Content-Type' => 'application/json']);
+        });
+        $this->actingAs($gestor)->post('/admin/integracoes/salvar', $this->payload())->assertRedirect();
+        $integracao = Integracao::query()->firstOrFail();
+        $this->actingAs($gestor)->post('/admin/integracoes/rotacionar', [
+            'integracao_id' => $integracao->id, 'segredo' => 'segredo-super-secreto-123', 'revisao' => 1,
+        ])->assertRedirect();
+        $this->actingAs($gestor)->post('/admin/integracoes/testar', ['integracao_id' => $integracao->id])->assertRedirect();
+        $this->actingAs($gestor)->post('/admin/integracoes/salvar', $this->payload(['revisao' => 2, 'ativo' => '1']))->assertRedirect();
+        $this->assertTrue($integracao->fresh()->ativo);
+
+        // Endpoint diferente exige novo teste mesmo com credencial confirmada no endpoint anterior.
+        $this->actingAs($gestor)->post('/admin/integracoes/salvar', $this->payload([
+            'revisao' => 3, 'endpoint' => 'https://integracoes.example.net/api',
+        ]))->assertRedirect();
+        $this->actingAs($gestor)->post('/admin/integracoes/salvar', $this->payload([
+            'revisao' => 4, 'endpoint' => 'https://integracoes.example.net/api', 'ativo' => '1',
+        ]))->assertSessionHasErrors('revisao');
+        $this->assertFalse($integracao->fresh()->ativo);
+
+        $this->actingAs($gestor)->post('/admin/integracoes/testar', ['integracao_id' => $integracao->id])->assertRedirect();
+        $this->actingAs($gestor)->post('/admin/integracoes/salvar', $this->payload([
+            'revisao' => 4, 'endpoint' => 'https://integracoes.example.net/api', 'ativo' => '1',
+        ]))->assertRedirect();
+        $this->assertTrue($integracao->fresh()->ativo);
+
+        // Rotação nova rejeitada mantém integração desativada; versão anterior não reativa sozinha.
+        $this->actingAs($gestor)->post('/admin/integracoes/rotacionar', [
+            'integracao_id' => $integracao->id, 'segredo' => 'segredo-rotacionado-456', 'revisao' => 5,
+        ])->assertRedirect();
+        $httpStatus = 401;
+        $this->actingAs($gestor)->post('/admin/integracoes/testar', ['integracao_id' => $integracao->id])->assertRedirect();
+        $this->actingAs($gestor)->post('/admin/integracoes/salvar', $this->payload([
+            'revisao' => 6, 'endpoint' => 'https://integracoes.example.net/api', 'ativo' => '1',
+        ]))->assertSessionHasErrors('revisao');
+        $this->assertFalse($integracao->fresh()->ativo);
+    }
+
+    public function test_resposta_2xx_sem_json_nao_confirma_credencial(): void
+    {
+        $gestor = $this->gestor();
+        $this->actingAs($gestor)->post('/admin/integracoes/salvar', $this->payload())->assertRedirect();
+        $integracao = Integracao::query()->firstOrFail();
+        $this->actingAs($gestor)->post('/admin/integracoes/rotacionar', [
+            'integracao_id' => $integracao->id, 'segredo' => 'segredo-super-secreto-123', 'revisao' => 1,
+        ])->assertRedirect();
+        Http::fake(['https://integracoes.example.com/api/health' => Http::response('<html>ok</html>', 200, ['Content-Type' => 'text/html'])]);
+        $this->actingAs($gestor)->post('/admin/integracoes/testar', ['integracao_id' => $integracao->id])
+            ->assertRedirect()->assertSessionHas('status', fn (string $s): bool => str_contains($s, 'falha'));
+        $this->assertNull(CredencialIntegracao::query()->firstOrFail()->confirmada_em);
     }
 }

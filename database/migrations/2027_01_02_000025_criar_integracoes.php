@@ -36,6 +36,7 @@ return new class extends Migration
             $table->timestampTz('rotacionado_em');
             $table->unsignedBigInteger('versao');
             $table->timestampTz('confirmada_em')->nullable();
+            $table->string('endpoint_confirmado', 500)->nullable();
             $table->foreignId('criado_por')->nullable()->constrained('usuarios')->restrictOnDelete();
             $table->timestampsTz();
             $table->unique(['integracao_id', 'versao']);
