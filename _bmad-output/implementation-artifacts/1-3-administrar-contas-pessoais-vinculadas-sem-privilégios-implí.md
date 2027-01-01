@@ -91,6 +91,8 @@ Matriz principal — RF-ACESSO-001 AC-01/05/06 · RF-ACESSO-002 AC-05 · RF-ACES
 
 ## Spec Change Log
 
+- 01/01/2027 — Hotfix BMAD (Issue #90): D3 (01/01/2027): cadastro com e-mail obrigatório, senha inicial aleatória e envio por SMTP Gmail; entrega por e-mail e capacidade compartilhada de e-mail; ajuste de implementação pendente.
+
 - Gate D3 permanece aberto: o fluxo positivo de credenciais fica **indisponível por padrão** (`identidade.contas_habilitadas` = env `QUARENTENA_CONTAS_HABILITADAS`, default false), com aviso na tela e 503 no POST/ serviço; a decisão institucional (ativação pessoal/uso único/troca obrigatória) apenas precisa habilitar e ajustar o fluxo.
 
 ## Review Triage Log

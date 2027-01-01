@@ -78,6 +78,8 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 
 ## Spec Change Log
 
+- 01/01/2027 — Hotfix BMAD (Issue #90): RF-ATENDIMENTO-001 (01/01/2027): aviso sanitizado por e-mail a CG e SG e no grupo da Mesa via Evolution API/WhatsApp; sem corpo/contato/PII; reutilizar 4.2 e SMTP comum.
+
 ## Review Triage Log
 
 ## Verification

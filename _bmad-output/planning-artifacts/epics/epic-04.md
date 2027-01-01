@@ -37,7 +37,7 @@
 **I want** enviar uma mensagem mínima a destino permitido e acompanhar seu resultado,
 **So that** os avisos possam funcionar sem duplicação acidental ou exposição de dados.
 
-**Estado:** PROPOSTA; transporte reutilizável que pode ser desenvolvido independentemente da agenda/atendimento. A Story 2.5 persiste suas intenções mesmo antes de 4.2; o consumidor explícito é 4.8, desenvolvido após ambos. **Dependências diretas:** 4.1 e 1.6. **RF:** RF-WHATSAPP-009/010; parcelas RF-AUTOMACOES-011/018/022. **RNF:** 01/03–05/08–10/15/17; **RB:** 05/07/09/17/23; **CA:** 23/25 parciais; **UX:** DR13/18–19/42–44/49/51–52. **Fatia:** transporte inicial Evolution autenticado, destino autorizado, modelo mínimo fixo/versionado de teste institucional sanitizado e ação manual restrita para comprovar entrega técnica; outbox/worker mínimo com estados/falhas. 4.3 ampliará edição de modelos, sem bloquear esse primeiro envio. Nenhum parser/webhook de comandos ou engine visual.
+**Estado:** PROPOSTA; transporte reutilizável que pode ser desenvolvido independentemente da agenda/atendimento. **Decisão 01/01/2027:** o transporte também deve suportar e-mail transacional via SMTP Gmail (capacidade compartilhada D3/D7), em variáveis de ambiente/segredo, para avisos institucionais como o de RF-ATENDIMENTO-001. A Story 2.5 persiste suas intenções mesmo antes de 4.2; o consumidor explícito é 4.8, desenvolvido após ambos. **Dependências diretas:** 4.1 e 1.6. **RF:** RF-WHATSAPP-009/010; parcelas RF-AUTOMACOES-011/018/022. **RNF:** 01/03–05/08–10/15/17; **RB:** 05/07/09/17/23; **CA:** 23/25 parciais; **UX:** DR13/18–19/42–44/49/51–52. **Fatia:** transporte inicial Evolution autenticado, destino autorizado, modelo mínimo fixo/versionado de teste institucional sanitizado e ação manual restrita para comprovar entrega técnica; outbox/worker mínimo com estados/falhas. 4.3 ampliará edição de modelos, sem bloquear esse primeiro envio. Nenhum parser/webhook de comandos ou engine visual.
 
 **Acceptance Criteria:**
 
@@ -169,7 +169,7 @@
 **quero** receber aviso privado verificável quando um pedido geral for registrado,
 **para** iniciar a triagem sem que informações íntimas ou do Kit sejam distribuídas a administradores.
 
-**Estado:** PROPOSTA REVISADA DOCUMENTALMENTE, sem teste real nem aprovação. **Dependências diretas:** 2.5 (evento e duas obrigações lógicas) e 4.2 (transporte/destinos/estados), com autoridades de 1.6; a triagem de 2.6 pode existir antes desta integração. **RF consumidor:** RF-ATENDIMENTO-001, cujo responsável principal continua Epic 2; contribuições RF-WHATSAPP-009/010 e RF-AUTOMACOES-011/018/022 do Epic 4. **RNF:** 01/03–05/08–10/15/17; **RB:** 07/10/13/17/23; **CA:** 30/37 dependem do efeito real; **UX:** DR19/43/49/51–52/56–57. **Fatia:** consumidor restrito do evento existente, sem segunda caixa de atendimento, engine de envio ou acesso à mensagem original. **Gate:** canal/destino/autorização/PII por classe, caso de vacância e sobreposição CG/SG homologados antes de habilitar.
+**Estado:** PROPOSTA REVISADA DOCUMENTALMENTE, sem teste real nem aprovação. **Dependências diretas:** 2.5 (evento e duas obrigações lógicas) e 4.2 (transporte/destinos/estados), com autoridades de 1.6; a triagem de 2.6 pode existir antes desta integração. **RF consumidor:** RF-ATENDIMENTO-001, cujo responsável principal continua Epic 2; contribuições RF-WHATSAPP-009/010 e RF-AUTOMACOES-011/018/022 do Epic 4. **RNF:** 01/03–05/08–10/15/17; **RB:** 07/10/13/17/23; **CA:** 30/37 dependem do efeito real; **UX:** DR19/43/49/51–52/56–57. **Fatia:** consumidor restrito do evento existente, sem segunda caixa de atendimento, engine de envio ou acesso à mensagem original. **Gate:** canal/destino/autorização/PII por classe, caso de vacância e sobreposição CG/SG homologados antes de habilitar. **Decisão RF-ATENDIMENTO-001 (01/01/2027):** além do aviso privado por papel, enviar aviso sanitizado ao grupo da Mesa via Evolution API/WhatsApp e por e-mail transacional (SMTP Gmail) para CG e SG, sem corpo/contato/PII; reutilizar outbox/fila de 4.2 e o serviço comum de e-mail de D3/D7.
 
 **Acceptance Criteria:**
 
@@ -206,7 +206,7 @@
 | RF-AUTOMACOES-019 | 4.5 AC-01–05 | Dois horários/disparos, default 15 min configurável. |
 | RF-AUTOMACOES-022 | 4.1 AC-05; 4.2 AC-02; 4.7 AC-01–05 | Separação por ação/encargo, consumidores privados completam. |
 
-**Consumidor transversal obrigatório, sem mudar ownership:** `RF-ATENDIMENTO-001` (Epic 2) → `2.5 AC-02/03`, `4.8 AC-01–06`, `2.6 AC-01/04/05`. A recepção/protocolo continua parcial até prova do aviso privado efetivo para ambos CG e SG; a Story 4.8 não adiciona décimo sétimo RF principal ao Epic 4.
+**Consumidor transversal obrigatório, sem mudar ownership:** `RF-ATENDIMENTO-001` (Epic 2) → `2.5 AC-02/03`, `4.8 AC-01–06`, `2.6 AC-01/04/05`. A recepção/protocolo continua parcial até prova do aviso privado efetivo para ambos CG e SG e do aviso sanitizado no grupo da Mesa (Evolution API/WhatsApp) e por e-mail (SMTP Gmail), conforme decisão de 01/01/2027; a Story 4.8 não adiciona décimo sétimo RF principal ao Epic 4.
 
 ### Gate global do Epic 4 — avaliação documental para revisão externa
 

@@ -108,6 +108,8 @@ Matriz principal — RF-ACESSO-002 AC-04/07 · RF-ACESSO-005 AC-01 · RF-ACESSO-
 
 ## Spec Change Log
 
+- 01/01/2027 — Hotfix BMAD (Issue #90): D7 (01/01/2027): TTL/limites/revogação/rotação/recuperação/expiração configurados e testados; manter CLI/elevação desabilitadas por padrão até homologação.
+
 - D7 permanece aberto: elevação desabilitada por padrão (mesmas flags da custódia + `elevacao_segredo_institucional_hash`/`elevacao_inatividade_minutos`). O fluxo positivo foi provado com dados sintéticos, custódia preparada e segredo institucional simulado em configuração.
 - **Contrato sintético Kit/Tesouraria/Zoom**: não há endpoints desses domínios neste epic; a exceção integral foi provada com eventos sintéticos (módulos `financeiro`/`kit`) na trilha e no contrato de projeção; prova ponta a ponta fica para os Epics 6/7.
 

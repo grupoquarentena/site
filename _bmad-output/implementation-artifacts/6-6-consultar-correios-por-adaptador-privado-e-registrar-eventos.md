@@ -14,15 +14,15 @@ context: []
 
 **Problem:** O Coordenador Kit vigente precisa acompanhar rastreio automático e manual com tratamento de falhas para ver eventos confiáveis sem criar duplicatas ou interromper Kit.
 
-**Approach:** Normalizar tempo e identidade antes de inserir. Revalidar remessa aberta e autoridade antes da consulta e da gravação. Tratar timeout, HTTP inválido, CAPTCHA e rejeição com backoff, jitter, limites e circuit breaker. Auditar atualização manual.
+**Approach:** Normalizar tempo e identidade antes de inserir. Revalidar remessa aberta e autoridade antes da consulta e da gravação. Tratar timeout, HTTP inválido, `429 rate_limit`, `503 desafio_falhou/portal_indisponivel` e rejeição com backoff, jitter, limites e circuit breaker. Auditar atualização manual.
 
 ## Boundaries & Constraints
 
-**Always:** Aplicar os [contratos CL-01–05](../planning-artifacts/epics.md) e a [Story 6.6](../planning-artifacts/epics/epic-06.md#story-6-6). RNF-01/03–05/08/09, RB-07/17, CA-16, UX-DR35/36.
+**Always:** Aplicar os [contratos CL-01–05](../planning-artifacts/epics.md) e a [Story 6.6](../planning-artifacts/epics/epic-06.md#story-6-6). RNF-01/03–05/08/09, RB-07/17, CA-16, UX-DR35/36; autenticação Bearer obrigatória e nenhuma PII além do código no serviço.
 
-**Never:** Correios continua em serviço Python/FastAPI separado; Laravel usa REST, não inclui scraping PHP. Não inferir identidade pelo Zoom, unir homônimos ou expor PII em grupo, navegador persistente, logs, cache, analytics ou export comum.
+**Never:** Correios continua no serviço próprio `cirinho/rastreio-correios` (Python/FastAPI, stack `rastreio-correios`) separado; Laravel usa REST privado autenticado (`Authorization: Bearer`), não inclui scraping PHP. Não inferir identidade pelo Zoom, unir homônimos ou expor PII em grupo, navegador persistente, logs, cache, analytics ou export comum.
 
-**Dependências diretas/capacidades:** 6.4/6.5; serviço opastorello/correios-rastreamento via REST privado. **RF principais:** `RF-KIT-009`, `RF-KIT-010`, `RF-KIT-015`, `RF-KIT-016`, `RF-AUTOMACOES-006`.
+**Dependências diretas/capacidades:** 6.4/6.5; serviço próprio `cirinho/rastreio-correios` (stack `rastreio-correios`, porta privada 18000 no nó hermes) via REST privado com `API_TOKEN`/Bearer (`GET /v1/rastreio/{codigo}`, `POST /v1/rastreio` para 2–20 códigos). **RF principais:** `RF-KIT-009`, `RF-KIT-010`, `RF-KIT-015`, `RF-KIT-016`, `RF-AUTOMACOES-006`.
 
 **Matriz de cobertura:** RF-KIT-009 AC-01–04, RF-KIT-010 AC-01–04, RF-KIT-015 AC-01–04, RF-KIT-016 AC-01–04, RF-AUTOMACOES-006 AC-01–04, RF-KIT-017 AC-01–04.
 
@@ -36,9 +36,9 @@ D1 (prova independente e identidade da instalação) e D2 (datas civis), cada um
 
 Gate: parâmetros 03/06/13 pertinentes e recuperação isolada E14-recuperacao — permanece aberto (aplica-se antes de produção, com prova de custódia, chaves, expurgo e restore antes de dados reais). Usar somente dados sintéticos até a comprovação.
 
-Gate: D7 — permanece aberto (aplica-se antes de habilitar intervenção root). Manter exceção desabilitada até 1.12.
+Gate D7: **decidida em 01/01/2027** — CG/SG responsáveis pela Mesa; recuperação de senha/acesso por e-mail, TTL/limites/revogação/rotação/expiração configurados e testados; CLI de contingência e elevação permanecem desabilitadas por padrão até homologação (não habilitar por esta Story).
 
-Gate: homologação Correios, token obrigatório, rede privada, allowlist, limites, termos, estabilidade do scraper, expurgo auxiliar e fallback — permanece aberto (aplica-se antes de aceitar ou ativar consulta automática).
+Gate: homologação do `rastreio-correios` (token obrigatório, rede privada, allowlist, limites 8/10 min e lote 2–20, termos, estabilidade do scraper, expurgo auxiliar e fallback manual) — permanece aberto para operação real, não para documentar a integração; nunca usar dados reais sem homologação.
 
 ## I/O & Edge-Case Matrix
 
@@ -66,7 +66,7 @@ Gate: homologação Correios, token obrigatório, rede privada, allowlist, limit
 - [ ] `database/schema/pgsql-schema.sql` -- Executar `./scripts/banco-atualizar.sh` e conferir snapshot -- validar DDL real.
 - [ ] `docs/banco/db.md` -- Atualizar catálogo e harmonizar `_bmad-output/planning-artifacts/Arquitetura.md` se a decisão alterar o modelo -- documentar restrições e classificação.
 - [ ] `app/Funcionalidades/KitIngresso/RegistrarRastreio.php` -- [novo] Normalizar tempo e identidade antes de inserir. Revalidar remessa aberta e autoridade antes da consulta e da gravação. Tratar timeout, HTTP inválido, CAPTCHA e rejeição com backoff, jitter, limites e circuit breaker. Auditar atualização manual -- cumprir a matriz sem efeitos duplicados.
-- [ ] `app/Funcionalidades/Integracoes/Correios.php` -- [novo] chamar POST /rastreamento/objeto de opastorello/correios-rastreamento via REST privada com API_TOKEN, validar contrato e bloquear acesso pelo navegador -- isolar a integração da operação principal.
+- [ ] `app/Funcionalidades/Integracoes/Correios.php` -- [novo] chamar `cirinho/rastreio-correios` via REST privada com `Authorization: Bearer` (`API_TOKEN` em env/segredo), usando `GET /v1/rastreio/{codigo}` ou `POST /v1/rastreio` (2–20 códigos), validar contrato/erros e bloquear acesso pelo navegador -- isolar a integração da operação principal.
 - [ ] `app/Jobs/ConsultarCorreios.php` -- [novo] Processar remessas abertas pela agenda e reconsulta autorizada -- controlar concorrência e falhas.
 - [ ] `routes/console.php` -- Agendar job nos limites homologados -- evitar consulta de remessa finalizada.
 - [ ] `app/Policies/KitIngressoPolicy.php` -- Aplicar reconsultar e registrarEvento por recurso, inclusive chamadas diretas -- impedir acesso por herança.
@@ -85,6 +85,8 @@ Gate: homologação Correios, token obrigatório, rede privada, allowlist, limit
 ## Implementation Notes
 
 ## Spec Change Log
+
+- 01/01/2027 — Hotfix BMAD (Issue #90): substituído o serviço `opastorello/correios-rastreamento` por `cirinho/rastreio-correios` (stack `rastreio-correios`), com endpoints `GET /v1/rastreio/{codigo}`/`POST /v1/rastreio`, Bearer `API_TOKEN`, limite de lote 2–20 e cache/pacing do serviço; D7 registrada como decidida (CLI/elevação permanecem desabilitadas por padrão até homologação).
 
 ## Review Triage Log
 

@@ -175,8 +175,8 @@ O **Fale Conosco é geral**: dúvidas, sugestões, incidentes, pedidos de corre�
 | Gestão de serviço | Encargos, reuniões, escalas, vagas, histórico e vencimentos |
 | Indicadores | Dashboards operacionais, visitas, ingresso, conquistas, temáticas e filtros |
 | Tesouraria | Lançamentos automáticos imediatos via ASAAS e manuais imediatos; tesoureiro exclusivo para correção/exclusão lógica com trilha, reserva prudente e agregados públicos |
-| Kit ingresso | Pendência, coleta restrita, entrega, expedição e rastreamento automático via serviço `opastorello/correios-rastreamento` |
-| Comunicações | Evolution API, WhatsApp, comandos e notificação autorizada |
+| Kit ingresso | Pendência, coleta restrita, entrega, expedição e rastreamento automático via serviço próprio `cirinho/rastreio-correios` (stack `rastreio-correios`, API REST privada `/v1/rastreio`) |
+| Comunicações | Evolution API/WhatsApp, e-mail transacional SMTP Gmail e notificação autorizada; e-mail compartilhado para credencial, recuperação e avisos (D3/D7) |
 | Presença Zoom | Webhook, eventos separados, sugestão de contagem; não vigilância individual |
 | Migração | Importar legado, deduplicar com revisão humana, comparar totais |
 | Operação | Auditoria, logs mínimos, configurações de integrações via root/admin autorizado, documentos no Google Drive, MinIO/Redis somente se necessários, backup e restauração |
@@ -195,7 +195,7 @@ O **Fale Conosco é geral**: dúvidas, sugestões, incidentes, pedidos de corre�
 | Looker Studio | Dashboards públicos e restritos com consultas reprodutíveis | Paridade aprovada dos indicadores |
 | Apps Script | Serviços Laravel, eventos, jobs e agendamentos equivalentes | Regras testadas e acionamentos rastreáveis |
 | n8n | Endpoints, jobs, comandos e notificações próprios | Workflows mapeados e casos de teste por automação |
-| Kit ingresso | Rastreamento integrado ao `correios-rastreamento` via API REST | Atualizações deduplicadas, histórico e tratamento de falha |
+| Kit ingresso | Rastreamento integrado ao `rastreio-correios` via API REST privada autenticada (`/v1/rastreio`) | Atualizações deduplicadas, histórico e tratamento de falha |
 
 
 A migração compreende **tudo que esteja ativo e aplicável**, com classificação de rotinas obsoletas antes da implementação; não significa transportar código inseguro literalmente.
@@ -350,7 +350,7 @@ flowchart TD
 | [`Arquitetura.md`](Arquitetura.md) | Solução Laravel, PostgreSQL, Docker, integrações e modelo lógico | Projeto técnico derivado |
 
 
-Fontes técnicas externas: [BMAD Method 6.12.4](https://github.com/bmad-code-org/BMAD-METHOD/tree/v6.12.4), [template Laravel BMAD](https://github.com/cirinho/template-laravel-bmad), [rastreio Correios](https://github.com/opastorello/correios-rastreamento). Não há versões paralelas destes documentos canônicos.
+Fontes técnicas externas: [BMAD Method 6.12.4](https://github.com/bmad-code-org/BMAD-METHOD/tree/v6.12.4), [template Laravel BMAD](https://github.com/cirinho/template-laravel-bmad), [rastreio Correios](https://github.com/cirinho/rastreio-correios). Não há versões paralelas destes documentos canônicos.
 
 ---
 

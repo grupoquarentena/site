@@ -111,6 +111,8 @@ CL-05 — 4.8 consome o evento de 2.5 via 4.2 após commit. Revalidar flags, aut
 
 ## Spec Change Log
 
+- 01/01/2027 — Hotfix BMAD (Issue #90): RF-ATENDIMENTO-001 (01/01/2027): canais de aviso definidos (e-mail CG/SG + grupo da Mesa via Evolution API/WhatsApp, sanitizado); consumidor 4.8.
+
 - Gates **E2-K**, **allowlist de alvos**, **canal/procedimento de resposta** e **parâmetros 03/06/11** permanecem abertos: triagem e resposta reais ficam **desabilitadas por padrão** (`triagem.habilitada=false`, `triagem.resposta_habilitada=false`, `alvos_permitidos=[]`, `conferentes=[]`); habilitação/uso foram provados apenas com configuração sintética de teste e dados sintéticos (recepção real desligada na 2.5); nada real foi triado/coletado.
 - **Kit (E9/parâmetros 05/09/12)**: corpo/contato/dados de Kit nunca entram em projeção/lista/HTML CG/SG nem em trilha; original só é exibido ao conferente legitimado após auditoria fail-closed; contato de retorno só ao responsável após liberação auditada.
 - **Resposta/avisos reais (4.8/4.2, parâmetros 08/13)**: registro mínimo manual com resultado declarado e comprovação de referência; nenhum envio automático, engine futura ou afirmação de entrega sem prova; RF-ATENDIMENTO-001 permanece parcial até integrações posteriores.

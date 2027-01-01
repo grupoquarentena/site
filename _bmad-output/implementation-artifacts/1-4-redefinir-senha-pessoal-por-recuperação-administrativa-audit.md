@@ -87,6 +87,8 @@ Matriz principal — RF-ACESSO-001 AC-02 · RF-ACESSO-003 AC-01–05 · RF-ACESS
 
 ## Spec Change Log
 
+- 01/01/2027 — Hotfix BMAD (Issue #90): D3/D7 (01/01/2027): recuperação por e-mail via SMTP Gmail compartilhado com TTL/limites/revogação/rotação/expiração, mantido o fluxo administrativo; ajuste de implementação pendente.
+
 - D3 permanece aberto; o fluxo positivo fica desabilitado por padrão (mesmo gate de 1.3).
 
 ## Review Triage Log

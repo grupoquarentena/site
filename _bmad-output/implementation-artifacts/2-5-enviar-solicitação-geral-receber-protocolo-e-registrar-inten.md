@@ -110,6 +110,8 @@ CL-05 — 4.8 consome o evento de 2.5 via 4.2 após commit. Revalidar flags, aut
 
 ## Spec Change Log
 
+- 01/01/2027 — Hotfix BMAD (Issue #90): RF-ATENDIMENTO-001 (01/01/2027): aviso por e-mail transacional a CG/SG e aviso sanitizado no grupo da Mesa via Evolution API/WhatsApp, sem PII; implementação no consumidor 4.8.
+
 - Gates **E2-K**, **finalidade/guarda/chaves/recuperação**, **antiabuso** e **parâmetros 03/11** permanecem abertos: recepção real fica **desabilitada por padrão** (`recepcao.habilitavel=false`); ensaio com dados sintéticos e habilitação/desabilitação operacional foram provados em teste; nenhum dado real foi coletado e a pendência aparece sanitizada no controle.
 - Gates **parâmetros 08/13, autoridade, canal e destinos (avisos reais)** permanecem abertos: o envelope/outbox registra a obrigação lógica para CG e SG sem transporte, sem destinatário fictício e sem afirmar envio/entrega; consumo/aviso privado real pertence à integração 4.8/4.2 (RF-ATENDIMENTO-001 permanece parcial).
 - **E14-recuperacao** aberto: sem dados reais; expurgo/restauração não exercidos.

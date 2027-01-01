@@ -98,6 +98,8 @@ Matriz principal — RF-ACESSO-008 AC-01–06 · RF-ACESSO-011 AC-03–05 · RF-
 
 ## Spec Change Log
 
+- 01/01/2027 — Hotfix BMAD (Issue #90): D6 (01/01/2027): CG/SG podem delegar e revogar acessos a usuários/servidores por períodos determinados; allowlist de gestão, escopo inicial leitura, barreiras Kit/tesouraria escrita/root, sem autodelegação/subdelegação; configuração desabilitada por padrão até homologação.
+
 - D6 permanece aberto: por padrão nada é delegável (flag false e allowlist vazia). A implementação adota regras conservadoras até a decisão: concedente deve deter a capacidade, concedente precisa continuar CG/SG vigente, sem subdelegação, sem autodelegação e com barreiras estáticas para tesouraria/kit/root.
 - Escopo fechado atual: delegação vale apenas para leitura (`viewAny`/`view` das Policies correspondentes); escrita/gestão continua exigindo o encargo (CG/SG) e um escopo de escrita delegada exigirá homologação D6 específica.
 
