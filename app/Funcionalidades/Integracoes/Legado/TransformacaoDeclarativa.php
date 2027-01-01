@@ -98,12 +98,19 @@ final class TransformacaoDeclarativa
             }
         }
 
+        $exemploEntrada = self::REGRAS[$regraId]['exemplo_entrada'];
+        $exemploSaida = self::REGRAS[$regraId]['exemplo_saida'];
+        if ($regraId === 'texto_aparado') {
+            $maximo = is_int($parametros['tamanho_max'] ?? null) ? $parametros['tamanho_max'] : 10000;
+            $exemploSaida = mb_substr(trim('  Lia  '), 0, $maximo);
+        }
+
         return [
             'regra_id' => $regraId,
             'versao' => self::VERSAO,
             'parametros' => $parametros,
-            'exemplo_entrada' => self::REGRAS[$regraId]['exemplo_entrada'],
-            'exemplo_saida' => self::REGRAS[$regraId]['exemplo_saida'],
+            'exemplo_entrada' => $exemploEntrada,
+            'exemplo_saida' => $exemploSaida,
         ];
     }
 
@@ -125,9 +132,9 @@ final class TransformacaoDeclarativa
             'texto_aparado' => is_string($entrada) ? mb_substr(trim($entrada), 0, is_int($norm['parametros']['tamanho_max'] ?? null) ? $norm['parametros']['tamanho_max'] : 10000) : throw new DiagnosticoLegadoException('Entrada incompatível com texto_aparado.', 'TRANSFORMACAO_INVALIDA'),
             'data_civil_bahia' => $this->dataCivilBahia($entrada),
             'decimal_ponto_virgula' => is_string($entrada) && preg_match('/^-?\d+,\d+$/', $entrada) === 1 ? str_replace(',', '.', $entrada) : throw new DiagnosticoLegadoException('Entrada incompatível com decimal_ponto_virgula.', 'TRANSFORMACAO_INVALIDA'),
-            'inteiro_sinal' => is_string($entrada) && preg_match('/^-?\d+$/', $entrada) === 1 ? (int) $entrada : throw new DiagnosticoLegadoException('Entrada incompatível com inteiro_sinal.', 'TRANSFORMACAO_INVALIDA'),
+            'inteiro_sinal' => is_string($entrada) && preg_match('/^-?\d+$/', $entrada) === 1 && strlen(ltrim($entrada, '-')) <= 9 ? (int) $entrada : throw new DiagnosticoLegadoException('Entrada incompatível com inteiro_sinal.', 'TRANSFORMACAO_INVALIDA'),
             'booleano_sn' => $entrada === 'S' ? true : ($entrada === 'N' ? false : throw new DiagnosticoLegadoException('Entrada incompatível com booleano_sn.', 'TRANSFORMACAO_INVALIDA')),
-            'soma_simples' => is_string($entrada) && preg_match('/^(-?\d+)\+(\d+)$/', $entrada, $m) === 1 ? ((int) $m[1] + (int) $m[2]) : throw new DiagnosticoLegadoException('Entrada incompatível com soma_simples.', 'TRANSFORMACAO_INVALIDA'),
+            'soma_simples' => is_string($entrada) && preg_match('/^(-?\d+)\+(\d+)$/', $entrada, $m) === 1 && strlen(ltrim($m[1], '-')) <= 9 && strlen($m[2]) <= 9 ? ((int) $m[1] + (int) $m[2]) : throw new DiagnosticoLegadoException('Entrada incompatível com soma_simples.', 'TRANSFORMACAO_INVALIDA'),
             'nulo_para_zero' => $entrada === null ? 0 : $entrada,
             default => throw new DiagnosticoLegadoException('Regra desconhecida.', 'TRANSFORMACAO_INVALIDA'),
         };

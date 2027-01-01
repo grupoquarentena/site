@@ -70,9 +70,14 @@ class MapearLegadoTest extends TestCase
             $itens[] = $entrada;
         }
 
+        $manifestos = glob($this->legado->saida.'/geracoes/*/manifesto.json') ?: [];
+        sort($manifestos);
+        $sha = $manifestos === [] ? '' : (string) hash_file('sha256', end($manifestos));
+
         return [
             'mapa_id' => 'mapa-sintetico',
             'versao' => 1,
+            'pacote_sha256' => $sha,
             'fontes' => [['fonte_id' => 'planilha-servidores', 'classe_acesso' => 'servico', 'itens' => $itens]],
         ];
     }
@@ -104,10 +109,13 @@ class MapearLegadoTest extends TestCase
 
     private function autorizarMapa(): void
     {
+        $manifestos = glob($this->legado->saida.'/geracoes/*/manifesto.json') ?: [];
+        sort($manifestos);
+        $sha = $manifestos === [] ? null : (string) hash_file('sha256', end($manifestos));
         $this->legado->assinarAutorizacoes([
             LegadoSintetico::autorizacao('fontes.json', 'metadados', $this->legado->operador, 'mapear', '2027-01-01T00:00:00Z', '2027-01-02T00:00:00Z', null, 'AUT-META-MAP'),
             LegadoSintetico::autorizacao('planilha-servidores', 'servico', $this->legado->operador, 'mapear', '2027-01-01T00:00:00Z', '2027-01-02T00:00:00Z', null, 'AUT-MAP'),
-        ], 'MESA-SINTETICA', false);
+        ], 'MESA-SINTETICA', false, $sha);
     }
 
     public function test_mapear_completo_registra_mapa_versionado_exemplos_sinteticos_e_sem_banco(): void
@@ -184,6 +192,7 @@ class MapearLegadoTest extends TestCase
         $this->autorizarMapa();
         $arquivo = $this->gravarMapa($this->mapaPadrao());
         $this->artisan('legado:mapear', $this->comandosMapa($arquivo))->assertSuccessful();
+        $this->autorizarMapa();
         $mapa = $this->mapaPadrao();
         $mapa['versao'] = 2;
         $arquivo2 = $this->gravarMapa($mapa);
@@ -198,6 +207,7 @@ class MapearLegadoTest extends TestCase
         $this->assertSame(hash('sha256', $aberto['artefatos_conteudo']['mapa']), hash_file('sha256', $this->legado->saida.'/geracoes/0003/mapa.json'));
         $this->assertNotSame('', $mapa2['versao_anterior_sha256']);
 
+        $this->autorizarMapa();
         $mapa3 = $this->mapaPadrao();
         $mapa3['versao'] = 3;
         $arquivo3 = $this->gravarMapa($mapa3);

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Funcionalidades\Integracoes\Legado\JsonCanonico;
 use App\Funcionalidades\Integracoes\Legado\RegistroDiagnostico;
 use Tests\Support\LegadoSintetico;
 use Tests\TestCase;
@@ -67,7 +68,11 @@ class MapearLegadoCasosLimiteTest extends TestCase
             $itens[] = $entrada;
         }
 
-        return ['mapa_id' => 'mapa-sintetico', 'versao' => 1, 'fontes' => [['fonte_id' => 'planilha-servidores', 'classe_acesso' => 'servico', 'itens' => $itens]]];
+        $manifestos = glob($this->legado->saida.'/geracoes/*/manifesto.json') ?: [];
+        sort($manifestos);
+        $sha = $manifestos === [] ? '' : (string) hash_file('sha256', end($manifestos));
+
+        return ['mapa_id' => 'mapa-sintetico', 'versao' => 1, 'pacote_sha256' => $sha, 'fontes' => [['fonte_id' => 'planilha-servidores', 'classe_acesso' => 'servico', 'itens' => $itens]]];
     }
 
     /** @param array<string, mixed> $mapa */
@@ -98,18 +103,24 @@ class MapearLegadoCasosLimiteTest extends TestCase
     /** @param list<array<string, mixed>> $extras */
     private function autorizarMapa(array $extras = []): void
     {
+        $manifestos = glob($this->legado->saida.'/geracoes/*/manifesto.json') ?: [];
+        sort($manifestos);
+        $sha = $manifestos === [] ? null : (string) hash_file('sha256', end($manifestos));
         $this->legado->assinarAutorizacoes(array_merge([
             LegadoSintetico::autorizacao('fontes.json', 'metadados', $this->legado->operador, 'mapear', '2027-01-01T00:00:00Z', '2027-01-02T00:00:00Z', null, 'AUT-META-MAP'),
             LegadoSintetico::autorizacao('planilha-servidores', 'servico', $this->legado->operador, 'mapear', '2027-01-01T00:00:00Z', '2027-01-02T00:00:00Z', null, 'AUT-MAP'),
-        ], $extras), 'MESA-SINTETICA', false);
+        ], $extras), 'MESA-SINTETICA', false, $sha);
     }
 
     public function test_sem_autorizacao_mapear_falha_e_registra_negativa(): void
     {
+        $manifestos = glob($this->legado->saida.'/geracoes/*/manifesto.json') ?: [];
+        sort($manifestos);
+        $sha = $manifestos === [] ? null : (string) hash_file('sha256', end($manifestos));
         $this->legado->assinarAutorizacoes([
             LegadoSintetico::autorizacao('fontes.json', 'metadados', $this->legado->operador, 'mapear', '2027-01-01T00:00:00Z', '2027-01-02T00:00:00Z', null, 'AUT-META-MAP'),
             LegadoSintetico::autorizacao('planilha-servidores', 'servico', $this->legado->operador, 'catalogar', '2027-01-01T00:00:00Z', '2027-01-02T00:00:00Z', null, 'AUT-CAT'),
-        ], 'MESA-SINTETICA', false);
+        ], 'MESA-SINTETICA', false, $sha);
         $arquivo = $this->arquivoMapa($this->mapaPadrao());
         $this->artisan('legado:mapear', $this->comando($arquivo))->assertFailed();
         $this->assertFileExists($this->legado->ancora.'/negativas.jsonl');
@@ -125,9 +136,12 @@ class MapearLegadoCasosLimiteTest extends TestCase
             [LegadoSintetico::autorizacao('planilha-servidores', 'servico', $this->legado->operador, 'mapear', '2027-01-01T00:00:00Z', '2027-01-02T00:00:00Z', '2027-01-01T01:00:00Z', 'AUT-MAP')],
             [LegadoSintetico::autorizacao('planilha-servidores', 'kit', $this->legado->operador, 'mapear', '2027-01-01T00:00:00Z', '2027-01-02T00:00:00Z', null, 'AUT-MAP')],
         ] as $extras) {
+            $manifestos = glob($this->legado->saida.'/geracoes/*/manifesto.json') ?: [];
+            sort($manifestos);
+            $sha = $manifestos === [] ? null : (string) hash_file('sha256', end($manifestos));
             $this->legado->assinarAutorizacoes(array_merge([
                 LegadoSintetico::autorizacao('fontes.json', 'metadados', $this->legado->operador, 'mapear', '2027-01-01T00:00:00Z', '2027-01-02T00:00:00Z', null, 'AUT-META-MAP'),
-            ], $extras), 'MESA-SINTETICA', false);
+            ], $extras), 'MESA-SINTETICA', false, $sha);
             $this->artisan('legado:mapear', $this->comando($arquivo))->assertFailed();
             $this->assertDirectoryDoesNotExist($this->legado->saida.'/geracoes/0002');
         }
@@ -254,7 +268,9 @@ class MapearLegadoCasosLimiteTest extends TestCase
 
     public function test_descarte_aceito_com_aceite_e_sem_pendencia_permanece_auditavel(): void
     {
-        $this->autorizarMapa([LegadoSintetico::autorizacao('planilha-servidores', 'servico', $this->legado->operador, 'aceitar', '2027-01-01T00:00:00Z', '2027-01-02T00:00:00Z', null, 'AUT-ACEITE', 'APROVADOR-SINTETICO')]);
+        $aceite = LegadoSintetico::autorizacao('planilha-servidores', 'servico', $this->legado->operador, 'aceitar', '2027-01-01T00:00:00Z', '2027-01-02T00:00:00Z', null, 'AUT-ACEITE', 'APROVADOR-SINTETICO');
+        $aceite['aceite_hash'] = hash('sha256', JsonCanonico::codificar(['fonte_id' => 'planilha-servidores', 'item_origem_ids' => ['planilha-servidores:relacao:0'], 'justificativa' => 'preparatório', 'mapa_id' => 'mapa-sintetico', 'mapa_versao' => 1]));
+        $this->autorizarMapa([$aceite]);
         $mapa = $this->mapaPadrao();
         foreach ($mapa['fontes'][0]['itens'] as $i => $item) {
             if (($item['item_origem_ids'][0] ?? '') === 'planilha-servidores:relacao:0') {

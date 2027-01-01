@@ -89,7 +89,7 @@ final class LegadoSintetico
     /**
      * @param  list<array<string, mixed>>  $autorizacoes
      */
-    public function assinarAutorizacoes(array $autorizacoes, string $emissor = 'MESA-SINTETICA', bool $incluirMetadados = true): string
+    public function assinarAutorizacoes(array $autorizacoes, string $emissor = 'MESA-SINTETICA', bool $incluirMetadados = true, ?string $pacoteSha = null): string
     {
         $ids = array_column($autorizacoes, 'autorizacao_id');
         if ($incluirMetadados && ! in_array('AUT-META', $ids, true)) {
@@ -101,6 +101,12 @@ final class LegadoSintetico
                 if (! isset($autorizacao['metadados_sha256'])) {
                     $autorizacao['metadados_sha256'] = $hashMetadados;
                 }
+            }
+            unset($autorizacao);
+        }
+        if ($pacoteSha !== null) {
+            foreach ($autorizacoes as &$autorizacao) {
+                $autorizacao['pacote_sha256'] ??= $pacoteSha;
             }
             unset($autorizacao);
         }

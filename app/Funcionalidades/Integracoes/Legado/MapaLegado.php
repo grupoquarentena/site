@@ -69,7 +69,7 @@ class MapaLegado
             throw new DiagnosticoLegadoException('Arquivo de mapa inválido.', 'MAPA_INVALIDO');
         }
         foreach (array_keys($bruto) as $chave) {
-            if (! is_string($chave) || ! in_array($chave, ['mapa_id', 'versao', 'descricao', 'fontes'], true)) {
+            if (! is_string($chave) || ! in_array($chave, ['mapa_id', 'versao', 'descricao', 'fontes', 'pacote_sha256'], true)) {
                 throw new DiagnosticoLegadoException('Mapa contém campo não permitido.', 'MAPA_INVALIDO');
             }
         }
@@ -80,6 +80,10 @@ class MapaLegado
         $versao = $bruto['versao'] ?? null;
         if (! is_int($versao) || $versao < 1) {
             throw new DiagnosticoLegadoException('Versão de mapa inválida.', 'MAPA_INVALIDO');
+        }
+        $pacoteSha = $bruto['pacote_sha256'] ?? null;
+        if (! is_string($pacoteSha) || preg_match('/^[0-9a-f]{64}$/', $pacoteSha) !== 1) {
+            throw new DiagnosticoLegadoException('Mapa sem vínculo assinado com o manifesto do pacote.', 'MAPA_INVALIDO');
         }
         $fontesMapa = $bruto['fontes'] ?? null;
         if (! is_array($fontesMapa) || $fontesMapa === [] || ! array_is_list($fontesMapa)) {
@@ -117,11 +121,11 @@ class MapaLegado
         $autorizacaoRefs = [];
         $revalidacao = [];
         try {
-            $authMeta = $this->policy->autorizar($operador, 'mapear', 'fontes.json', 'metadados', $autorizacoes, $raizes, $agora);
+            $authMeta = $this->policy->autorizar($operador, 'mapear', 'fontes.json', 'metadados', $autorizacoes, $raizes, $agora, null, $pacoteSha);
             $autorizacaoRefs[] = $authMeta['autorizacao_id'];
             $revalidacao[] = ['fonte_id' => 'fontes.json', 'classe_acesso' => 'metadados', 'acao' => 'mapear', 'autorizacao_id' => $authMeta['autorizacao_id'], 'prova_hash' => $authMeta['prova_hash']];
             foreach ($fontesDeclaradas as $fonteId => $fonteMapa) {
-                $auth = $this->policy->autorizar($operador, 'mapear', $fonteId, $fonteMapa['classe_acesso'], $autorizacoes, $raizes, $agora);
+                $auth = $this->policy->autorizar($operador, 'mapear', $fonteId, $fonteMapa['classe_acesso'], $autorizacoes, $raizes, $agora, null, $pacoteSha);
                 $autorizacaoRefs[] = $auth['autorizacao_id'];
                 $revalidacao[] = ['fonte_id' => $fonteId, 'classe_acesso' => $fonteMapa['classe_acesso'], 'acao' => 'mapear', 'autorizacao_id' => $auth['autorizacao_id'], 'prova_hash' => $auth['prova_hash']];
             }
@@ -138,6 +142,9 @@ class MapaLegado
         }
 
         $aberto = $this->registro->abrir($saidaValida, $ancoraValida, $pacoteId);
+        if ($aberto['manifesto_sha256'] !== $pacoteSha) {
+            throw new DiagnosticoLegadoException('Prova não vincula o manifesto atual do pacote.', 'PACOTE_ALTERADO');
+        }
         if ($aberto['revisao'] !== $revisaoEsperada) {
             throw new DiagnosticoLegadoException('Revisão do pacote obsoleta; recarregue e tente novamente.', 'REVISAO_OBSOLETA');
         }
@@ -173,6 +180,30 @@ class MapaLegado
                 throw new DiagnosticoLegadoException('Classe de acesso do mapa diverge do inventário.', 'CLASSE_DIVERGENTE');
             }
         }
+        $classesExtras = [];
+        foreach ($inventarioItens as $itemInventario) {
+            $fonteIdItem = (string) $itemInventario['fonte_id'];
+            $classeItem = $itemInventario['classe_acesso'] ?? null;
+            if (is_string($classeItem) && isset($fontesDeclaradas[$fonteIdItem]) && in_array($classeItem, (array) config('legado.classes', []), true)) {
+                $chave = $fonteIdItem.'|'.$classeItem;
+                if (! isset($classesExtras[$chave])) {
+                    $classesExtras[$chave] = ['fonte_id' => $fonteIdItem, 'classe_acesso' => $classeItem];
+                }
+            }
+        }
+        foreach ($classesExtras as $extra) {
+            $jaAutorizado = false;
+            foreach ($revalidacao as $rev) {
+                if ($rev['fonte_id'] === $extra['fonte_id'] && $rev['classe_acesso'] === $extra['classe_acesso']) {
+                    $jaAutorizado = true;
+                }
+            }
+            if (! $jaAutorizado) {
+                $authExtra = $this->policy->autorizar($operador, 'mapear', $extra['fonte_id'], $extra['classe_acesso'], $autorizacoes, $raizes, $agora, null, $pacoteSha);
+                $autorizacaoRefs[] = $authExtra['autorizacao_id'];
+                $revalidacao[] = ['fonte_id' => $extra['fonte_id'], 'classe_acesso' => $extra['classe_acesso'], 'acao' => 'mapear', 'autorizacao_id' => $authExtra['autorizacao_id'], 'prova_hash' => $authExtra['prova_hash']];
+            }
+        }
         $mapaAnteriorRaw = $aberto['artefatos_conteudo']['mapa'] ?? null;
         $mapaAnteriorSha = null;
         if (is_string($mapaAnteriorRaw)) {
@@ -199,7 +230,7 @@ class MapaLegado
                 if (! is_array($entrada) || array_is_list($entrada)) {
                     throw new DiagnosticoLegadoException('Item de mapa inválido.', 'MAPA_INVALIDO');
                 }
-                $chavesPermitidas = ['item_origem_ids', 'tipo', 'nulidade', 'unidade', 'fuso', 'destinos_logicos', 'destino_status', 'transformacao', 'referencia_normativa', 'tratamento', 'justificativa', 'aceite_ref', 'caso_sintetico_ref', 'categoria_semantica', 'regra_calculo', 'caso_comparacao'];
+                $chavesPermitidas = ['item_origem_ids', 'tipo', 'nulidade', 'unidade', 'fuso', 'destinos_logicos', 'destino_status', 'transformacao', 'referencia_normativa', 'tratamento', 'justificativa', 'aceite_ref', 'caso_sintetico_ref', 'categoria_semantica', 'regra_calculo', 'caso_comparacao', 'em_triagem'];
                 foreach (array_keys($entrada) as $chave) {
                     if (! is_string($chave) || ! in_array($chave, $chavesPermitidas, true)) {
                         throw new DiagnosticoLegadoException('Item de mapa contém campo não permitido.', 'MAPA_INVALIDO');
@@ -275,12 +306,16 @@ class MapaLegado
                 $casoRef = is_string($entrada['caso_sintetico_ref'] ?? null) && trim($entrada['caso_sintetico_ref']) !== '' ? Redator::texto($entrada['caso_sintetico_ref']) : null;
                 $referencia = is_string($entrada['referencia_normativa'] ?? null) && trim($entrada['referencia_normativa']) !== '' ? Redator::texto($entrada['referencia_normativa']) : null;
                 $categoria = $entrada['categoria_semantica'] ?? null;
-                $categorias = ['pessoa', 'usuario_zoom', 'identidade_zoom', 'nome_historico', 'vinculo_confirmado', 'valor_declarativo', 'lancamento_real', 'contato_z', 'outro'];
+                $categorias = ['pessoa', 'usuario_zoom', 'identidade_zoom', 'nome_historico', 'vinculo_confirmado', 'valor_declarativo', 'lancamento_real', 'total_declarado', 'detalhe', 'contato_z', 'outro'];
                 if (! is_string($categoria) || ! in_array($categoria, $categorias, true)) {
                     throw new DiagnosticoLegadoException('Categoria semântica obrigatória ou inválida.', 'CATEGORIA_INVALIDA');
                 }
                 if ($categoria === 'contato_z' && $classe !== 'kit') {
                     throw new DiagnosticoLegadoException('Contato Z é exclusivo da classe Kit.', 'CONTATO_Z_FORA_KIT');
+                }
+                $emTriagem = $entrada['em_triagem'] ?? null;
+                if ($emTriagem !== null && ! is_bool($emTriagem)) {
+                    throw new DiagnosticoLegadoException('Em_triagem inválido.', 'MAPA_INVALIDO');
                 }
                 if ($destinoStatus === 'homologado') {
                     throw new DiagnosticoLegadoException('Destino não pode ser homologado no diagnóstico preparatório; use proposto.', 'DESTINO_NAO_HOMOLOGAVEL');
@@ -319,18 +354,26 @@ class MapaLegado
                     }
                 }
                 $aceiteValidado = false;
+                $aceiteHash = null;
                 if ($tratamento === 'descarte_aceito') {
                     if ($justificativa === null) {
                         $pendenciaEntrada[] = 'JUSTIFICATIVA_AUSENTE';
                     }
                     if ($aceiteRef === null) {
                         $pendenciaEntrada[] = 'DESCARTE_SEM_ACEITE';
-                    } else {
+                    } elseif ($justificativa !== null) {
+                        $aceiteHash = hash('sha256', JsonCanonico::codificar([
+                            'fonte_id' => $fonteId,
+                            'item_origem_ids' => $idsOrigemNorm,
+                            'justificativa' => $justificativa,
+                            'mapa_id' => $mapaId,
+                            'mapa_versao' => $versao,
+                        ]));
                         try {
-                            $authAceite = $this->policy->autorizar($operador, 'aceitar', $fonteId, $classe, $autorizacoes, $raizes, $agora);
-                            if ($authAceite['autorizacao_id'] === $aceiteRef && $authAceite['aprovador_ref'] !== $operador && ! in_array($authAceite, $revalidacao, true)) {
+                            $authAceite = $this->policy->autorizar($operador, 'aceitar', $fonteId, $classe, $autorizacoes, $raizes, $agora, null, $pacoteSha, $aceiteHash);
+                            if ($authAceite['autorizacao_id'] === $aceiteRef && $authAceite['aprovador_ref'] !== $operador) {
                                 $aceiteValidado = true;
-                                $revalidacao[] = ['fonte_id' => $fonteId, 'classe_acesso' => $classe, 'acao' => 'aceitar', 'autorizacao_id' => $authAceite['autorizacao_id'], 'prova_hash' => $authAceite['prova_hash']];
+                                $revalidacao[] = ['fonte_id' => $fonteId, 'classe_acesso' => $classe, 'acao' => 'aceitar', 'autorizacao_id' => $authAceite['autorizacao_id'], 'prova_hash' => $authAceite['prova_hash'], 'aceite_hash' => $aceiteHash];
                                 $autorizacaoRefs[] = $authAceite['autorizacao_id'];
                             }
                         } catch (AutorizacaoLegadoException) {
@@ -353,6 +396,9 @@ class MapaLegado
                     if ($regraCalculo === null || $expOrigem === [] || in_array(null, $expOrigem, true) || in_array(null, $critOrigem, true)) {
                         $pendenciaEntrada[] = 'FORMULA_SEM_EXPRESSAO_ORIGEM';
                     }
+                    if ($transformacaoNorm !== null && ($transformacaoNorm['regra_id'] !== 'soma_simples' || $regraCalculo === null || preg_match('/^=SOMA\(/i', trim($regraCalculo)) !== 1)) {
+                        $pendenciaEntrada[] = 'FORMULA_REGRA_DIVERGENTE';
+                    }
                     $caso = $entrada['caso_comparacao'] ?? null;
                     if (! is_array($caso) || ! array_key_exists('entrada', $caso) || ! array_key_exists('saida_esperada', $caso)) {
                         $pendenciaEntrada[] = 'FORMULA_SEM_CASO_COMPARACAO';
@@ -368,6 +414,9 @@ class MapaLegado
                             $pendenciaEntrada[] = 'FORMULA_CASO_INCOMPATIVEL';
                         }
                     }
+                }
+                if (in_array($categoria, ['pessoa', 'nome_historico', 'vinculo_confirmado', 'contato_z'], true) && $emTriagem !== true) {
+                    $pendenciaEntrada[] = 'LEGADO_NOMINAL_EM_TRIAGEM_OBRIGATORIO';
                 }
                 if ($nulidade === 'nulo_como_zero' && ($transformacaoNorm === null || $transformacaoNorm['regra_id'] !== 'nulo_para_zero')) {
                     $pendenciaEntrada[] = 'NULIDADE_SEM_REGRA';
@@ -396,10 +445,12 @@ class MapaLegado
                     'caso_sintetico_ref' => $casoRef,
                     'categoria_semantica' => $categoria,
                     'regra_calculo' => $regraCalculo,
-                    'expressao_origem' => $expOrigem === [] ? null : $expOrigem[0],
-                    'criterio_origem' => $critOrigem === [] ? null : $critOrigem[0],
+                    'expressoes_origem' => $expOrigem,
+                    'criterios_origem' => $critOrigem,
                     'caso_comparacao' => $casoComparacao,
                     'aceite_verificado' => $aceiteValidado,
+                    'aceite_hash' => $aceiteHash,
+                    'em_triagem' => $emTriagem,
                     'pendencias' => array_values(array_unique($pendenciaEntrada)),
                 ];
                 $itensFonte[] = $itemNorm;
@@ -437,6 +488,7 @@ class MapaLegado
             'motivo' => Redator::texto($motivo),
             'criado_em' => $agora->format('Y-m-d\TH:i:s\Z'),
             'revisao_pacote_esperada' => $revisaoEsperada,
+            'pacote_sha256' => $pacoteSha,
             'regras_versao' => TransformacaoDeclarativa::VERSAO,
             'fontes' => $fontesNormalizadas,
             'itens' => $itensNormalizados,
@@ -472,10 +524,10 @@ class MapaLegado
         $manifestoBase['estado'] = 'parcial';
         $manifestoBase['mapa_completo'] = $mapaCompleto;
 
-        $revalidar = function () use ($revalidacao, $operador, $autorizacoes, $raizes, $mapaReal, $limite, $mapaSha, $saidaValida, $ancoraValida, $pacoteId, $revisaoEsperada, $manifestoSha, $mapaAnteriorRaw): void {
+        $revalidar = function () use ($revalidacao, $operador, $autorizacoes, $raizes, $mapaReal, $limite, $mapaSha, $saidaValida, $ancoraValida, $pacoteId, $revisaoEsperada, $manifestoSha, $mapaAnteriorRaw, $pacoteSha): void {
             $agora = CarbonImmutable::now('UTC');
             foreach ($revalidacao as $item) {
-                $auth = $this->policy->autorizar($operador, $item['acao'], $item['fonte_id'], $item['classe_acesso'], $autorizacoes, $raizes, $agora);
+                $auth = $this->policy->autorizar($operador, $item['acao'], $item['fonte_id'], $item['classe_acesso'], $autorizacoes, $raizes, $agora, null, $pacoteSha, $item['aceite_hash'] ?? null);
                 if ($auth['autorizacao_id'] !== $item['autorizacao_id'] || $auth['prova_hash'] !== $item['prova_hash']) {
                     throw new AutorizacaoLegadoException('Autorização divergente na gravação do mapa.', 'AUTORIZACAO_ESCOPO');
                 }

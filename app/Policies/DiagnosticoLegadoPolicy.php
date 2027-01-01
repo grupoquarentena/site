@@ -29,6 +29,8 @@ class DiagnosticoLegadoPolicy
         array $raizesProibidas = [],
         ?CarbonImmutable $agora = null,
         ?string $metadadosSha256 = null,
+        ?string $pacoteSha256 = null,
+        ?string $aceiteHash = null,
     ): array {
         $agora ??= CarbonImmutable::now('UTC');
         try {
@@ -120,6 +122,22 @@ class DiagnosticoLegadoPolicy
                     continue;
                 }
             }
+            if ($pacoteSha256 !== null) {
+                $vinculoPacote = $autorizacao['pacote_sha256'] ?? null;
+                if (! is_string($vinculoPacote) || preg_match('/^[0-9a-f]{64}$/', $vinculoPacote) !== 1 || ! hash_equals($vinculoPacote, $pacoteSha256)) {
+                    $motivoVigencia = 'AUTORIZACAO_PACOTE_DIVERGENTE';
+
+                    continue;
+                }
+            }
+            if ($aceiteHash !== null) {
+                $vinculoAceite = $autorizacao['aceite_hash'] ?? null;
+                if (! is_string($vinculoAceite) || preg_match('/^[0-9a-f]{64}$/', $vinculoAceite) !== 1 || ! hash_equals($vinculoAceite, $aceiteHash)) {
+                    $motivoVigencia = 'AUTORIZACAO_ACEITE_DIVERGENTE';
+
+                    continue;
+                }
+            }
 
             return [
                 'autorizacao_id' => $autorizacao['autorizacao_id'],
@@ -132,7 +150,7 @@ class DiagnosticoLegadoPolicy
             ];
         }
         if ($motivoVigencia !== null) {
-            $mensagens = ['AUTORIZACAO_REVOGADA' => 'Autorização revogada.', 'AUTORIZACAO_VENCIDA' => 'Autorização vencida ou fora da vigência.', 'AUTORIZACAO_METADADOS_DIVERGENTES' => 'Prova de autorização não vincula o inventário de fontes atual.'];
+            $mensagens = ['AUTORIZACAO_REVOGADA' => 'Autorização revogada.', 'AUTORIZACAO_VENCIDA' => 'Autorização vencida ou fora da vigência.', 'AUTORIZACAO_METADADOS_DIVERGENTES' => 'Prova de autorização não vincula o inventário de fontes atual.', 'AUTORIZACAO_PACOTE_DIVERGENTE' => 'Prova de autorização não vincula o manifesto do pacote atual.', 'AUTORIZACAO_ACEITE_DIVERGENTE' => 'Prova de aceite não vincula item, versão e justificativa aprovados.'];
             throw new AutorizacaoLegadoException($mensagens[$motivoVigencia], $motivoVigencia);
         }
 
