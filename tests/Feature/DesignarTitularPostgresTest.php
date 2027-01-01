@@ -145,11 +145,14 @@ class DesignarTitularPostgresTest extends TestCase
             ['status' => 'vago'],
             ['substitui_id' => $designacao->id],
         ] as $tentativa) {
+            DB::beginTransaction();
             try {
                 DB::table('designacoes_servico')->where('id', $designacao->id)->update($tentativa);
                 $this->fail('Constraint deveria recusar: '.json_encode($tentativa));
             } catch (QueryException) {
                 $this->addToAssertionCount(1);
+            } finally {
+                DB::rollBack();
             }
         }
         $mod = Encargo::query()->where('codigo', 'MOD')->firstOrFail();
