@@ -90,13 +90,23 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 
 ## Implementation Notes
 
+- Migration `2027_01_02_000026_criar_mensagens`: `grupos_mensagem` (identificador cifrado/hidden + hash HMAC), `mensagens_saida` (outbox com chave idempotente única, estados CHECK, contexto cifrado, vínculo opcional a rotina/evento/papel), `rotinas_programadas` e `execucoes_rotinas`; timestamps UTC com `UtcDatetime`.
+- `EnviarMensagem`: autoriza destino (sem expor identificador), registra intenção + trilha na mesma transação com modelo fixo `teste_institucional_v1`, sem texto/destino livre na rota; job `App\Jobs\EnviarMensagem` carrega só ID e é enfileirado após commit; claim atômico, revalidação de flag/integração/credencial/destino/modelo/autoridade do remetente ou rotina, rate limit por minuto, circuit breaker, backoff configurável, estados `pendente/processando/aceito_tecnico/falha/desconhecido/suspenso`; timeout/queda após possível aceite vira `desconhecido` sem retry cego; reinício antigo em `processando` vira `desconhecido`; reprocessamento só de `falha`, reaproveitando a mesma intenção/chave.
+- `Evolution`: adaptador autenticado com endpoint validado/pinning, sem log de payload/contato, contrato JSON e ID externo mínimo; aceite técnico não afirma entrega humana. `MensagemSaidaPolicy` usa `gestao_comunicacao` (CG/SG; nova capacidade na matriz) separada de `gestao_configuracao`; controller/view no-store com allowlist positiva de old input e negativa auditada com 503 em falha de trilha.
+- Testes `MensagemSaidaTest` (9/80) e `MensagemSaidaPostgresTest` (constraints de status/origem/papel/idempotência).
+
 ## Spec Change Log
 
 - 01/01/2027 — Hotfix BMAD (Issue #90): a Story 4.2 permanece transporte Evolution API/WhatsApp; o e-mail transacional SMTP Gmail é serviço compartilhado D3/D7 (segredo em variável de ambiente), consumido pela Story 4.8 para os avisos de RF-ATENDIMENTO-001.
 
 ## Review Triage Log
 
-## Verification
+
+
+- QA independente (carbon/neon/hydrogen): bloqueios procedentes corrigidos — identificador de destino restrito a JID de grupo WhatsApp (`@g.us`, rejeita número pessoal/`@c.us`) e finalidade restrita à allowlist institucional; revalidação de origem de rotina compara versão, modelo e destino vinculado, e origem evento exige evento/papel com intenção correspondente; rate limit/circuit breaker passam por lock consultivo PostgreSQL e contabilizam `processando` de outros workers antes de chamar o provedor; resposta 2xx sem `key.id` vira `desconhecido` (sem retry cego); testes negativos e recuperação de `processando` antigo adicionados. Acessibilidade manual permanece pendente.
+
+- `./scripts/testar.sh` e `./scripts/testar.sh --postgres` (direct + snapshot) verdes; Pint/PHPStan OK; snapshot atualizado.
+- Acessibilidade visual manual 360–1440 px/zoom 200% pendente de validação humana (UI segue padrão CL-04).
 
 **Commands:**
 
@@ -106,3 +116,7 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 - `git diff --check` -- saída vazia e código zero.
 
 Observar servidor leigo a 360/375/768/1024/1440 px e zoom 200%, teclado e leitor, contraste AA, movimento reduzido e ausência de rolagem horizontal essencial.
+
+- Revisão independente (16 modelos): lacunas procedentes corrigidas — vínculo de rotina exige `origem_versao`, `modelo_chave` e `destino_ref_cipher` presentes e correspondentes; evento exige `versao_contrato` igual a `origem_versao`, finalidade igual à do destino e intenção com mesmo papel **e** chave idempotente da mensagem; worker revalida JID `@g.us` e finalidade allowlist do destino; flag de envio persistida em `configuracoes` versionada (`definirHabilitada` + trilha); idempotência serializada com advisory lock PG; comando `comunicacao:mensagens` apenas enfileira jobs por ID e está agendado a cada minuto; circuit breaker também contabiliza falhas transitórias em backoff.
+- Revisão final Herdr (GPT-6.3-Astra low): 502/504/408 tratados como `desconhecido` (sem retry automático); rate limit conta tentativas efetivas (`ultima_tentativa_provedor_em`) e circuit breaker conta apenas falhas externas (`falha_provedor_em`), sem contaminar com adiamentos locais; tentativas só incrementam ao reservar capacidade para chamada real; espaço em branco removido (`git diff --check`).
+- Revisão final Herdr rodada 2: tentativas efetivas agora são registradas por linha em `tentativas_mensagem` (inclusive retries da mesma mensagem) sob lock consultivo; rate limit conta linhas da janela e circuit breaker conta linhas com `falha_provedor`; testes de 502, circuito e cota por retry adicionados.
