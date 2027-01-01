@@ -76,6 +76,15 @@ return new class extends Migration
             $table->timestampsTz();
         });
 
+        Schema::create('tentativas_mensagem', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('mensagem_id')->constrained('mensagens_saida')->restrictOnDelete();
+            $table->unsignedInteger('tentativa');
+            $table->timestampTz('iniciada_em');
+            $table->string('resultado', 30)->default('em_andamento');
+            $table->boolean('falha_provedor')->default(false);
+        });
+
         if (DB::getDriverName() === 'pgsql') {
             DB::statement("ALTER TABLE grupos_mensagem ADD CONSTRAINT grupos_mensagem_nome_check CHECK (nome <> '')");
             DB::statement("ALTER TABLE grupos_mensagem ADD CONSTRAINT grupos_mensagem_finalidade_check CHECK (finalidade <> '')");
@@ -87,11 +96,14 @@ return new class extends Migration
             DB::statement("ALTER TABLE mensagens_saida ADD CONSTRAINT mensagens_saida_origem_check CHECK (origem IN ('web','rotina','evento'))");
             DB::statement("ALTER TABLE mensagens_saida ADD CONSTRAINT mensagens_saida_papel_check CHECK (papel IS NULL OR papel IN ('CG','SG'))");
             DB::statement("ALTER TABLE execucoes_rotinas ADD CONSTRAINT execucoes_rotinas_status_check CHECK (status IN ('em_execucao','sucesso','falha','parcial'))");
+            DB::statement("ALTER TABLE tentativas_mensagem ADD CONSTRAINT tentativas_mensagem_resultado_check CHECK (resultado IN ('em_andamento','aceito_tecnico','falha','desconhecido','suspenso'))");
+            DB::statement('ALTER TABLE tentativas_mensagem ADD CONSTRAINT tentativas_mensagem_tentativa_check CHECK (tentativa >= 1)');
         }
     }
 
     public function down(): void
     {
+        Schema::dropIfExists('tentativas_mensagem');
         Schema::dropIfExists('mensagens_saida');
         Schema::dropIfExists('execucoes_rotinas');
         Schema::dropIfExists('rotinas_programadas');

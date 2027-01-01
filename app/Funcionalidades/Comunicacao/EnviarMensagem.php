@@ -14,6 +14,7 @@ use App\Models\Integracao;
 use App\Models\MensagemSaida;
 use App\Models\Pessoa;
 use App\Models\RotinaProgramada;
+use App\Models\TentativaMensagem;
 use App\Models\Usuario;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -304,15 +305,16 @@ class EnviarMensagem
             return $this->suspender($mensagem, 'Versão do modelo não está mais vigente.', $atorRef);
         }
 
-        $bloqueio = $this->reservarCapacidade($mensagem);
-        if ($bloqueio !== null) {
-            return $this->adiar($mensagem, $bloqueio['motivo'], $bloqueio['segundos'], $atorRef, $bloqueio['acao']);
+        $reserva = $this->reservarCapacidade($mensagem);
+        if ($reserva['motivo'] !== null) {
+            return $this->adiar($mensagem, $reserva['motivo'], $reserva['segundos'], $atorRef, $reserva['acao']);
         }
+        $tentativaId = $reserva['tentativa_id'];
 
         $destino = (string) $grupo->getAttribute('identificador_cipher');
         $resultado = $this->evolution->enviarTexto($destino, (string) $modelo['conteudo'], (string) $mensagem->correlacao);
 
-        return DB::transaction(function () use ($mensagem, $resultado, $atorRef): MensagemSaida {
+        return DB::transaction(function () use ($mensagem, $resultado, $atorRef, $tentativaId): MensagemSaida {
             $atual = MensagemSaida::query()->lockForUpdate()->find($mensagem->getKey());
             if (! $atual instanceof MensagemSaida || $atual->status !== 'processando') {
                 return $mensagem;
@@ -347,6 +349,12 @@ class EnviarMensagem
                 $atual->erro_redigido = mb_substr((string) ($resultado['erro_redigido'] ?? 'Falha no provedor.'), 0, 500);
             }
             $atual->save();
+            $tentativa = $tentativaId !== null ? TentativaMensagem::query()->lockForUpdate()->find($tentativaId) : null;
+            if ($tentativa instanceof TentativaMensagem) {
+                $tentativa->resultado = $estado;
+                $tentativa->falha_provedor = in_array($estado, ['falha', 'desconhecido'], true);
+                $tentativa->save();
+            }
 
             $this->auditoria->registrar([
                 'ator_tipo' => 'job',
@@ -445,42 +453,48 @@ class EnviarMensagem
         ])->all();
     }
 
-    /** @return array{motivo: string, segundos: int, acao: string}|null */
-    private function reservarCapacidade(MensagemSaida $mensagem): ?array
+    /** @return array{motivo: ?string, segundos: int, acao: ?string, tentativa_id: ?int} */
+    private function reservarCapacidade(MensagemSaida $mensagem): array
     {
-        return DB::transaction(function () use ($mensagem): ?array {
+        return DB::transaction(function () use ($mensagem): array {
             if (DB::getDriverName() === 'pgsql') {
                 DB::select('select pg_advisory_xact_lock(hashtext(?)::bigint)', ['quarentena:mensagens:limite']);
             }
             $agora = CarbonImmutable::now()->utc();
             $limiteMinuto = max(1, (int) config('comunicacao.mensagens.rate_limit_por_minuto', 20));
-            $recentes = MensagemSaida::query()
-                ->where('id', '!=', $mensagem->getKey())
-                ->whereNotNull('ultima_tentativa_provedor_em')
-                ->where('ultima_tentativa_provedor_em', '>=', $agora->subMinute())
+            $recentes = TentativaMensagem::query()
+                ->where('iniciada_em', '>=', $agora->subMinute())
                 ->count();
             if ($recentes >= $limiteMinuto) {
-                return ['motivo' => 'Limite de envio por minuto atingido; nova tentativa agendada.', 'segundos' => 60, 'acao' => 'mensagem.limitada'];
+                return ['motivo' => 'Limite de envio por minuto atingido; nova tentativa agendada.', 'segundos' => 60, 'acao' => 'mensagem.limitada', 'tentativa_id' => null];
             }
             $circuitoFalhas = max(1, (int) config('comunicacao.mensagens.circuit_breaker_falhas', 5));
             $circuitoJanela = max(60, (int) config('comunicacao.mensagens.circuit_breaker_segundos', 300));
-            $falhas = MensagemSaida::query()
-                ->where('id', '!=', $mensagem->getKey())
-                ->whereNotNull('falha_provedor_em')
-                ->where('falha_provedor_em', '>=', $agora->subSeconds($circuitoJanela))
+            $falhas = TentativaMensagem::query()
+                ->where('falha_provedor', true)
+                ->where('iniciada_em', '>=', $agora->subSeconds($circuitoJanela))
                 ->count();
             if ($falhas >= $circuitoFalhas) {
-                return ['motivo' => 'Circuito do provedor aberto após falhas repetidas; aguardando janela.', 'segundos' => $circuitoJanela, 'acao' => 'mensagem.circuito_aberto'];
+                return ['motivo' => 'Circuito do provedor aberto após falhas repetidas; aguardando janela.', 'segundos' => $circuitoJanela, 'acao' => 'mensagem.circuito_aberto', 'tentativa_id' => null];
             }
             $atual = MensagemSaida::query()->lockForUpdate()->find($mensagem->getKey());
-            if ($atual instanceof MensagemSaida) {
-                $atual->tentativas = (int) $atual->tentativas + 1;
-                $atual->ultima_tentativa_provedor_em = $agora;
-                $atual->atualizado_em = $agora;
-                $atual->save();
+            if (! $atual instanceof MensagemSaida) {
+                return ['motivo' => 'Mensagem não encontrada.', 'segundos' => 60, 'acao' => 'mensagem.limitada', 'tentativa_id' => null];
             }
+            $tentativa = new TentativaMensagem;
+            $tentativa->mensagem_id = $atual->getKey();
+            $tentativa->tentativa = (int) $atual->tentativas + 1;
+            $tentativa->iniciada_em = $agora;
+            $tentativa->resultado = 'em_andamento';
+            $tentativa->falha_provedor = false;
+            $tentativa->save();
+            $atual->tentativas = (int) $atual->tentativas + 1;
+            $atual->ultima_tentativa_provedor_em = $agora;
+            $atual->falha_provedor_em = null;
+            $atual->atualizado_em = $agora;
+            $atual->save();
 
-            return null;
+            return ['motivo' => null, 'segundos' => 0, 'acao' => null, 'tentativa_id' => (int) $tentativa->getKey()];
         });
     }
 

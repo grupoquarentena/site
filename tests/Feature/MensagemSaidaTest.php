@@ -389,4 +389,43 @@ class MensagemSaidaTest extends TestCase
         $this->assertSame('desconhecido', $mensagem->fresh()->status);
         Http::assertNothingSent();
     }
+
+    public function test_respostas_ambiguas_circuito_e_cota_contam_tentativas_efetivas(): void
+    {
+        $gestor = $this->gestor();
+        $this->integracaoPronta();
+        $grupo = $this->grupo();
+        $servico = app(EnviarMensagem::class);
+        $httpStatus = 502;
+        Http::fake(function () use (&$httpStatus) {
+            return Http::response(['erro' => 'x'], $httpStatus, ['Content-Type' => 'application/json']);
+        });
+        config(['comunicacao.mensagens.circuit_breaker_falhas' => 1]);
+        $m1 = $servico->enviarTesteInstitucional($grupo->id, $gestor);
+        $servico->processarMensagem($m1->id, 'teste');
+        $this->assertSame('desconhecido', $m1->fresh()->status);
+
+        $m2 = $servico->enviarTesteInstitucional($grupo->id, $gestor);
+        $servico->processarMensagem($m2->id, 'teste');
+        $this->assertSame('pendente', $m2->fresh()->status);
+        $this->assertDatabaseHas('auditorias', ['acao' => 'mensagem.circuito_aberto']);
+        Http::assertSentCount(1);
+
+        config([
+            'comunicacao.mensagens.circuit_breaker_falhas' => 100,
+            'comunicacao.mensagens.rate_limit_por_minuto' => 100,
+        ]);
+        $httpStatus = 500;
+        $m3 = $servico->enviarTesteInstitucional($grupo->id, $gestor);
+        $servico->processarMensagem($m3->id, 'teste');
+        $this->assertSame('pendente', $m3->fresh()->status);
+        $this->assertSame(1, (int) $m3->fresh()->tentativas);
+        Http::assertSentCount(2);
+        config(['comunicacao.mensagens.rate_limit_por_minuto' => 1]);
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2027-01-02 12:00:40', 'UTC'));
+        $servico->processarMensagem($m3->id, 'teste');
+        $this->assertSame(1, (int) $m3->fresh()->tentativas);
+        $this->assertDatabaseHas('auditorias', ['acao' => 'mensagem.limitada']);
+        Http::assertSentCount(2);
+    }
 }
