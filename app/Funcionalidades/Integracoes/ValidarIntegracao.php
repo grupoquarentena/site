@@ -218,7 +218,7 @@ class ValidarIntegracao
         if ($endpoint === '') {
             throw new \InvalidArgumentException('Configure o endpoint antes de testar a integração.');
         }
-        $endpoint = $this->validarEndpoint($endpoint);
+        $destino = $this->analisarEndpoint($endpoint);
         $consulta = CredencialIntegracao::query()->where('integracao_id', $integracao->getKey());
         if ($credencialVersao !== null) {
             $consulta->where('versao', $credencialVersao);
@@ -232,16 +232,21 @@ class ValidarIntegracao
             throw new \InvalidArgumentException('Credencial indisponível para teste.');
         }
         $revisaoBase = (int) $integracao->revisao;
-        $url = rtrim($endpoint, '/').'/'.ltrim((string) config('comunicacao.integracoes.health_path', '/health'), '/');
-        $timeout = max(1, min(30, (int) config('comunicacao.integracoes.timeout_segundos', 5)));
+        $url = rtrim($destino['url'], '/').'/'.ltrim((string) config('comunicacao.integracoes.health_path', '/health'), '/');
+        $timeout = $this->timeoutEfetivo($integracao);
         $estado = 'falha';
         $httpStatus = null;
         $mensagem = 'Não foi possível concluir o teste técnico.';
         try {
-            $resposta = Http::withHeaders([
+            $cliente = Http::withHeaders([
                 'apikey' => $segredo,
                 'Authorization' => 'Bearer '.$segredo,
-            ])->withoutRedirecting()->acceptJson()->timeout($timeout)->get($url);
+            ])->withoutRedirecting()->acceptJson()->timeout($timeout);
+            if ($destino['ip'] !== null && filter_var($destino['host'], FILTER_VALIDATE_IP) === false && defined('CURLOPT_RESOLVE')) {
+                // Fixa a conexão ao IP previamente validado, preservando Host/SNI (evita rebinding DNS).
+                $cliente = $cliente->withOptions(['curl' => [constant('CURLOPT_RESOLVE') => [$destino['host'].':'.$destino['port'].':'.$destino['ip']]]]);
+            }
+            $resposta = $cliente->get($url);
             $httpStatus = $resposta->status();
             if ($httpStatus >= 200 && $httpStatus < 300) {
                 $estado = 'sucesso';
@@ -332,8 +337,8 @@ class ValidarIntegracao
         return $saida;
     }
 
-    /** Validação estática + resolução DNS; nunca usa URL fornecida por visitante nem segue redirect. */
-    public function validarEndpoint(string $url): string
+    /** @return array{url: string, host: string, port: int, ip: ?string} */
+    public function analisarEndpoint(string $url): array
     {
         $url = trim($url);
         if ($url === '' || mb_strlen($url) > 500 || preg_match('/[\x00-\x1F\x7F\s]/', $url) === 1) {
@@ -354,6 +359,7 @@ class ValidarIntegracao
         $hostPorta = $porta === 443 ? $host : $host.':'.$porta;
         $publicos = array_map('strtolower', array_map('trim', (array) config('comunicacao.integracoes.hosts_permitidos', [])));
         $privados = array_map('strtolower', array_map('trim', (array) config('comunicacao.integracoes.servicos_privados_autorizados', [])));
+        $ipsPrivados = array_map('trim', (array) config('comunicacao.integracoes.ips_privados_autorizados', []));
         $autorizadoPrivado = in_array($hostPorta, $privados, true) || in_array($host, $privados, true);
         $autorizadoPublico = in_array($hostPorta, $publicos, true) || ($porta === 443 && in_array($host, $publicos, true));
         if (! $autorizadoPrivado && ! $autorizadoPublico) {
@@ -363,30 +369,83 @@ class ValidarIntegracao
             throw new \InvalidArgumentException('Porta do endpoint não autorizada.');
         }
         if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
-            $this->validarIp($host, $autorizadoPrivado);
+            $this->validarIp($host, $autorizadoPrivado, $ipsPrivados);
 
-            return $url;
+            return ['url' => $url, 'host' => $host, 'port' => $porta, 'ip' => $host];
         }
         $enderecos = $this->resolver->resolver($host);
         if ($enderecos === []) {
             throw new \InvalidArgumentException('Host do endpoint não pôde ser resolvido no momento.');
         }
+        $ipPublico = null;
+        $ipPrivado = null;
         foreach ($enderecos as $ip) {
-            $this->validarIp($ip, $autorizadoPrivado);
+            $this->validarIp($ip, $autorizadoPrivado, $ipsPrivados);
+            if ($this->ipPublico($ip)) {
+                $ipPublico ??= $ip;
+            } else {
+                $ipPrivado ??= $ip;
+            }
         }
+        $ipPinned = $ipPublico ?? $ipPrivado;
 
-        return $url;
+        return ['url' => $url, 'host' => $host, 'port' => $porta, 'ip' => $ipPinned];
     }
 
-    private function validarIp(string $ip, bool $autorizadoPrivado): void
+    /** Validação estática + resolução DNS; nunca usa URL fornecida por visitante nem segue redirect. */
+    public function validarEndpoint(string $url): string
     {
-        if ($ip === '169.254.169.254' || $ip === '::ffff:169.254.169.254') {
-            throw new \InvalidArgumentException('Destino de metadados bloqueado.');
+        return $this->analisarEndpoint($url)['url'];
+    }
+
+    /** @param list<string> $ipsPrivados */
+    private function validarIp(string $ip, bool $autorizadoPrivado, array $ipsPrivados): void
+    {
+        $normal = strtolower(trim($ip));
+        if (preg_match('/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i', $normal, $m) === 1) {
+            $normal = $m[1];
         }
-        $publico = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
-        if (! $publico && ! $autorizadoPrivado) {
+        if ($normal === '::' || $normal === '0.0.0.0' || $normal === '127.0.0.1' || $normal === '::1'
+            || str_starts_with($normal, '127.') || str_starts_with($normal, '169.254.')
+            || str_starts_with($normal, 'fe80:') || $normal === '169.254.169.254'
+            || $normal === '::ffff:169.254.169.254') {
+            throw new \InvalidArgumentException('Destino loopback, link-local ou metadados bloqueado.');
+        }
+        if ($this->ipPublico($normal)) {
+            return;
+        }
+        $privadoPermitido = $autorizadoPrivado && in_array($normal, $ipsPrivados, true);
+        if (! $privadoPermitido || ! $this->ipPrivadoAutorizavel($normal)) {
             throw new \InvalidArgumentException('Endpoint resolve para endereço privado/reservado fora de autorização explícita.');
         }
+    }
+
+    private function ipPublico(string $ip): bool
+    {
+        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+    }
+
+    private function ipPrivadoAutorizavel(string $ip): bool
+    {
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE) !== false) {
+            return false;
+        }
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_RES_RANGE) === false) {
+            return false;
+        }
+
+        return true;
+    }
+
+    public function timeoutEfetivo(Integracao $integracao): int
+    {
+        $parametros = $integracao->getAttribute('parametros');
+        $valor = is_array($parametros) ? ($parametros['timeout_segundos'] ?? null) : null;
+        if (! is_numeric($valor)) {
+            $valor = config('comunicacao.integracoes.timeout_segundos', 5);
+        }
+
+        return max(1, min(30, (int) $valor));
     }
 
     /** @return array<string, mixed> */

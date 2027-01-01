@@ -25,6 +25,7 @@ class IntegracaoTest extends TestCase
         config([
             'comunicacao.integracoes.hosts_permitidos' => ['integracoes.example.com', 'integracoes.example.net'],
             'comunicacao.integracoes.servicos_privados_autorizados' => [],
+            'comunicacao.integracoes.ips_privados_autorizados' => [],
             'comunicacao.integracoes.timeout_segundos' => 5,
             'comunicacao.integracoes.health_path' => '/health',
         ]);
@@ -38,6 +39,9 @@ class IntegracaoTest extends TestCase
                 }
                 if ($host === 'privado.example.com') {
                     return ['10.0.0.7'];
+                }
+                if ($host === 'loop.example.com') {
+                    return ['127.0.0.1'];
                 }
 
                 return [];
@@ -123,6 +127,7 @@ class IntegracaoTest extends TestCase
         $this->assertSame(1, (int) $integracao->revisao);
         $this->assertFalse($integracao->ativo);
         $this->assertSame(7, $integracao->getAttribute('parametros')['timeout_segundos']);
+        $this->assertSame(7, app(ValidarIntegracao::class)->timeoutEfetivo($integracao));
 
         $segredo = 'segredo-super-secreto-123';
         $this->actingAs($gestor)->post('/admin/integracoes/rotacionar', [
@@ -179,6 +184,9 @@ class IntegracaoTest extends TestCase
 
         config(['comunicacao.integracoes.servicos_privados_autorizados' => ['privado.example.com']]);
         $this->actingAs($gestor)->post('/admin/integracoes/salvar', $this->payload(['endpoint' => 'https://privado.example.com/api']))
+            ->assertSessionHasErrors('endpoint');
+        config(['comunicacao.integracoes.ips_privados_autorizados' => ['10.0.0.7']]);
+        $this->actingAs($gestor)->post('/admin/integracoes/salvar', $this->payload(['endpoint' => 'https://privado.example.com/api']))
             ->assertRedirect();
         $integracao = Integracao::query()->firstOrFail();
         $this->actingAs($gestor)->post('/admin/integracoes/rotacionar', [
@@ -189,9 +197,20 @@ class IntegracaoTest extends TestCase
             ->assertRedirect()->assertSessionHas('status', fn (string $s): bool => str_contains($s, 'falha'));
         $this->assertNull(CredencialIntegracao::query()->firstOrFail()->confirmada_em);
 
+        config([
+            'comunicacao.integracoes.hosts_permitidos' => ['loop.example.com'],
+            'comunicacao.integracoes.servicos_privados_autorizados' => ['loop.example.com'],
+            'comunicacao.integracoes.ips_privados_autorizados' => ['127.0.0.1'],
+        ]);
         $this->actingAs($gestor)->post('/admin/integracoes/salvar', $this->payload([
-            'revisao' => 2, 'papel' => 'CG', 'editavel_por' => 'todos', 'escopo' => 'financeiro',
+            'chave' => 'evolution', 'revisao' => 2, 'endpoint' => 'https://loop.example.com/api', 'segredo' => 'nao-deve-ir-para-flash',
+        ]))->assertSessionHasErrors('endpoint');
+        $this->assertNull(session()->getOldInput('segredo'));
+
+        $this->actingAs($gestor)->post('/admin/integracoes/salvar', $this->payload([
+            'revisao' => 2, 'papel' => 'CG', 'editavel_por' => 'todos', 'escopo' => 'financeiro', 'segredo' => 'nao-deve-ir-para-flash',
         ]))->assertSessionHasErrors(['papel', 'editavel_por', 'escopo']);
+        $this->assertNull(session()->getOldInput('segredo'));
     }
 
     public function test_rotacao_concorrente_e_falha_preservam_versao_anterior_e_auditoria_reverte(): void
@@ -272,5 +291,48 @@ class IntegracaoTest extends TestCase
         $this->assertSame(1, CredencialIntegracao::query()->count());
         $this->assertSame(1, CredencialIntegracao::query()->where('versao', 1)->count());
         $this->assertSame('https://integracoes.example.net/hook', $integracao->fresh()->webhook_url);
+    }
+
+    public function test_resolucao_unica_e_pinning_e_negativa_com_falha_de_trilha(): void
+    {
+        $resolver = new class extends ResolverEnderecos
+        {
+            public int $chamadas = 0;
+
+            /** @return list<string> */
+            public function resolver(string $host): array
+            {
+                $this->chamadas++;
+
+                return $this->chamadas === 1 ? ['93.184.216.34'] : ['10.0.0.7'];
+            }
+        };
+        $this->app->instance(ResolverEnderecos::class, $resolver);
+
+        $gestor = $this->gestor();
+        $this->actingAs($gestor)->post('/admin/integracoes/salvar', $this->payload())->assertRedirect();
+        $integracao = Integracao::query()->firstOrFail();
+        $this->actingAs($gestor)->post('/admin/integracoes/rotacionar', [
+            'integracao_id' => $integracao->id, 'segredo' => 'segredo-super-secreto-123', 'revisao' => 1,
+        ])->assertRedirect();
+        $resolver->chamadas = 0;
+        Http::fake(['https://integracoes.example.com/api/health' => Http::response(['ok' => true], 200)]);
+        $this->actingAs($gestor)->post('/admin/integracoes/testar', ['integracao_id' => $integracao->id])->assertRedirect();
+        $this->assertSame(1, $resolver->chamadas);
+        $this->assertNotNull(CredencialIntegracao::query()->firstOrFail()->confirmada_em);
+
+        $comum = $this->conta($this->pessoa('Pessoa Negativa Trilha'));
+        $this->app->instance(RegistrarAuditoria::class, new class extends RegistrarAuditoria
+        {
+            public function registrar(array $dados): Auditoria
+            {
+                if (($dados['acao'] ?? null) === 'integracao.acesso.negado') {
+                    throw new \RuntimeException('trilha indisponível');
+                }
+
+                return parent::registrar($dados);
+            }
+        });
+        $this->actingAs($comum)->get('/admin/integracoes')->assertStatus(503);
     }
 }

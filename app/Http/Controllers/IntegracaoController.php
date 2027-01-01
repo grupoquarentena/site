@@ -75,7 +75,7 @@ class IntegracaoController extends Controller
             'modificado_por' => ['prohibited'],
         ]);
         if ($validator->fails()) {
-            return back()->withErrors($validator)->withInput($request->except(['papel', 'poderes', 'editavel_por', 'escopo', 'modificado_por']));
+            return back()->withErrors($validator)->withInput($request->except(['segredo', 'papel', 'poderes', 'editavel_por', 'escopo', 'modificado_por']));
         }
         $dados = $validator->validated();
         try {
@@ -95,13 +95,19 @@ class IntegracaoController extends Controller
                 $this->ator($request),
             );
         } catch (ConflitoRevisaoException|\InvalidArgumentException $e) {
-            $campo = str_contains(mb_strtolower($e->getMessage()), 'endpoint')
-                || str_contains(mb_strtolower($e->getMessage()), 'host')
-                || str_contains(mb_strtolower($e->getMessage()), 'https')
-                || str_contains(mb_strtolower($e->getMessage()), 'porta')
+            $textoErro = mb_strtolower($e->getMessage());
+            $campo = str_contains($textoErro, 'endpoint')
+                || str_contains($textoErro, 'host')
+                || str_contains($textoErro, 'https')
+                || str_contains($textoErro, 'porta')
+                || str_contains($textoErro, 'destino')
+                || str_contains($textoErro, 'loopback')
+                || str_contains($textoErro, 'privado')
+                || str_contains($textoErro, 'resolv')
+                || str_contains($textoErro, 'url')
                 ? 'endpoint' : 'revisao';
 
-            return back()->withErrors([$campo => $e->getMessage()])->withInput($request->except(['papel', 'poderes', 'editavel_por', 'escopo', 'modificado_por']));
+            return back()->withErrors([$campo => $e->getMessage()])->withInput($request->except(['segredo', 'papel', 'poderes', 'editavel_por', 'escopo', 'modificado_por']));
         }
 
         return redirect()->route('admin.integracoes.index')
@@ -179,26 +185,26 @@ class IntegracaoController extends Controller
         try {
             Gate::forUser($this->ator($request))->authorize($acao, Integracao::class);
         } catch (AuthorizationException $e) {
-            $this->registrarNegacao($request->user(), $acao);
+            try {
+                $this->registrarNegacao($request->user(), $acao);
+            } catch (Throwable) {
+                abort(503, 'Não foi possível registrar a negativa de acesso.');
+            }
             throw $e;
         }
     }
 
     private function registrarNegacao(?Usuario $usuario, string $acao): void
     {
-        try {
-            $this->auditoria->registrar([
-                'usuario_id' => $usuario instanceof Usuario ? $usuario->getKey() : null,
-                'ator_tipo' => $usuario instanceof Usuario ? 'usuario' : 'sistema',
-                'correlacao_id' => (string) Str::uuid(),
-                'origem' => 'web',
-                'modulo' => 'comunicacao',
-                'acao' => 'integracao.acesso.negado',
-                'justificativa' => 'Ação: '.$acao,
-                'entidade' => 'integracoes',
-            ]);
-        } catch (Throwable) {
-            // A negativa não depende da trilha.
-        }
+        $this->auditoria->registrar([
+            'usuario_id' => $usuario instanceof Usuario ? $usuario->getKey() : null,
+            'ator_tipo' => $usuario instanceof Usuario ? 'usuario' : 'sistema',
+            'correlacao_id' => (string) Str::uuid(),
+            'origem' => 'web',
+            'modulo' => 'comunicacao',
+            'acao' => 'integracao.acesso.negado',
+            'justificativa' => 'Ação: '.$acao,
+            'entidade' => 'integracoes',
+        ]);
     }
 }

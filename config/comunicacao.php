@@ -10,6 +10,7 @@ return [
         'hosts_permitidos' => array_values(array_filter(array_map('trim', explode(',', (string) env('QUARENTENA_INTEGRACOES_HOSTS', ''))), fn ($v) => $v !== '')),
         /* Serviços privados explicitamente autorizados (host ou host:port) — nunca liberar faixa privada inteira. */
         'servicos_privados_autorizados' => array_values(array_filter(array_map('trim', explode(',', (string) env('QUARENTENA_INTEGRACOES_PRIVADOS', ''))), fn ($v) => $v !== '')),
+        'ips_privados_autorizados' => array_values(array_filter(array_map('trim', explode(',', (string) env('QUARENTENA_INTEGRACOES_IPS_PRIVADOS', ''))), fn ($v) => $v !== '')),
         'health_path' => (string) env('QUARENTENA_INTEGRACOES_HEALTH_PATH', '/health'),
         'timeout_segundos' => (int) env('QUARENTENA_INTEGRACOES_TIMEOUT', 5),
     ],

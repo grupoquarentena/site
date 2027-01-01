@@ -95,9 +95,12 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 
 ## Review Triage Log
 
-- QA/revisão independentes e correções registradas após a implementação.
+- QA independente (carbon/neon/hydrogen): bloqueios procedentes corrigidos — pinning de IP validado com `CURLOPT_RESOLVE` e resolução única (anti-rebinding), bloqueio absoluto de loopback/link-local/metadados mesmo em serviço privado autorizado e allowlist específica de IPs privados (`ips_privados_autorizados`), exclusão de `segredo` de todo `withInput`, e negativa de acesso com falha de trilha retorna 503 sanitizado. MINOR de timeout por integração corrigido (`timeoutEfetivo` usa parâmetro validado com limite 1–30 s); verificação manual de acessibilidade mobile/zoom/teclado/leitor permanece pendente de validação humana, sem alegar execução.
 
 ## Verification
+
+- Testes automatizados: `IntegracaoTest` 6 testes/94 assertions; `IntegracaoPostgresTest` 1/5 (constraints, unicidade, lock concorrente com duas conexões). Suíte completa: SQLite **306 passed (2649 assertions)**; PostgreSQL direct+snapshot **306 passed (2845 assertions)**; Pint/PHPStan OK; `git diff --check` vazio.
+- Acessibilidade visual 360/375/768/1024/1440 px, zoom 200%, teclado/leitor: **não executada** (pendente de validação humana; UI segue padrão Blade/CL-04 existente).
 
 **Commands:**
 
