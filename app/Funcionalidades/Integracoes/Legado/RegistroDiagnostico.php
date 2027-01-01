@@ -215,7 +215,7 @@ class RegistroDiagnostico
     }
 
     /**
-     * @return array{manifesto: array<string, mixed>, manifesto_sha256: string, revisao: int, artefatos: array<string, list<array<string, mixed>>>}
+     * @return array{manifesto: array<string, mixed>, manifesto_sha256: string, revisao: int, artefatos: array<string, list<array<string, mixed>>>, artefatos_conteudo: array<string, string>}
      */
     public function abrir(string $dirSaida, string $dirAncora, string $pacoteId): array
     {
@@ -241,6 +241,7 @@ class RegistroDiagnostico
             'manifesto_sha256' => $cabeca['manifesto_sha256'],
             'revisao' => $cabeca['revisao'],
             'artefatos' => $artefatos,
+            'artefatos_conteudo' => $cabeca['artefatos_conteudo'],
         ];
     }
 
