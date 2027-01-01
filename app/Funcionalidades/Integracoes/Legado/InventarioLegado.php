@@ -16,7 +16,7 @@ class InventarioLegado
 
     /**
      * @param  list<string>  $fontesSelecionadas
-     * @return array{manifesto_base: array<string, mixed>, artefatos: list<array{id: string, tipo: string, arquivo: string, conteudo: string, registros: int}>, fontes: int, itens: int, pendencias: int, inventario_completo: bool, estado: string, revalidacao: list<array{fonte_id: string, classe_acesso: string, acao: string, autorizacao_id: string}>}
+     * @return array{manifesto_base: array<string, mixed>, artefatos: list<array{id: string, tipo: string, arquivo: string, conteudo: string, registros: int}>, fontes: int, itens: int, pendencias: int, inventario_completo: bool, estado: string, revalidacao: list<array{fonte_id: string, classe_acesso: string, acao: string, autorizacao_id: string, prova_hash: string}>, metadados_sha256: string}
      */
     public function construir(
         string $entrada,
@@ -29,9 +29,23 @@ class InventarioLegado
     ): array {
         $limites = (array) config('legado.limites', []);
         $agora = CarbonImmutable::now('UTC');
+        $porFonte = [];
+        /** @var array<string, array{fonte_id: string, classe_acesso: string, acao: string, autorizacao_id: string, prova_hash: string}> $revalidacao */
+        $revalidacao = [];
+        $autorizacaoRefs = [];
+        $raizesProibidas = [$entrada];
+        // E3-A: nenhuma leitura de dados ocorre antes da prova do inventário (metadados).
+        $authMetadados = $this->policy->autorizar($operadorRef, 'catalogar', 'fontes.json', 'metadados', $caminhoAutorizacoes, $raizesProibidas, $agora);
+        $autorizacaoRefs[$authMetadados['autorizacao_id']] = true;
+        $revalidacao['fontes.json|metadados'] = [
+            'fonte_id' => 'fontes.json', 'classe_acesso' => 'metadados', 'acao' => 'catalogar',
+            'autorizacao_id' => $authMetadados['autorizacao_id'], 'prova_hash' => $authMetadados['prova_hash'],
+        ];
+        $trilha->registrar($operadorRef, 'autorizacao.verificada', 'cli', 'fontes.json', $execucaoId, 'Autorização institucional conferida para abrir o inventário.', 'confirmado', $agora);
         $metadados = $this->lerMetadados($entrada, $limites);
         $fontes = $metadados['fontes'];
         $rotinas = $metadados['rotinas'];
+        $todosArquivosDeclarados = $metadados['todos_arquivos'];
 
         if ($fontesSelecionadas !== []) {
             $ids = array_column($fontes, 'fonte_id');
@@ -47,10 +61,6 @@ class InventarioLegado
             throw new DiagnosticoLegadoException('Nenhuma fonte declarada para catalogar.', 'INVENTARIO_VAZIO');
         }
 
-        $porFonte = [];
-        $revalidacao = [];
-        $autorizacaoRefs = [];
-        $raizesProibidas = [$entrada];
         foreach ($fontes as $fonte) {
             $fonteId = (string) $fonte['fonte_id'];
             $classe = (string) $fonte['classe_acesso'];
@@ -60,14 +70,14 @@ class InventarioLegado
             }
             $autorizacaoRefs[$auth['autorizacao_id']] = true;
             $porFonte[$fonteId] = $auth;
-            $revalidacao[$fonteId.'|'.$classe] = ['fonte_id' => $fonteId, 'classe_acesso' => $classe, 'acao' => 'catalogar', 'autorizacao_id' => $auth['autorizacao_id']];
+            $revalidacao[$fonteId.'|'.$classe] = ['fonte_id' => $fonteId, 'classe_acesso' => $classe, 'acao' => 'catalogar', 'autorizacao_id' => $auth['autorizacao_id'], 'prova_hash' => $auth['prova_hash']];
             $trilha->registrar($operadorRef, 'autorizacao.verificada', 'cli', $fonteId, $execucaoId, 'Autorização institucional conferida para catalogar.', 'confirmado', $agora);
         }
 
         $itens = [];
         $pendencias = [];
         $contagens = [];
-        $snapshotMetadados = JsonCanonico::hash(Redator::valor($metadados));
+        $snapshotMetadados = $metadados['hash_original'];
 
         $addPendencia = function (string $fonteId, array $itensRef, string $codigo, string $motivo, string $escopo, ?string $evidenciaRef = null) use (&$pendencias): string {
             $chave = JsonCanonico::codificar([$fonteId, $itensRef, $codigo, $motivo, $escopo]);
@@ -452,7 +462,7 @@ class InventarioLegado
             $classeRotina = is_string($rotina['classe_acesso'] ?? null) ? $rotina['classe_acesso'] : $classeFonte;
             $authRotina = $this->policy->autorizar($operadorRef, 'catalogar', $fonteId, $classeRotina, $caminhoAutorizacoes, $raizesProibidas, $agora);
             $autorizacaoRefs[$authRotina['autorizacao_id']] = true;
-            $revalidacao[$fonteId.'|'.$classeRotina] = ['fonte_id' => $fonteId, 'classe_acesso' => $classeRotina, 'acao' => 'catalogar', 'autorizacao_id' => $authRotina['autorizacao_id']];
+            $revalidacao[$fonteId.'|'.$classeRotina] = ['fonte_id' => $fonteId, 'classe_acesso' => $classeRotina, 'acao' => 'catalogar', 'autorizacao_id' => $authRotina['autorizacao_id'], 'prova_hash' => $authRotina['prova_hash']];
             if (isset($rotina['autorizacao_ref']) && is_string($rotina['autorizacao_ref']) && $rotina['autorizacao_ref'] !== '' && $rotina['autorizacao_ref'] !== $authRotina['autorizacao_id']) {
                 throw new AutorizacaoLegadoException('Referência de autorização da rotina divergente.', 'AUTORIZACAO_ESCOPO');
             }
@@ -500,11 +510,11 @@ class InventarioLegado
             $itensPorFonte[$fonteId][] = $itemRotinaId;
         }
 
-        foreach (GuardaCaminhos::listarArquivos($entrada) as $relativo) {
+        foreach (GuardaCaminhos::listarArquivos($entrada, (int) ($limites['arquivos'] ?? 64)) as $relativo) {
             if ($relativo === 'fontes.json') {
                 continue;
             }
-            if (! isset($arquivosDeclarados[$relativo])) {
+            if (! isset($arquivosDeclarados[$relativo]) && ! isset($todosArquivosDeclarados[$relativo])) {
                 $ref = 'arquivo_nao_declarado:'.substr(hash('sha256', $relativo), 0, 16);
                 $addPendencia('__nao_declarado__', [$ref], 'ARQUIVO_NAO_DECLARADO', 'Arquivo presente na cópia de entrada não declarado no inventário.', 'inventario');
             }
@@ -587,24 +597,23 @@ class InventarioLegado
             'inventario_completo' => $inventarioCompleto,
             'estado' => $estado,
             'revalidacao' => array_values($revalidacao),
+            'metadados_sha256' => $metadados['hash_original'],
         ];
     }
 
     /**
      * @param  array<string, int>  $limites
-     * @return array{fontes: list<array<string, mixed>>, rotinas: list<mixed>}
+     * @return array{fontes: list<array<string, mixed>>, rotinas: list<mixed>, hash_original: string, todos_arquivos: array<string, bool>}
      */
     private function lerMetadados(string $entrada, array $limites): array
     {
         $caminho = GuardaCaminhos::resolverRelativoSeguro($entrada, 'fontes.json', true);
-        $tamanho = filesize($caminho);
-        if ($tamanho === false || $tamanho > (int) ($limites['bytes_arquivo'] ?? 0)) {
-            throw new DiagnosticoLegadoException('Inventário de fontes excede o limite permitido.', 'LIMITE_BYTES_EXCEDIDO');
+        try {
+            $leitura = GuardaCaminhos::lerArquivoEstavel($caminho, (int) ($limites['bytes_arquivo'] ?? 0));
+        } catch (DiagnosticoLegadoException $e) {
+            throw new DiagnosticoLegadoException('Inventário de fontes recusado: '.$e->getMessage(), $e->codigo());
         }
-        $conteudo = file_get_contents($caminho);
-        if ($conteudo === false) {
-            throw new DiagnosticoLegadoException('Inventário de fontes ilegível.', 'LEITURA_FALHA');
-        }
+        $conteudo = $leitura['conteudo'];
         if (str_contains($conteudo, "\0") || ! mb_check_encoding($conteudo, 'UTF-8')) {
             throw new DiagnosticoLegadoException('Inventário de fontes inválido.', 'METADADOS_INVALIDOS');
         }
@@ -625,6 +634,7 @@ class InventarioLegado
             throw new DiagnosticoLegadoException('Rotinas do inventário inválidas.', 'METADADOS_INVALIDOS');
         }
         $vistos = [];
+        $todosArquivos = [];
         foreach ($fontes as $fonte) {
             if (! is_array($fonte)) {
                 throw new DiagnosticoLegadoException('Fonte do inventário inválida.', 'METADADOS_INVALIDOS');
@@ -637,9 +647,14 @@ class InventarioLegado
                 throw new DiagnosticoLegadoException('Classe de acesso da fonte não declarada.', 'METADADOS_INVALIDOS');
             }
             $vistos[$fonteId] = true;
+            foreach ((array) ($fonte['arquivos'] ?? []) as $arq) {
+                if (is_array($arq) && is_string($arq['caminho_relativo'] ?? null) && $arq['caminho_relativo'] !== '') {
+                    $todosArquivos[$arq['caminho_relativo']] = true;
+                }
+            }
         }
 
-        return ['fontes' => $fontes, 'rotinas' => $rotinas];
+        return ['fontes' => $fontes, 'rotinas' => $rotinas, 'hash_original' => $leitura['sha256'], 'todos_arquivos' => $todosArquivos];
     }
 
     /**

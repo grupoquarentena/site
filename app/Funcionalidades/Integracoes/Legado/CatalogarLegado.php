@@ -27,6 +27,9 @@ class CatalogarLegado
         ?string $pacote,
         array $fontes = [],
     ): array {
+        if (config('legado.producao_habilitada', false) !== true) {
+            throw new DiagnosticoLegadoException('Gates E3-A/F/P/T abertos: catalogação real bloqueada; use ensaio sintético homologado.', 'GATES_ABERTOS');
+        }
         if (trim($operador) === '' || preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/', $operador) !== 1) {
             throw new DiagnosticoLegadoException('Referência de operador inválida.', 'OPERADOR_INVALIDO');
         }
@@ -109,14 +112,23 @@ class CatalogarLegado
         }
 
         $revalidacao = $inventario['revalidacao'];
-        $revalidar = function () use ($revalidacao, $operador, $autorizacoes, $entradaReal, $saidaCanonica, $ancoraCanonica): void {
+        $metadadosSha = $inventario['metadados_sha256'];
+        $revalidar = function () use ($revalidacao, $operador, $autorizacoes, $entradaReal, $saidaCanonica, $ancoraCanonica, $metadadosSha): void {
             $agora = CarbonImmutable::now('UTC');
             $raizes = [$entradaReal, $saidaCanonica, $ancoraCanonica];
             foreach ($revalidacao as $item) {
                 $auth = $this->policy->autorizar($operador, $item['acao'], $item['fonte_id'], $item['classe_acesso'], $autorizacoes, $raizes, $agora);
-                if ($auth['autorizacao_id'] !== $item['autorizacao_id']) {
+                if ($auth['autorizacao_id'] !== $item['autorizacao_id'] || $auth['prova_hash'] !== $item['prova_hash']) {
                     throw new AutorizacaoLegadoException('Autorização divergente na gravação.', 'AUTORIZACAO_ESCOPO');
                 }
+            }
+            try {
+                $atual = GuardaCaminhos::lerArquivoEstavel($entradaReal.'/fontes.json', (int) (config('legado.limites.bytes_arquivo') ?? 2097152));
+            } catch (DiagnosticoLegadoException $e) {
+                throw new DiagnosticoLegadoException('Inventário de fontes alterado antes do commit.', $e->codigo());
+            }
+            if (! hash_equals($metadadosSha, $atual['sha256'])) {
+                throw new DiagnosticoLegadoException('Inventário de fontes alterado antes do commit.', 'ARQUIVO_ALTERADO');
             }
         };
 

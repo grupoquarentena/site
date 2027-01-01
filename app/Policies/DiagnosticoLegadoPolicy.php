@@ -3,9 +3,10 @@
 namespace App\Policies;
 
 use App\Funcionalidades\Integracoes\Legado\AutorizacaoLegadoException;
+use App\Funcionalidades\Integracoes\Legado\DiagnosticoLegadoException;
+use App\Funcionalidades\Integracoes\Legado\GuardaCaminhos;
 use App\Funcionalidades\Integracoes\Legado\JsonCanonico;
 use Carbon\CarbonImmutable;
-use JsonException;
 use Throwable;
 
 /**
@@ -16,7 +17,7 @@ class DiagnosticoLegadoPolicy
 {
     /**
      * @param  list<string>  $raizesProibidas
-     * @return array{autorizacao_id: string, operador_ref: string, aprovador_ref: string, fonte_id: string, classe_acesso: string, acao: string}
+     * @return array{autorizacao_id: string, operador_ref: string, aprovador_ref: string, fonte_id: string, classe_acesso: string, acao: string, prova_hash: string}
      */
     public function autorizar(
         string $operadorRef,
@@ -30,10 +31,12 @@ class DiagnosticoLegadoPolicy
         $agora ??= CarbonImmutable::now('UTC');
         try {
             $caminho = $this->validarRegistro($caminhoAutorizacoes, $raizesProibidas);
-            $conteudo = file_get_contents($caminho);
-            if ($conteudo === false) {
+            try {
+                $leitura = GuardaCaminhos::lerArquivoEstavel($caminho, 1024 * 1024);
+            } catch (DiagnosticoLegadoException) {
                 throw new AutorizacaoLegadoException('Registro de autorizações ilegível.', 'AUTORIZACAO_AUSENTE');
             }
+            $conteudo = $leitura['conteudo'];
             $registro = json_decode($conteudo, true, 8, JSON_THROW_ON_ERROR);
         } catch (AutorizacaoLegadoException $e) {
             throw $e;
@@ -42,6 +45,10 @@ class DiagnosticoLegadoPolicy
         }
         if (! is_array($registro) || ($registro['versao'] ?? null) !== '1.0.0' || ! is_string($registro['emissor_ref'] ?? null) || ! is_array($registro['autorizacoes'] ?? null) || ! is_string($registro['assinatura'] ?? null)) {
             throw new AutorizacaoLegadoException('Registro de autorizações inválido.', 'AUTORIZACAO_INVALIDA');
+        }
+        $emissores = (array) config('legado.emissores_autorizados', []);
+        if (! in_array($registro['emissor_ref'], $emissores, true)) {
+            throw new AutorizacaoLegadoException('Emissor da prova de autorização não confiável.', 'AUTORIZACAO_EMISSOR_NAO_CONFIAVEL');
         }
         $chave = config('legado.chave_verificacao');
         if (! is_string($chave) || $chave === '') {
@@ -56,16 +63,17 @@ class DiagnosticoLegadoPolicy
 
         $finalidadeEsperada = (string) config('legado.finalidade', 'diagnostico_legado');
         $motivoEscopo = false;
+        $motivoVigencia = null;
         foreach ($registro['autorizacoes'] as $autorizacao) {
             if (! is_array($autorizacao)) {
                 throw new AutorizacaoLegadoException('Registro de autorizações inválido.', 'AUTORIZACAO_INVALIDA');
             }
+            $classeValida = is_string($autorizacao['classe_acesso'] ?? null) && in_array($autorizacao['classe_acesso'], (array) config('legado.classes', []), true);
             if (! is_string($autorizacao['autorizacao_id'] ?? null) || ! is_string($autorizacao['operador_ref'] ?? null)
                 || ! is_string($autorizacao['aprovador_ref'] ?? null) || ! is_string($autorizacao['finalidade'] ?? null)
-                || ! is_string($autorizacao['fonte_id'] ?? null) || ! is_string($autorizacao['classe_acesso'] ?? null)
+                || ! is_string($autorizacao['fonte_id'] ?? null) || ! $classeValida
                 || ! is_array($autorizacao['acoes'] ?? null) || ! is_string($autorizacao['valida_de'] ?? null)
                 || ! is_string($autorizacao['valida_ate'] ?? null) || ! array_key_exists('revogada_em', $autorizacao)
-                || ! in_array($autorizacao['classe_acesso'], (array) config('legado.classes', []), true)
             ) {
                 throw new AutorizacaoLegadoException('Registro de autorizações inválido.', 'AUTORIZACAO_INVALIDA');
             }
@@ -91,11 +99,14 @@ class DiagnosticoLegadoPolicy
                 if (! is_string($autorizacao['revogada_em'])) {
                     throw new AutorizacaoLegadoException('Registro de autorizações inválido.', 'AUTORIZACAO_INVALIDA');
                 }
-                // Qualquer marca de revogação invalida a prova.
-                throw new AutorizacaoLegadoException('Autorização revogada.', 'AUTORIZACAO_REVOGADA');
+                $motivoVigencia = 'AUTORIZACAO_REVOGADA';
+
+                continue;
             }
             if ($agora->lt($inicio) || $agora->gte($fim)) {
-                throw new AutorizacaoLegadoException('Autorização vencida ou fora da vigência.', 'AUTORIZACAO_VENCIDA');
+                $motivoVigencia = 'AUTORIZACAO_VENCIDA';
+
+                continue;
             }
 
             return [
@@ -105,7 +116,11 @@ class DiagnosticoLegadoPolicy
                 'fonte_id' => $autorizacao['fonte_id'],
                 'classe_acesso' => $autorizacao['classe_acesso'],
                 'acao' => $acao,
+                'prova_hash' => $leitura['sha256'],
             ];
+        }
+        if ($motivoVigencia !== null) {
+            throw new AutorizacaoLegadoException($motivoVigencia === 'AUTORIZACAO_REVOGADA' ? 'Autorização revogada.' : 'Autorização vencida ou fora da vigência.', $motivoVigencia);
         }
 
         throw new AutorizacaoLegadoException(
@@ -142,6 +157,11 @@ class DiagnosticoLegadoPolicy
         if ($caminho === '' || str_contains($caminho, "\0") || str_contains($caminho, '\\') || ! str_starts_with($caminho, '/')) {
             throw new AutorizacaoLegadoException('Caminho do registro de autorizações inválido.', 'AUTORIZACAO_INVALIDA');
         }
+        try {
+            GuardaCaminhos::verificarCaminhoSemLinks($caminho);
+        } catch (DiagnosticoLegadoException) {
+            throw new AutorizacaoLegadoException('Registro de autorizações inseguro.', 'AUTORIZACAO_INVALIDA');
+        }
         if (is_link($caminho)) {
             throw new AutorizacaoLegadoException('Registro de autorizações inseguro.', 'AUTORIZACAO_INVALIDA');
         }
@@ -155,16 +175,14 @@ class DiagnosticoLegadoPolicy
                 throw new AutorizacaoLegadoException('Registro de autorizações deve ser externo às raízes de dados.', 'AUTORIZACAO_INVALIDA');
             }
         }
-        // O registro é prova externa somente leitura; não pode ser gravável por grupo/outros.
         $perms = fileperms($real);
-        if ($perms !== false && ($perms & 0022) !== 0) {
-            throw new AutorizacaoLegadoException('Registro de autorizações precisa ser somente leitura.', 'AUTORIZACAO_INVALIDA');
+        if ($perms !== false && ($perms & 0222) !== 0) {
+            throw new AutorizacaoLegadoException('Registro de autorizações precisa ser somente leitura, inclusive para o proprietário.', 'AUTORIZACAO_INVALIDA');
         }
-
         try {
-            JsonCanonico::codificar(json_decode((string) file_get_contents($real), true, 8, JSON_THROW_ON_ERROR));
-        } catch (JsonException) {
-            throw new AutorizacaoLegadoException('Registro de autorizações inválido.', 'AUTORIZACAO_INVALIDA');
+            GuardaCaminhos::lerArquivoEstavel($real, 1024 * 1024);
+        } catch (DiagnosticoLegadoException) {
+            throw new AutorizacaoLegadoException('Registro de autorizações instável ou ilegível.', 'AUTORIZACAO_INVALIDA');
         }
 
         return $real;

@@ -20,7 +20,7 @@ class CatalogarLegadoCasosLimiteTest extends TestCase
         Carbon::setTestNow('2027-01-01 12:00:00');
         CarbonImmutable::setTestNow('2027-01-01 12:00:00');
         $this->legado = new LegadoSintetico;
-        config(['legado.chave_verificacao' => $this->legado->chave]);
+        config(['legado.chave_verificacao' => $this->legado->chave, 'legado.producao_habilitada' => true, 'legado.emissores_autorizados' => ['MESA-SINTETICA']]);
     }
 
     protected function tearDown(): void
@@ -96,7 +96,7 @@ class CatalogarLegadoCasosLimiteTest extends TestCase
             $this->assertStringContainsString($codigo, implode(' ', $this->pendenciaCodigos()), $codigo);
             $this->legado->limpar();
             $this->legado = new LegadoSintetico;
-            config(['legado.chave_verificacao' => $this->legado->chave]);
+            config(['legado.chave_verificacao' => $this->legado->chave, 'legado.producao_habilitada' => true, 'legado.emissores_autorizados' => ['MESA-SINTETICA']]);
         }
     }
 
@@ -129,7 +129,7 @@ class CatalogarLegadoCasosLimiteTest extends TestCase
         $this->assertContains('planilha-servidores:fonte', array_column($itens, 'item_id'));
         $this->legado->limpar();
         $this->legado = new LegadoSintetico;
-        config(['legado.chave_verificacao' => $this->legado->chave]);
+        config(['legado.chave_verificacao' => $this->legado->chave, 'legado.producao_habilitada' => true, 'legado.emissores_autorizados' => ['MESA-SINTETICA']]);
 
         $this->preparar("Nome,Valor\nLia,\xFF\n");
         $this->artisan('legado:catalogar', $this->legado->comando())->assertSuccessful();
@@ -150,7 +150,7 @@ class CatalogarLegadoCasosLimiteTest extends TestCase
         $this->assertSame(2, $contagem['linhas_nao_analisadas']);
         $this->legado->limpar();
         $this->legado = new LegadoSintetico;
-        config(['legado.chave_verificacao' => $this->legado->chave, 'legado.limites.linhas' => 10000]);
+        config(['legado.chave_verificacao' => $this->legado->chave, 'legado.producao_habilitada' => true, 'legado.emissores_autorizados' => ['MESA-SINTETICA'], 'legado.limites.linhas' => 10000]);
 
         $this->preparar("Nome,Valor\nLia,123456789012345678901234567890\n");
         config(['legado.limites.bytes_celula' => 8]);
@@ -158,7 +158,7 @@ class CatalogarLegadoCasosLimiteTest extends TestCase
         $this->assertStringContainsString('LIMITE_CELULA_EXCEDIDO', implode(' ', $this->pendenciaCodigos()));
         $this->legado->limpar();
         $this->legado = new LegadoSintetico;
-        config(['legado.chave_verificacao' => $this->legado->chave, 'legado.limites.bytes_celula' => 8192]);
+        config(['legado.chave_verificacao' => $this->legado->chave, 'legado.producao_habilitada' => true, 'legado.emissores_autorizados' => ['MESA-SINTETICA'], 'legado.limites.bytes_celula' => 8192]);
 
         $this->preparar("Nome,Valor\nLia,".str_repeat('x', 200)."\n");
         config(['legado.limites.bytes_linha' => 20]);
@@ -166,7 +166,7 @@ class CatalogarLegadoCasosLimiteTest extends TestCase
         $this->assertStringContainsString('LIMITE_LINHA_EXCEDIDO', implode(' ', $this->pendenciaCodigos()));
         $this->legado->limpar();
         $this->legado = new LegadoSintetico;
-        config(['legado.chave_verificacao' => $this->legado->chave, 'legado.limites.bytes_linha' => 65536]);
+        config(['legado.chave_verificacao' => $this->legado->chave, 'legado.producao_habilitada' => true, 'legado.emissores_autorizados' => ['MESA-SINTETICA'], 'legado.limites.bytes_linha' => 65536]);
 
         $this->legado->fontes = [LegadoSintetico::fontePadrao('fonte-json', 'servico', 'json')];
         $this->legado->adicionarArquivo('fonte-json.json', str_repeat('[', 20).'{}'.str_repeat(']', 20));
@@ -216,7 +216,7 @@ class CatalogarLegadoCasosLimiteTest extends TestCase
 
         $this->legado->limpar();
         $this->legado = new LegadoSintetico;
-        config(['legado.chave_verificacao' => $this->legado->chave]);
+        config(['legado.chave_verificacao' => $this->legado->chave, 'legado.producao_habilitada' => true, 'legado.emissores_autorizados' => ['MESA-SINTETICA']]);
         $this->preparar("Nome,Valor\nLia,10\n", ['atividade' => ['estado' => 'confirmada_inativa', 'conferido_em' => '2027-01-01T11:00:00Z', 'evidencia_ref' => 'EV-INATIVA', 'responsavel_ref' => 'RESP']]);
         $this->artisan('legado:catalogar', $this->legado->comando())->assertSuccessful();
         $itens = $this->legado->registros('geracoes/0001/inventario.jsonl');
@@ -226,7 +226,7 @@ class CatalogarLegadoCasosLimiteTest extends TestCase
 
         $this->legado->limpar();
         $this->legado = new LegadoSintetico;
-        config(['legado.chave_verificacao' => $this->legado->chave]);
+        config(['legado.chave_verificacao' => $this->legado->chave, 'legado.producao_habilitada' => true, 'legado.emissores_autorizados' => ['MESA-SINTETICA']]);
         $this->preparar("Nome,Valor\nLia,10\n", ['atividade' => ['estado' => 'descontinuacao_aceita', 'conferido_em' => null, 'evidencia_ref' => null]]);
         $this->artisan('legado:catalogar', $this->legado->comando())->assertSuccessful();
         $this->assertContains('Atividade declarada sem evidência, conferência ou responsável completos.', $this->pendenciaCodigos());
@@ -260,19 +260,22 @@ class CatalogarLegadoCasosLimiteTest extends TestCase
     {
         $fonte = LegadoSintetico::fontePadrao();
         $fonte['origem_ref'] = 'https://usuario:SenhaSuperSecreta@exemplo.invalid/copia';
-        $fonte['formulas'] = [['localizador' => 'aba!D2', 'expressao' => '=HYPERLINK("https://exemplo.invalid/?token=TokenSecreto123")', 'criterio_comparacao' => 'link não é seguido']];
+        $fonte['responsavel_ref'] = 'lia@example.invalid';
+        $fonte['atividade']['responsavel_ref'] = '(71) 99999-0000';
+        $fonte['formulas'] = [['localizador' => 'CPF 123.456.789-00', 'expressao' => '=HYPERLINK("https://exemplo.invalid/?token=TokenSecreto123")', 'criterio_comparacao' => 'link não é seguido por lia@example.invalid']];
+        $fonte['relacionamentos'][0]['descricao'] = 'contato lia@example.invalid telefone (71) 99999-0000';
         $this->legado->fontes = [$fonte];
         $this->legado->rotinas = [[
             'rotina_id' => 'rotina-segredo',
             'fonte_id' => 'planilha-servidores',
             'origem_ref' => 'n8n://fluxo',
-            'gatilho' => 'manual',
+            'gatilho' => 'manual (71) 99999-0000',
             'entradas_schema' => ['x' => 'string'],
             'saidas_destinos_refs' => ['destino'],
             'dependencias_refs' => ['dep'],
             'credencial_refs' => ['sk-proj-1234567890abcdef', 'Bearer abc.def.ghi'],
             'criterio_equivalencia' => 'igual',
-            'criterio_aceite' => 'aceite',
+            'criterio_aceite' => 'aceite CPF 123.456.789-00',
             'atividade' => ['estado' => 'confirmada_ativa', 'conferido_em' => '2027-01-01T11:00:00Z', 'evidencia_ref' => 'EV', 'responsavel_ref' => 'RESP'],
             'responsavel_ref' => 'RESP',
         ]];
@@ -290,6 +293,9 @@ class CatalogarLegadoCasosLimiteTest extends TestCase
         $this->assertStringNotContainsString('sk-proj-1234567890abcdef', $todos);
         $this->assertStringNotContainsString('abc.def.ghi', $todos);
         $this->assertStringNotContainsString('Lia', $todos);
+        $this->assertStringNotContainsString('lia@example.invalid', $todos);
+        $this->assertStringNotContainsString('(71) 99999-0000', $todos);
+        $this->assertStringNotContainsString('123.456.789-00', $todos);
         $this->assertStringContainsString('[REDIGIDO]', $todos);
         $this->assertStringNotContainsString('=HYPERLINK', (string) file_get_contents($this->legado->saida.'/geracoes/0001/resumo.csv'));
     }
@@ -324,7 +330,7 @@ class CatalogarLegadoCasosLimiteTest extends TestCase
 
         $this->legado->limpar();
         $this->legado = new LegadoSintetico;
-        config(['legado.chave_verificacao' => $this->legado->chave]);
+        config(['legado.chave_verificacao' => $this->legado->chave, 'legado.producao_habilitada' => true, 'legado.emissores_autorizados' => ['MESA-SINTETICA']]);
         $this->preparar("Nome,Valor\nLia,\"=SOMA(1,2)\"\n");
         $this->artisan('legado:catalogar', $this->legado->comando())->assertSuccessful();
         $itens = $this->legado->registros('geracoes/0001/inventario.jsonl');
@@ -346,7 +352,7 @@ class CatalogarLegadoCasosLimiteTest extends TestCase
             '--operador='.$this->legado->operador,
             '--pacote=pacote-sintetico',
         ];
-        $env = ['LEGADO_AUTORIZACAO_CHAVE' => $this->legado->chave, 'PATH' => (string) getenv('PATH'), 'APP_ENV' => 'testing', 'HOME' => (string) getenv('HOME')];
+        $env = ['LEGADO_AUTORIZACAO_CHAVE' => $this->legado->chave, 'LEGADO_EMISSORES_AUTORIZADOS' => 'MESA-SINTETICA', 'LEGADO_PRODUCAO_HABILITADA' => '1', 'PATH' => (string) getenv('PATH'), 'APP_ENV' => 'testing', 'HOME' => (string) getenv('HOME')];
         $processos = [];
         foreach ([0, 1] as $i) {
             $processos[$i] = proc_open($base, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes[$i], base_path(), $env);
@@ -367,6 +373,97 @@ class CatalogarLegadoCasosLimiteTest extends TestCase
         $trilha = $this->legado->registros('geracoes/0001/trilha.jsonl');
         $this->assertNotEmpty($trilha);
         $this->assertSame(1, $trilha[0]['sequencia']);
+    }
+
+    public function test_csv_com_escape_barra_invertida_e_json_objeto_ou_limites_excedidos_sao_recusados(): void
+    {
+        $this->preparar('Nome,Valor\nLia,10\n');
+        $this->legado->fontes[0]['arquivos'][0]['dialeto_csv']['escape'] = '\\';
+        $this->legado->gravarMetadados();
+        $this->artisan('legado:catalogar', $this->legado->comando())->assertSuccessful();
+        $this->assertFalse($this->legado->manifesto()['inventario_completo']);
+        $this->assertStringContainsString('DIALETO_NAO_DECLARADO', implode(' ', $this->pendenciaCodigos()));
+        $this->legado->limpar();
+        $this->legado = new LegadoSintetico;
+        config(['legado.chave_verificacao' => $this->legado->chave, 'legado.producao_habilitada' => true, 'legado.emissores_autorizados' => ['MESA-SINTETICA']]);
+
+        $this->legado->fontes = [LegadoSintetico::fontePadrao('fonte-json', 'servico', 'json')];
+        $this->legado->adicionarArquivo('fonte-json.json', '{"objeto":"nao-tabular"}');
+        $this->legado->gravarMetadados();
+        $this->legado->assinarAutorizacoes([LegadoSintetico::autorizacao('fonte-json')]);
+        $this->artisan('legado:catalogar', $this->legado->comando())->assertSuccessful();
+        $this->assertStringContainsString('JSON_NAO_TABULAR', implode(' ', $this->pendenciaCodigos()));
+        $this->legado->limpar();
+        $this->legado = new LegadoSintetico;
+        config(['legado.chave_verificacao' => $this->legado->chave, 'legado.producao_habilitada' => true, 'legado.emissores_autorizados' => ['MESA-SINTETICA']]);
+
+        $this->legado->fontes = [LegadoSintetico::fontePadrao('fonte-json', 'servico', 'json')];
+        $this->legado->adicionarArquivo('fonte-json.json', '[{"Nome":"12345678901234567890"}]');
+        $this->legado->gravarMetadados();
+        $this->legado->assinarAutorizacoes([LegadoSintetico::autorizacao('fonte-json')]);
+        config(['legado.limites.bytes_celula' => 5]);
+        $this->artisan('legado:catalogar', $this->legado->comando())->assertSuccessful();
+        $this->assertStringContainsString('LIMITE_CELULA_EXCEDIDO', implode(' ', $this->pendenciaCodigos()));
+        $this->assertFalse($this->legado->manifesto()['inventario_completo']);
+        $this->legado->limpar();
+        $this->legado = new LegadoSintetico;
+        config(['legado.chave_verificacao' => $this->legado->chave, 'legado.producao_habilitada' => true, 'legado.emissores_autorizados' => ['MESA-SINTETICA']]);
+
+        $this->legado->fontes = [LegadoSintetico::fontePadrao('fonte-json', 'servico', 'json')];
+        $this->legado->adicionarArquivo('fonte-json.json', '[{"Nome":"Lia","Valor":"10"}]');
+        $this->legado->gravarMetadados();
+        $this->legado->assinarAutorizacoes([LegadoSintetico::autorizacao('fonte-json')]);
+        config(['legado.limites.bytes_linha' => 8]);
+        $this->artisan('legado:catalogar', $this->legado->comando())->assertSuccessful();
+        $this->assertStringContainsString('LIMITE_LINHA_EXCEDIDO', implode(' ', $this->pendenciaCodigos()));
+    }
+
+    public function test_selecao_de_fonte_nao_sinaliza_arquivos_de_outras_fontes_declaradas_como_nao_declarados(): void
+    {
+        $a = LegadoSintetico::fontePadrao('planilha-servidores');
+        $b = LegadoSintetico::fontePadrao('outra-fonte');
+        $this->legado->fontes = [$a, $b];
+        $this->legado->adicionarArquivo('planilha-servidores.csv', "Nome,Valor\nLia,10\n");
+        $this->legado->adicionarArquivo('outra-fonte.csv', "Nome,Valor\nRui,20\n");
+        $this->legado->gravarMetadados();
+        $this->legado->assinarAutorizacoes([LegadoSintetico::autorizacao('planilha-servidores')]);
+        $this->artisan('legado:catalogar', $this->legado->comando(['--fonte' => ['planilha-servidores']]))->assertSuccessful();
+        $this->assertTrue($this->legado->manifesto()['inventario_completo']);
+        $this->assertNotContains('Arquivo presente na cópia de entrada não declarado no inventário.', $this->pendenciaCodigos());
+        $itens = $this->legado->registros('geracoes/0001/inventario.jsonl');
+        $this->assertSame(['planilha-servidores'], array_values(array_unique(array_column($itens, 'fonte_id'))));
+    }
+
+    public function test_inventario_alterado_antes_do_commit_nao_publica_geracao(): void
+    {
+        $this->preparar("Nome,Valor\nLia,10\n");
+        $entrada = $this->legado->entrada;
+        $this->app->instance(RegistroDiagnostico::class, new class($entrada) extends RegistroDiagnostico
+        {
+            public function __construct(private readonly string $entrada) {}
+
+            public function publicar(array $manifestoBase, array $artefatos, TrilhaDiagnostico $trilha, string $dirSaida, string $dirAncora, callable $revalidar): array
+            {
+                $caminho = $this->entrada.'/fontes.json';
+                chmod($caminho, 0600);
+                file_put_contents($caminho, (string) file_get_contents($caminho)."\n");
+                $revalidar();
+
+                return [];
+            }
+        });
+        $this->artisan('legado:catalogar', $this->legado->comando())->assertFailed();
+        $this->assertDirectoryDoesNotExist($this->legado->saida.'/geracoes');
+    }
+
+    public function test_limite_total_de_arquivos_da_entrada_inclui_nao_declarados(): void
+    {
+        $this->preparar("Nome,Valor\nLia,10\n");
+        $this->legado->adicionarArquivo('extra1.csv', "A\n1\n");
+        $this->legado->adicionarArquivo('extra2.csv', "A\n1\n");
+        config(['legado.limites.arquivos' => 2]);
+        $this->artisan('legado:catalogar', $this->legado->comando())->assertFailed();
+        $this->assertDirectoryDoesNotExist($this->legado->saida);
     }
 
     public function test_falha_da_trilha_ou_publicacao_nao_confirma_geracao_e_preserva_anterior(): void

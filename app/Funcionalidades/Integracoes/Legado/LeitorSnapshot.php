@@ -37,26 +37,25 @@ class LeitorSnapshot
         if (! is_file($caminhoReal) || is_link($caminhoReal)) {
             return $this->erro($resultado, 'LEITURA_FALHA', null, $ref);
         }
-        $tamanho = filesize($caminhoReal);
-        if ($tamanho === false) {
+        $stat = @lstat($caminhoReal);
+        if ($stat === false) {
             return $this->erro($resultado, 'LEITURA_FALHA', null, $ref);
         }
-        $resultado['bytes'] = $tamanho;
-        $hash = hash_file('sha256', $caminhoReal);
-        $resultado['snapshot_sha256'] = $hash === false ? null : $hash;
+        $resultado['bytes'] = (int) $stat['size'];
+        try {
+            $leituraEstavel = GuardaCaminhos::lerArquivoEstavel($caminhoReal, (int) ($limites['bytes_arquivo'] ?? 0));
+        } catch (DiagnosticoLegadoException $e) {
+            return $this->erro($resultado, $e->codigo(), null, $ref);
+        }
+        $resultado['bytes'] = $leituraEstavel['bytes'];
+        $resultado['snapshot_sha256'] = $leituraEstavel['sha256'];
+        $conteudo = $leituraEstavel['conteudo'];
 
         if (! in_array($formato, (array) config('legado.formatos', []), true)) {
             return $this->erro($resultado, 'FORMATO_NAO_HOMOLOGADO', null, $ref);
         }
         if ($encoding !== 'UTF-8') {
             return $this->erro($resultado, 'ENCODING_NAO_SUPORTADO', null, $ref);
-        }
-        if ($tamanho > (int) ($limites['bytes_arquivo'] ?? 0)) {
-            return $this->erro($resultado, 'LIMITE_BYTES_EXCEDIDO', null, $ref);
-        }
-        $conteudo = file_get_contents($caminhoReal);
-        if ($conteudo === false) {
-            return $this->erro($resultado, 'LEITURA_FALHA', null, $ref);
         }
         if (str_starts_with($conteudo, "\xFF\xFE") || str_starts_with($conteudo, "\xFE\xFF")) {
             return $this->erro($resultado, 'ENCODING_NAO_SUPORTADO', null, $ref);
@@ -105,7 +104,7 @@ class LeitorSnapshot
         if (! is_array($dialeto)
             || ! in_array($dialeto['delimitador'] ?? null, [',', ';'], true)
             || ($dialeto['aspas'] ?? null) !== '"'
-            || ! in_array($dialeto['escape'] ?? null, ['"', '\\'], true)
+            || ($dialeto['escape'] ?? null) !== '"'
             || ! is_bool($dialeto['cabecalho'] ?? null)
         ) {
             return $this->erro($resultado, 'DIALETO_NAO_DECLARADO', null, $ref);
@@ -117,7 +116,6 @@ class LeitorSnapshot
             'cabecalho' => $dialeto['cabecalho'],
         ];
         $delim = (string) $dialeto['delimitador'];
-        $escape = (string) $dialeto['escape'];
         $temCabecalho = (bool) $dialeto['cabecalho'];
         $maxLinha = (int) ($limites['bytes_linha'] ?? 65536);
         $maxCelula = (int) ($limites['bytes_celula'] ?? 8192);
@@ -146,7 +144,7 @@ class LeitorSnapshot
 
             if ($emAspas) {
                 if ($c === '"') {
-                    if ($escape === '"' && $prox === '"') {
+                    if ($prox === '"') {
                         $campo .= '"';
                         $i++;
                         $linhaBytes++;
@@ -401,26 +399,13 @@ class LeitorSnapshot
         } catch (JsonException) {
             return $this->erro($resultado, 'JSON_INVALIDO', null, $ref);
         }
-
-        $linhas = [];
-        if (is_array($dados) && array_is_list($dados)) {
-            foreach ($dados as $indice => $linha) {
-                $linhas[] = ['linha' => $indice + 1, 'valor' => $linha];
-            }
-        } else {
-            $resultado['colunas'] = [];
-            if (is_array($dados)) {
-                foreach (array_keys($dados) as $chave) {
-                    $resultado['colunas'][] = ['indice' => count($resultado['colunas']), 'nome' => (string) $chave];
-                }
-            }
-            $resultado['status'] = 'lido';
-            $resultado['cobertura'] = 'completa';
-
-            return $resultado;
+        if (! is_array($dados) || ! array_is_list($dados)) {
+            return $this->erro($resultado, 'JSON_NAO_TABULAR', null, $ref);
         }
 
         $maxLinhas = (int) ($limites['linhas'] ?? 10000);
+        $maxLinha = (int) ($limites['bytes_linha'] ?? 65536);
+        $maxCelula = (int) ($limites['bytes_celula'] ?? 8192);
         $colunas = [];
         $analisadas = 0;
         $comErro = 0;
@@ -428,18 +413,45 @@ class LeitorSnapshot
         $erros = [];
         $formulas = [];
         $limiteExcedido = false;
-        foreach ($linhas as $item) {
-            $indice = (int) $item['linha'];
-            $valor = $item['valor'];
+        foreach ($dados as $indice => $valor) {
+            $linhaNum = $indice + 1;
             if (! is_array($valor) || array_is_list($valor)) {
                 $comErro++;
                 $naoAnalisadas++;
-                $erros[] = ['codigo' => 'LINHA_NAO_OBJETO', 'linha' => $indice, 'ref' => $ref];
+                $erros[] = ['codigo' => 'LINHA_NAO_OBJETO', 'linha' => $linhaNum, 'ref' => $ref];
 
                 continue;
             }
-            if ($indice > $maxLinhas) {
+            if ($linhaNum > $maxLinhas) {
                 $limiteExcedido = true;
+                $naoAnalisadas++;
+
+                continue;
+            }
+            $codificado = json_encode($valor, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            if ($codificado === false || strlen($codificado) > $maxLinha) {
+                $comErro++;
+                $naoAnalisadas++;
+                $erros[] = ['codigo' => 'LIMITE_LINHA_EXCEDIDO', 'linha' => $linhaNum, 'ref' => $ref];
+
+                continue;
+            }
+            $celulaGrande = false;
+            foreach ($valor as $campoIdx => $celula) {
+                if (strlen((string) $campoIdx) > $maxCelula || (is_string($celula) && strlen($celula) > $maxCelula)) {
+                    $celulaGrande = true;
+                    $erros[] = ['codigo' => 'LIMITE_CELULA_EXCEDIDO', 'linha' => $linhaNum, 'ref' => $ref];
+                    break;
+                }
+                if (is_string($celula) && preg_match('/^\s*=/', $celula) === 1) {
+                    $formulas[] = [
+                        'localizador' => 'linha:'.$linhaNum.';campo:'.$campoIdx,
+                        'expressao' => Redator::texto($celula),
+                    ];
+                }
+            }
+            if ($celulaGrande) {
+                $comErro++;
                 $naoAnalisadas++;
 
                 continue;
@@ -447,15 +459,7 @@ class LeitorSnapshot
             foreach (array_keys($valor) as $chave) {
                 $nome = (string) $chave;
                 if (! in_array($nome, array_column($colunas, 'nome'), true)) {
-                    $colunas[] = ['indice' => count($colunas), 'nome' => $nome];
-                }
-            }
-            foreach ($valor as $campoIdx => $celula) {
-                if (is_string($celula) && preg_match('/^\s*=/', $celula) === 1) {
-                    $formulas[] = [
-                        'localizador' => 'linha:'.$indice.';campo:'.$campoIdx,
-                        'expressao' => Redator::texto($celula),
-                    ];
+                    $colunas[] = ['indice' => count($colunas), 'nome' => Redator::texto($nome)];
                 }
             }
             $analisadas++;
@@ -463,8 +467,13 @@ class LeitorSnapshot
         if ($limiteExcedido) {
             $erros[] = ['codigo' => 'LIMITE_LINHAS_EXCEDIDO', 'linha' => null, 'ref' => $ref];
         }
+        $lidas = count($dados);
+        if ($analisadas + $naoAnalisadas !== $lidas) {
+            $naoAnalisadas = max(0, $lidas - $analisadas);
+            $comErro = min($comErro, $naoAnalisadas);
+        }
         $resultado['colunas'] = $colunas;
-        $resultado['linhas_lidas'] = count($linhas);
+        $resultado['linhas_lidas'] = $lidas;
         $resultado['linhas_analisadas'] = $analisadas;
         $resultado['linhas_com_erro'] = $comErro;
         $resultado['linhas_nao_analisadas'] = $naoAnalisadas;

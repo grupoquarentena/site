@@ -15,19 +15,24 @@ final class Redator
         '/((?:senha|password|passwd|token|secret|segredo|api[_-]?key|chave)[\"\']?\s*[:=]\s*[\"\']?)([^\"\'\s;,&]+)/iu',
         '/([?&](?:token|key|api_key|access_token|secret|senha|password)=)[^&\s#]+/iu',
         '#(https?://)([^/\s:@]+):([^/\s@]+)@#iu',
+        '/\b[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}\b/iu',
+        '/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/',
+        '/\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b/',
+        '/(?<!\d)(?:\+?55\s*)?\(?\d{2}\)?\s*9?\d{4}[\s-]?\d{4}(?!\d)/u',
+        '/\b\d{5}-\d{3}\b/',
     ];
 
     public static function texto(string $valor): string
     {
         foreach (self::PADROES as $padrao) {
             $substituido = preg_replace_callback($padrao, static function (array $m): string {
-                if (str_contains($m[0], '?') || str_contains($m[0], '&')) {
+                if (str_contains($m[0], '?') || str_contains($m[0], '&') || str_contains($m[0], '=')) {
                     return ($m[1] ?? '').'[REDIGIDO]';
                 }
-                if (str_starts_with($m[0], 'http')) {
-                    return ($m[1] ?? 'http://').'[REDIGIDO]@';
+                if (preg_match('#^https?://#i', $m[0]) === 1) {
+                    return ($m[1] ?? 'https://').'[REDIGIDO]@';
                 }
-                if (isset($m[2], $m[1]) && (str_contains($m[1], '=') || str_contains($m[1], ':'))) {
+                if (isset($m[2])) {
                     return $m[1].'[REDIGIDO]';
                 }
 

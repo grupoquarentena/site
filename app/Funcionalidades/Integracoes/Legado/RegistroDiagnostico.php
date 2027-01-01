@@ -63,8 +63,31 @@ class RegistroDiagnostico
             @chmod($geracoes, 0700);
             $geracao = sprintf('%04d', $revisao);
             $alvo = $geracoes.'/'.$geracao;
-            if (file_exists($alvo)) {
-                throw new DiagnosticoLegadoException('Colisão de geração do diagnóstico.', 'COLISAO_GERACAO');
+            if (file_exists($alvo) || is_link($alvo)) {
+                // Geração órfã (interrupção entre rename e cabeça): preservar em quarentena, sem sobrescrever.
+                if (is_link($alvo) || ! is_dir($alvo)) {
+                    throw new DiagnosticoLegadoException('Colisão insegura de geração do diagnóstico.', 'COLISAO_GERACAO');
+                }
+                $orfas = $geracoes.'/.orfas';
+                if (is_link($orfas)) {
+                    throw new DiagnosticoLegadoException('Quarentena de gerações insegura.', 'CAMINHO_INSEGURO');
+                }
+                if (! is_dir($orfas) && ! @mkdir($orfas, 0700)) {
+                    throw new DiagnosticoLegadoException('Não foi possível preparar quarentena de gerações.', 'GRAVACAO_FALHA');
+                }
+                @chmod($orfas, 0700);
+                $orfao = $orfas.'/'.$geracao.'-'.bin2hex(random_bytes(6));
+                if (! @rename($alvo, $orfao)) {
+                    throw new DiagnosticoLegadoException('Colisão de geração do diagnóstico.', 'COLISAO_GERACAO');
+                }
+                $trilha->registrar(
+                    (string) ($manifestoBase['operador_ref'] ?? 'operador'),
+                    'geracao_orfa_arquivada',
+                    'cli',
+                    'orfao:'.$geracao,
+                    (string) ($manifestoBase['execucao_id'] ?? 'execucao'),
+                    'Geração não confirmada arquivada em quarentena antes de nova tentativa.',
+                );
             }
             $tmp = $geracoes.'/.tmp-'.bin2hex(random_bytes(8));
             if (! @mkdir($tmp, 0700)) {

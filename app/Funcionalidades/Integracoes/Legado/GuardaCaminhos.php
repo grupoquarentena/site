@@ -16,7 +16,7 @@ final class GuardaCaminhos
         if (is_link($caminho)) {
             throw new DiagnosticoLegadoException("Caminho de {$rotulo} contém link simbólico.", 'CAMINHO_INSEGURO');
         }
-        self::verificarComponentesSemLink($caminho);
+        self::verificarCaminhoSemLinks($caminho);
         $real = realpath($caminho);
         if ($real === false || ! is_dir($real)) {
             throw new DiagnosticoLegadoException("Raiz de {$rotulo} inexistente.", 'CAMINHO_INVALIDO');
@@ -31,37 +31,27 @@ final class GuardaCaminhos
         if (str_contains($caminho, '\\') || ! str_starts_with($caminho, '/')) {
             throw new DiagnosticoLegadoException("Caminho de {$rotulo} inválido.", 'CAMINHO_INVALIDO');
         }
-        $partes = explode('/', rtrim($caminho, '/'));
-        foreach ($partes as $parte) {
-            if ($parte === '' || $parte === '.' || $parte === '..') {
-                if ($parte === '..' || $parte === '.') {
-                    throw new DiagnosticoLegadoException("Caminho de {$rotulo} inválido.", 'CAMINHO_INVALIDO');
-                }
-
-                continue;
-            }
+        $normalizado = rtrim($caminho, '/');
+        if ($normalizado === '' || preg_match('#(^|/)\.{1,2}(/|$)#', $normalizado) === 1) {
+            throw new DiagnosticoLegadoException("Caminho de {$rotulo} inválido.", 'CAMINHO_INVALIDO');
         }
-        if (is_link($caminho)) {
+        self::verificarCaminhoSemLinks($normalizado);
+        if (is_link($normalizado)) {
             throw new DiagnosticoLegadoException("Caminho de {$rotulo} contém link simbólico.", 'CAMINHO_INSEGURO');
         }
-        $existente = rtrim($caminho, '/');
-        $pai = dirname($existente);
-        if (file_exists($pai)) {
-            self::verificarComponentesSemLink($pai);
-        }
-        if (file_exists($existente)) {
-            if (! is_dir($existente) || is_link($existente)) {
+        if (file_exists($normalizado)) {
+            if (! is_dir($normalizado)) {
                 throw new DiagnosticoLegadoException("Raiz de {$rotulo} inválida.", 'CAMINHO_INVALIDO');
             }
-            $perms = fileperms($existente);
+            $perms = fileperms($normalizado);
             if ($perms !== false && ($perms & 0077) !== 0) {
                 throw new DiagnosticoLegadoException("Raiz de {$rotulo} não é privada.", 'PERMISSAO_INSEGURA');
             }
 
-            return $existente;
+            return $normalizado;
         }
 
-        return rtrim($caminho, '/');
+        return $normalizado;
     }
 
     public static function criarRaizPrivada(string $caminho, string $rotulo): string
@@ -73,12 +63,13 @@ final class GuardaCaminhos
             }
             @chmod($destino, 0700);
         }
+        self::verificarCaminhoSemLinks($destino);
         if (is_link($destino) || ! is_dir($destino)) {
             throw new DiagnosticoLegadoException("Raiz de {$rotulo} inválida.", 'CAMINHO_INVALIDO');
         }
         $real = realpath($destino);
-        if ($real === false) {
-            throw new DiagnosticoLegadoException("Raiz de {$rotulo} inválida.", 'CAMINHO_INVALIDO');
+        if ($real === false || rtrim($real, '/') !== rtrim($destino, '/')) {
+            throw new DiagnosticoLegadoException("Raiz de {$rotulo} resolveu para caminho divergente.", 'CAMINHO_INSEGURO');
         }
         $perms = fileperms($real);
         if ($perms !== false && ($perms & 0077) !== 0) {
@@ -149,11 +140,84 @@ final class GuardaCaminhos
         @chmod($caminho, 0600);
     }
 
-    public static function listarArquivos(string $raizReal): array
+    /**
+     * @return array{conteudo: string, sha256: string, bytes: int}
+     */
+    public static function lerArquivoEstavel(string $caminho, ?int $limite = null): array
+    {
+        self::rejeitarSintaxe($caminho);
+        self::verificarCaminhoSemLinks($caminho);
+        $antes = lstat($caminho);
+        if ($antes === false || is_link($caminho) || ! is_file($caminho)) {
+            throw new DiagnosticoLegadoException('Arquivo de entrada inválido.', 'CAMINHO_INSEGURO');
+        }
+        if ($limite !== null && $antes['size'] > $limite) {
+            throw new DiagnosticoLegadoException('Arquivo excede o limite permitido.', 'LIMITE_BYTES_EXCEDIDO');
+        }
+        $fp = @fopen($caminho, 'rb');
+        if ($fp === false) {
+            throw new DiagnosticoLegadoException('Arquivo de entrada ilegível.', 'LEITURA_FALHA');
+        }
+        $conteudo = '';
+        $hash = hash_init('sha256');
+        $fstat = null;
+        try {
+            $fstat = fstat($fp);
+            if ($fstat === false || (int) $fstat['ino'] !== (int) $antes['ino'] || (int) $fstat['dev'] !== (int) $antes['dev']) {
+                throw new DiagnosticoLegadoException('Arquivo de entrada mudou antes da leitura.', 'ARQUIVO_ALTERADO');
+            }
+            if ($limite !== null && $fstat['size'] > $limite) {
+                throw new DiagnosticoLegadoException('Arquivo excede o limite permitido.', 'LIMITE_BYTES_EXCEDIDO');
+            }
+            while (! feof($fp)) {
+                $bloco = fread($fp, 8192);
+                if ($bloco === false) {
+                    throw new DiagnosticoLegadoException('Falha de leitura do arquivo de entrada.', 'LEITURA_FALHA');
+                }
+                if ($bloco === '') {
+                    continue;
+                }
+                hash_update($hash, $bloco);
+                $conteudo .= $bloco;
+                if ($limite !== null && strlen($conteudo) > $limite) {
+                    throw new DiagnosticoLegadoException('Arquivo excede o limite permitido.', 'LIMITE_BYTES_EXCEDIDO');
+                }
+            }
+            $depoisHandle = fstat($fp);
+            $bytes = strlen($conteudo);
+            if ($depoisHandle === false || (int) $depoisHandle['size'] !== $bytes || (int) $depoisHandle['ino'] !== (int) $antes['ino'] || (int) $depoisHandle['dev'] !== (int) $antes['dev']) {
+                throw new DiagnosticoLegadoException('Arquivo de entrada mudou durante a leitura.', 'ARQUIVO_ALTERADO');
+            }
+        } finally {
+            fclose($fp);
+        }
+        clearstatcache(true, $caminho);
+        $depois = lstat($caminho);
+        if ($depois === false || is_link($caminho) || (int) $depois['ino'] !== (int) $antes['ino'] || (int) $depois['dev'] !== (int) $antes['dev'] || (int) $depois['size'] !== $bytes) {
+            throw new DiagnosticoLegadoException('Arquivo de entrada mudou após a leitura.', 'ARQUIVO_ALTERADO');
+        }
+        $sha = hash_final($hash);
+        $hashReler = hash_file('sha256', $caminho);
+        if ($hashReler === false || ! hash_equals($sha, $hashReler)) {
+            throw new DiagnosticoLegadoException('Arquivo de entrada mudou durante a análise.', 'ARQUIVO_ALTERADO');
+        }
+
+        return ['conteudo' => $conteudo, 'sha256' => $sha, 'bytes' => $bytes];
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function listarArquivos(string $raizReal, ?int $limiteArquivos = null): array
     {
         $arquivos = [];
+        $dirs = 0;
         $fila = [''];
         while ($fila !== []) {
+            $dirs++;
+            if ($dirs > 1000) {
+                throw new DiagnosticoLegadoException('Limite de diretórios da entrada excedido.', 'LIMITE_ARQUIVOS_EXCEDIDO');
+            }
             $rel = array_shift($fila);
             $dir = $rel === '' ? $raizReal : $raizReal.DIRECTORY_SEPARATOR.$rel;
             $itens = scandir($dir);
@@ -173,6 +237,9 @@ final class GuardaCaminhos
                     $fila[] = $relItem;
                 } elseif (is_file($caminho)) {
                     $arquivos[] = $relItem;
+                    if ($limiteArquivos !== null && count($arquivos) > $limiteArquivos) {
+                        throw new DiagnosticoLegadoException('Limite total de arquivos da entrada excedido.', 'LIMITE_ARQUIVOS_EXCEDIDO');
+                    }
                 } else {
                     throw new DiagnosticoLegadoException('Tipo de entrada não suportado na raiz.', 'CAMINHO_INSEGURO');
                 }
@@ -183,15 +250,12 @@ final class GuardaCaminhos
         return $arquivos;
     }
 
-    private static function rejeitarSintaxe(string $caminho): void
+    public static function verificarCaminhoSemLinks(string $caminho): void
     {
-        if ($caminho === '' || str_contains($caminho, "\0") || preg_match('/[\x00-\x1F]/', $caminho) === 1) {
-            throw new DiagnosticoLegadoException('Caminho inválido.', 'CAMINHO_INVALIDO');
+        self::rejeitarSintaxe($caminho);
+        if (! str_starts_with($caminho, '/')) {
+            throw new DiagnosticoLegadoException('Caminho precisa ser absoluto.', 'CAMINHO_INVALIDO');
         }
-    }
-
-    private static function verificarComponentesSemLink(string $caminho): void
-    {
         $partes = explode('/', trim($caminho, '/'));
         $atual = '';
         foreach ($partes as $parte) {
@@ -202,6 +266,13 @@ final class GuardaCaminhos
             if (is_link($atual)) {
                 throw new DiagnosticoLegadoException('Caminho contém link simbólico.', 'CAMINHO_INSEGURO');
             }
+        }
+    }
+
+    private static function rejeitarSintaxe(string $caminho): void
+    {
+        if ($caminho === '' || str_contains($caminho, "\0") || preg_match('/[\x00-\x1F]/', $caminho) === 1) {
+            throw new DiagnosticoLegadoException('Caminho inválido.', 'CAMINHO_INVALIDO');
         }
     }
 }

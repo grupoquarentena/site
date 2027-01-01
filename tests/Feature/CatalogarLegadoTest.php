@@ -21,7 +21,7 @@ class CatalogarLegadoTest extends TestCase
         Carbon::setTestNow('2027-01-01 12:00:00');
         CarbonImmutable::setTestNow('2027-01-01 12:00:00');
         $this->legado = new LegadoSintetico;
-        config(['legado.chave_verificacao' => $this->legado->chave]);
+        config(['legado.chave_verificacao' => $this->legado->chave, 'legado.producao_habilitada' => true, 'legado.emissores_autorizados' => ['MESA-SINTETICA']]);
     }
 
     protected function tearDown(): void
@@ -157,7 +157,7 @@ class CatalogarLegadoTest extends TestCase
             $this->assertFileExists($this->legado->ancora.'/negativas.jsonl', "Caso {$nome} não registrou negativa.");
             $this->legado->limpar();
             $this->legado = new LegadoSintetico;
-            config(['legado.chave_verificacao' => $this->legado->chave]);
+            config(['legado.chave_verificacao' => $this->legado->chave, 'legado.producao_habilitada' => true, 'legado.emissores_autorizados' => ['MESA-SINTETICA']]);
         }
     }
 
@@ -254,15 +254,42 @@ class CatalogarLegadoTest extends TestCase
         app(RegistroDiagnostico::class)->abrir($this->legado->saida, $this->legado->ancora, 'pacote-sintetico');
     }
 
-    public function test_colisao_de_geracao_preserva_cabeca_e_ultima_geracao_integra(): void
+    public function test_geracao_orfa_apos_interrupcao_e_arquivada_sem_sobrescrever_e_retoma_a_cadeia(): void
     {
         $this->prepararFonteCsv();
         $this->artisan('legado:catalogar', $this->legado->comando())->assertSuccessful();
-        $hashCabeca = hash_file('sha256', $this->legado->ancora.'/pacote-sintetico.json');
         mkdir($this->legado->saida.'/geracoes/0002', 0700, true);
-        $this->artisan('legado:catalogar', $this->legado->comando())->assertFailed();
-        $this->assertSame($hashCabeca, hash_file('sha256', $this->legado->ancora.'/pacote-sintetico.json'));
+        file_put_contents($this->legado->saida.'/geracoes/0002/marcador.txt', 'geracao-orfa');
+        $this->artisan('legado:catalogar', $this->legado->comando())->assertSuccessful();
         $this->assertFileExists($this->legado->saida.'/geracoes/0001/manifesto.json');
-        $this->assertFileDoesNotExist($this->legado->saida.'/geracoes/0002/manifesto.json');
+        $this->assertFileExists($this->legado->saida.'/geracoes/0002/manifesto.json');
+        $orfas = glob($this->legado->saida.'/geracoes/.orfas/0002-*') ?: [];
+        $this->assertCount(1, $orfas);
+        $this->assertSame('geracao-orfa', file_get_contents($orfas[0].'/marcador.txt'));
+        $aberto = app(RegistroDiagnostico::class)->abrir($this->legado->saida, $this->legado->ancora, 'pacote-sintetico');
+        $this->assertSame(2, $aberto['revisao']);
+    }
+
+    public function test_gate_aberto_emissor_nao_confiavel_prova_gravavel_e_bootstrap_ausente_sao_recusados(): void
+    {
+        $this->prepararFonteCsv();
+        config(['legado.producao_habilitada' => false]);
+        $this->artisan('legado:catalogar', $this->legado->comando())->assertFailed();
+        $this->assertDirectoryDoesNotExist($this->legado->saida);
+        config(['legado.producao_habilitada' => true]);
+
+        $this->legado->assinarAutorizacoes([LegadoSintetico::autorizacao('planilha-servidores')], 'MESA-NAO-CONFIAVEL');
+        $this->artisan('legado:catalogar', $this->legado->comando())->assertFailed();
+        $this->assertDirectoryDoesNotExist($this->legado->saida);
+
+        $this->legado->assinarAutorizacoes([LegadoSintetico::autorizacao('planilha-servidores')], 'MESA-SINTETICA', false);
+        $this->artisan('legado:catalogar', $this->legado->comando())->assertFailed();
+        $this->assertDirectoryDoesNotExist($this->legado->saida);
+
+        $this->legado->assinarAutorizacoes([LegadoSintetico::autorizacao('planilha-servidores')]);
+        chmod($this->legado->autorizacoes, 0644);
+        $this->artisan('legado:catalogar', $this->legado->comando())->assertFailed();
+        $this->assertDirectoryDoesNotExist($this->legado->saida);
+        chmod($this->legado->autorizacoes, 0444);
     }
 }

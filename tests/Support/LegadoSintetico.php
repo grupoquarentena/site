@@ -89,8 +89,12 @@ final class LegadoSintetico
     /**
      * @param  list<array<string, mixed>>  $autorizacoes
      */
-    public function assinarAutorizacoes(array $autorizacoes, string $emissor = 'MESA-SINTETICA'): string
+    public function assinarAutorizacoes(array $autorizacoes, string $emissor = 'MESA-SINTETICA', bool $incluirMetadados = true): string
     {
+        $ids = array_column($autorizacoes, 'autorizacao_id');
+        if ($incluirMetadados && ! in_array('AUT-META', $ids, true)) {
+            array_unshift($autorizacoes, self::autorizacao('fontes.json', 'metadados', $this->operador, 'catalogar', '2027-01-01T00:00:00Z', '2027-01-02T00:00:00Z', null, 'AUT-META'));
+        }
         $registro = [
             'versao' => '1.0.0',
             'emissor_ref' => $emissor,
