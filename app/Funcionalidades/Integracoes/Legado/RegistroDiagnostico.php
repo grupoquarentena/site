@@ -537,18 +537,31 @@ class RegistroDiagnostico
             throw new DiagnosticoLegadoException('Trava de custódia insegura.', 'CAMINHO_INSEGURO');
         }
         $statAntes = null;
-        if (file_exists($caminho)) {
-            $statAntes = @lstat($caminho);
-            if ($statAntes === false || ! is_file($caminho) || (int) $statAntes['nlink'] !== 1) {
+        $fp = false;
+        for ($tentativa = 0; $tentativa < 5; $tentativa++) {
+            if (is_link($caminho)) {
                 throw new DiagnosticoLegadoException('Trava de custódia insegura.', 'CAMINHO_INSEGURO');
             }
-        }
-        $existia = file_exists($caminho);
-        $umaskAnterior = umask(0077);
-        try {
-            $fp = $existia ? @fopen($caminho, 'r+') : @fopen($caminho, 'xb');
-        } finally {
-            umask($umaskAnterior);
+            $existia = file_exists($caminho);
+            if ($existia) {
+                $statAtual = @lstat($caminho);
+                if ($statAtual === false || ! is_file($caminho) || (int) $statAtual['nlink'] !== 1) {
+                    throw new DiagnosticoLegadoException('Trava de custódia insegura.', 'CAMINHO_INSEGURO');
+                }
+                $statAntes = $statAtual;
+            }
+            $umaskAnterior = umask(0077);
+            try {
+                $fp = $existia ? @fopen($caminho, 'r+') : @fopen($caminho, 'xb');
+            } finally {
+                umask($umaskAnterior);
+            }
+            if ($fp !== false) {
+                break;
+            }
+            if (! $existia) {
+                continue;
+            }
         }
         if ($fp === false) {
             throw new DiagnosticoLegadoException('Não foi possível travar a custódia do pacote.', 'CUSTODIA_FALHA');
