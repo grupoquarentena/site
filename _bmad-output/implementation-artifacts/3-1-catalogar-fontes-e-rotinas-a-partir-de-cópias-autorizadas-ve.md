@@ -93,13 +93,26 @@ Atividade desconhecida é pendência bloqueante do escopo afetado: testar que it
 
 ## Implementation Notes
 
+- **Comando/serviço:** `legado:catalogar` é a única entrada (sem rota, menu ou tela no `/admin`), delega a `CatalogarLegado` → `InventarioLegado`/`LeitorSnapshot`/`RegistroDiagnostico`; `DiagnosticoLegadoPolicy` implementa o gate E3-A e `TrilhaDiagnostico` mantém a trilha local encadeada. Nenhum Model, migration ou conexão ao banco operacional é usado; o teste registra zero consultas SQL.
+- **Prova de autorização externa (E3-A):** registro JSON `versao 1.0.0`, `emissor_ref`, `autorizacoes[]` e `assinatura` HMAC-SHA256 sobre o JSON canônico (chave em `LEGADO_AUTORIZACAO_CHAVE`, ausente = nega tudo). Cada autorização vincula `operador_ref` real, `aprovador_ref` distinto, `finalidade=diagnostico_legado`, `fonte_id`, `classe_acesso`, `acoes`, vigência UTC e `revogada_em`; o registro precisa ser arquivo somente leitura fora das raízes de dados. A mesma verificação é refeita sob lock antes do commit; recusas gravam negativa sanitizada em `negativas.jsonl` na custódia independente.
+- **Entrada sintética/homologável:** raiz somente leitura (sem escrita para grupo/outros) com `fontes.json` descrevendo fontes (`fonte_id`, tipo Sheets/Forms/Docs/Looker/Apps Script/n8n, classe, origem/versão/data, arquivos com formato/encoding/dialeto explícito, fórmulas com expressão/caso de comparação, relacionamentos, atividade com estado/conferência/evidência/responsável) e `rotinas[]` (gatilho, schema de entradas, saídas/destinos, dependências, referências de credencial sem valor, dono, critérios). Cópia não declarada gera pendência bloqueante; ausência de arquivo declarado, formato não homologado (xls/xlsx/pdf/binário) e atividade desconhecida/inatividade não descartam itens e impedem `inventario_completo=true`.
+- **Formatos e limites (E3-F):** CSV/JSON/texto UTF-8 com limites versionados em `config/legado.php` (`bytes_arquivo`, `linhas`, `bytes_linha`, `bytes_celula`, `profundidade_json`, `arquivos`). CSV exige delimitador explícito `,` ou `;`, aspas `"`, escape `"` ou `\` e cabeçalho declarado; preserva índice e nomes repetidos; campos citados aceitam delimitador/quebra de linha; BOM UTF-8 aceito, UTF-16/bytes inválidos/NUL, aspas não fechadas, largura irregular e limites geram erro localizado, contagens parciais (`lidas = analisadas + não analisadas`) e pendência. Células com fórmula são apenas detectadas/redigidas, nunca executadas; fórmulas de célula sem critério bloqueiam completude.
+- **Publicação/cadeia (E3-T/H):** `saida/geracoes/AAAA/manifesto.json` + `inventario.jsonl`, `pendencias.jsonl`, `resumo.csv` (sanitizado, células neutras) e `trilha.jsonl` (cadeia de hashes). Escrita sob `flock` na âncora, geração imutável criada exclusivamente em diretório temporário privado e renomeada só ao final; a cabeça em `ancora/<pacote_id>.json` guarda revisão, `manifesto_sha256` e `anterior_hash`. Reabrir (`RegistroDiagnostico::abrir`/`verificarCadeia`) valida versão major 1, campos/enums, localizadores relativos sem traversal/symlink, hashes/bytes/registros de todos os artefatos, cadeia `anterior_hash` e trilha; adulteração/colisão/interrupção preservam a última geração confirmada e não anunciam sucesso. Snapshot alterado com a mesma `versao_origem` após catalogação é recusado (`SNAPSHOT_ALTERADO`); nova execução encadeia revisão com execução própria sem misturar fontes.
+- **Defesas (AC-05/06/07):** raízes canônicas absolutas sem symlink/junction, negação de traversal/absoluto fora da raiz/sobrescrita, saída/âncora privadas 0700 e arquivos 0600; `Redator` remove credenciais literais, tokens, URLs com senha/token e chave privada de metadados/trilha/negativas; stdout/stderr só mostram resumo sanitizado (pacote/revisão/estado/contagens), nunca nome de arquivo sensível, valor de célula ou segredo.
+- **Limites e gates abertos:** E3-A/F/P/T continuam abertos; a CLI opera em fixtures sintéticas e nega uso real sem prova/custódia homologadas. A política por classe/retenção/backup real permanece com os donos; `RF-MIGRACAO-012` segue parcial até o Epic 15. Redação por padrões não substitui a regra de não colar PII/Kit em campos livres; o resultado é catálogo/manifesto, não carga, fusão, publicação ou desligamento.
+
 ## Spec Change Log
 
+- 01/01/2027 — Implementação inicial: formato de inventário local (`fontes.json` + cópias CSV/JSON/texto) e prova de autorização HMAC somente leitura documentados nas Implementation Notes; nenhuma alteração nas partes congeladas da Story/Epic. Decisão de manter `estado=parcial` no catálogo (3.1) com selo separado `inventario_completo` para não antecipar o `diagnostico_conferido` do handoff de 3.4.
+
 ## Review Triage Log
+
+- **Em revisão:** QA independente (3 modelos) e revisão independente em andamento; achados serão registrados aqui com correção/commit.
 
 ## Verification
 
 **Commands:**
-- `./scripts/testar.sh` -- suíte Feature verde, incluindo matriz e acessos negados.
-- `./scripts/testar.sh --postgres` -- suíte verde no ambiente PostgreSQL, sem consultas operacionais pelo diagnóstico.
-- `git diff --check` -- saída vazia e código zero.
+- `./scripts/testar.sh` — 256 testes PASS (2202 assertions), Pint/PHPStan PASS, exit 0 (pré-QA/revisão).
+- `./scripts/testar.sh --postgres` — pendente para a rodada final.
+- `git diff --check` — saída vazia e código zero.
+- Evidência dedicada: `CatalogarLegadoTest` (8 testes, credenciais/autorização/cadeia/colisão/sem SQL) e `CatalogarLegadoCasosLimiteTest` (12 testes, matriz CSV/limites/atividade/PII/segredos/concorrência/falha de trilha); 19 novos testes no total.
