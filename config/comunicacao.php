@@ -19,6 +19,7 @@ return [
         /* Gate operacional do transporte: desligado até homologação de contrato/canal/worker/parâmetros 03/08/13. */
         'habilitada' => (bool) env('QUARENTENA_MENSAGENS_HABILITADA', false),
         'evolution_instance' => (string) env('QUARENTENA_EVOLUTION_INSTANCE', 'quarentena'),
+        'finalidades_grupo' => ['servico', 'mesa', 'teste_institucional', 'administrativo'],
         'modelos' => [
             'teste_institucional_v1' => [
                 'versao' => 1,

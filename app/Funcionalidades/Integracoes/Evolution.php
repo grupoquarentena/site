@@ -56,6 +56,9 @@ class Evolution
                 }
                 $externo = data_get($json, 'key.id');
                 $externoId = is_string($externo) && $externo !== '' ? mb_substr($externo, 0, 120) : null;
+                if ($externoId === null) {
+                    return ['estado' => 'desconhecido', 'http_status' => $status, 'externo_id' => null, 'erro_redigido' => 'Aceite 2xx sem ID externo mínimo; reconciliar antes de repetir.', 'retryable' => false];
+                }
 
                 return ['estado' => 'aceito_tecnico', 'http_status' => $status, 'externo_id' => $externoId, 'erro_redigido' => null, 'retryable' => false];
             }

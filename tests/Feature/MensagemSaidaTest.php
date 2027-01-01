@@ -14,6 +14,7 @@ use App\Models\GrupoMensagem;
 use App\Models\Integracao;
 use App\Models\MensagemSaida;
 use App\Models\Pessoa;
+use App\Models\RotinaProgramada;
 use App\Models\Usuario;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
@@ -148,6 +149,16 @@ class MensagemSaidaTest extends TestCase
     {
         $gestor = $this->gestor();
         $this->integracaoPronta();
+        foreach ([
+            ['identificador' => '5511999999999@c.us', 'finalidade' => 'servico'],
+            ['identificador' => '5511999999999', 'finalidade' => 'servico'],
+            ['identificador' => '120363000000000001@g.us', 'finalidade' => 'financeiro'],
+        ] as $invalido) {
+            $this->actingAs($gestor)->post('/admin/mensagens/grupo', [
+                'nome' => 'Inválido', 'identificador' => $invalido['identificador'], 'finalidade' => $invalido['finalidade'],
+            ])->assertSessionHasErrors('identificador');
+        }
+        $this->assertSame(0, GrupoMensagem::query()->count());
         $identificador = '120363000000000001@g.us';
         $this->actingAs($gestor)->post('/admin/mensagens/grupo', [
             'nome' => 'Grupo Teste', 'identificador' => $identificador, 'finalidade' => 'teste_institucional',
@@ -325,5 +336,54 @@ class MensagemSaidaTest extends TestCase
             $this->addToAssertionCount(1);
         }
         $this->assertSame($antes, MensagemSaida::query()->count());
+    }
+
+    public function test_resposta_2xx_sem_id_externo_fica_desconhecida_e_rotina_versao_obsoleta_suspende(): void
+    {
+        $gestor = $this->gestor();
+        $this->integracaoPronta();
+        $grupo = $this->grupo();
+        $servico = app(EnviarMensagem::class);
+        $mensagem = $servico->enviarTesteInstitucional($grupo->id, $gestor);
+        Http::fake(['https://integracoes.example.com/api/message/sendText/quarentena' => Http::response(['ok' => true], 200, ['Content-Type' => 'application/json'])]);
+        $servico->processarMensagem($mensagem->id, 'teste');
+        $this->assertSame('desconhecido', $mensagem->fresh()->status);
+
+        $rotina = RotinaProgramada::query()->create([
+            'chave' => 'lembretes_teste', 'nome' => 'Lembretes', 'ativo' => true, 'dono_modulo' => 'comunicacao',
+            'versao' => 2, 'modelo_chave' => 'teste_institucional_v1',
+        ]);
+        $porRotina = MensagemSaida::query()->create([
+            'grupo_id' => $grupo->id, 'modelo_chave' => 'teste_institucional_v1', 'modelo_versao' => 1,
+            'dono_modulo' => 'comunicacao', 'origem' => 'rotina', 'correlacao' => (string) Str::uuid(),
+            'status' => 'pendente', 'chave_idempotencia' => 'rotina:'.Str::uuid(), 'tentativas' => 0,
+            'agendada_em' => now()->utc(), 'atualizado_em' => now()->utc(), 'rotina_id' => $rotina->id, 'origem_versao' => 1,
+        ]);
+        $servico->processarMensagem($porRotina->id, 'teste');
+        $this->assertSame('suspenso', $porRotina->fresh()->status);
+
+        $porEvento = MensagemSaida::query()->create([
+            'grupo_id' => $grupo->id, 'modelo_chave' => 'teste_institucional_v1', 'modelo_versao' => 1,
+            'dono_modulo' => 'comunicacao', 'origem' => 'evento', 'correlacao' => (string) Str::uuid(),
+            'status' => 'pendente', 'chave_idempotencia' => 'evento:'.Str::uuid(), 'tentativas' => 0,
+            'agendada_em' => now()->utc(), 'atualizado_em' => now()->utc(), 'evento_id' => null, 'papel' => 'CG',
+        ]);
+        $servico->processarMensagem($porEvento->id, 'teste');
+        $this->assertSame('suspenso', $porEvento->fresh()->status);
+    }
+
+    public function test_processamento_interrompido_antigo_vira_desconhecido_e_nao_reenvia(): void
+    {
+        $gestor = $this->gestor();
+        $this->integracaoPronta();
+        $grupo = $this->grupo();
+        $servico = app(EnviarMensagem::class);
+        $mensagem = $servico->enviarTesteInstitucional($grupo->id, $gestor);
+        DB::table('mensagens_saida')->where('id', $mensagem->id)->update([
+            'status' => 'processando', 'atualizado_em' => CarbonImmutable::now('UTC')->subMinutes(10),
+        ]);
+        $servico->processarPendentes();
+        $this->assertSame('desconhecido', $mensagem->fresh()->status);
+        Http::assertNothingSent();
     }
 }

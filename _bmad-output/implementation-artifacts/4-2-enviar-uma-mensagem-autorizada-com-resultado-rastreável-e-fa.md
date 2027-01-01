@@ -93,7 +93,7 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 - Migration `2027_01_02_000026_criar_mensagens`: `grupos_mensagem` (identificador cifrado/hidden + hash HMAC), `mensagens_saida` (outbox com chave idempotente única, estados CHECK, contexto cifrado, vínculo opcional a rotina/evento/papel), `rotinas_programadas` e `execucoes_rotinas`; timestamps UTC com `UtcDatetime`.
 - `EnviarMensagem`: autoriza destino (sem expor identificador), registra intenção + trilha na mesma transação com modelo fixo `teste_institucional_v1`, sem texto/destino livre na rota; job `App\Jobs\EnviarMensagem` carrega só ID e é enfileirado após commit; claim atômico, revalidação de flag/integração/credencial/destino/modelo/autoridade do remetente ou rotina, rate limit por minuto, circuit breaker, backoff configurável, estados `pendente/processando/aceito_tecnico/falha/desconhecido/suspenso`; timeout/queda após possível aceite vira `desconhecido` sem retry cego; reinício antigo em `processando` vira `desconhecido`; reprocessamento só de `falha`, reaproveitando a mesma intenção/chave.
 - `Evolution`: adaptador autenticado com endpoint validado/pinning, sem log de payload/contato, contrato JSON e ID externo mínimo; aceite técnico não afirma entrega humana. `MensagemSaidaPolicy` usa `gestao_comunicacao` (CG/SG; nova capacidade na matriz) separada de `gestao_configuracao`; controller/view no-store com allowlist positiva de old input e negativa auditada com 503 em falha de trilha.
-- Testes `MensagemSaidaTest` (6/58) e `MensagemSaidaPostgresTest` (constraints de status/origem/papel/idempotência).
+- Testes `MensagemSaidaTest` (8/70) e `MensagemSaidaPostgresTest` (constraints de status/origem/papel/idempotência).
 
 ## Spec Change Log
 
@@ -101,7 +101,9 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 
 ## Review Triage Log
 
-## Verification
+## Review Triage Log
+
+- QA independente (carbon/neon/hydrogen): bloqueios procedentes corrigidos — identificador de destino restrito a JID de grupo WhatsApp (`@g.us`, rejeita número pessoal/`@c.us`) e finalidade restrita à allowlist institucional; revalidação de origem de rotina compara versão, modelo e destino vinculado, e origem evento exige evento/papel com intenção correspondente; rate limit/circuit breaker passam por lock consultivo PostgreSQL e contabilizam `processando` de outros workers antes de chamar o provedor; resposta 2xx sem `key.id` vira `desconhecido` (sem retry cego); testes negativos e recuperação de `processando` antigo adicionados. Acessibilidade manual permanece pendente.
 
 - `./scripts/testar.sh` e `./scripts/testar.sh --postgres` (direct + snapshot) verdes; Pint/PHPStan OK; snapshot atualizado.
 - Acessibilidade visual manual 360–1440 px/zoom 200% pendente de validação humana (UI segue padrão CL-04).

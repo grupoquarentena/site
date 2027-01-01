@@ -7,6 +7,7 @@ use App\Funcionalidades\Identidade\RegistrarAuditoria;
 use App\Funcionalidades\Integracoes\Evolution;
 use App\Funcionalidades\Integracoes\ValidarIntegracao;
 use App\Jobs\EnviarMensagem as EnviarMensagemJob;
+use App\Models\EventoOutbox;
 use App\Models\GrupoMensagem;
 use App\Models\Integracao;
 use App\Models\MensagemSaida;
@@ -60,11 +61,11 @@ class EnviarMensagem
         if ($nome === '' || mb_strlen($nome) > 120) {
             throw new \InvalidArgumentException('Informe um nome de grupo de até 120 caracteres.');
         }
-        if (preg_match('/^[A-Za-z0-9@._:\\-]{3,160}$/', $identificador) !== 1) {
-            throw new \InvalidArgumentException('Identificador de grupo inválido.');
+        if (preg_match('/^\d{5,30}(-\d+)?@g\.us$/', $identificador) !== 1) {
+            throw new \InvalidArgumentException('Identificador deve ser um grupo WhatsApp homologado (@g.us); números pessoais são rejeitados.');
         }
-        if (preg_match('/^[a-z0-9_]{2,60}$/', $finalidade) !== 1) {
-            throw new \InvalidArgumentException('Finalidade do grupo inválida.');
+        if (! in_array($finalidade, (array) config('comunicacao.mensagens.finalidades_grupo', []), true)) {
+            throw new \InvalidArgumentException('Finalidade institucional do grupo não permitida.');
         }
         $hash = hash_hmac('sha256', 'grupo:'.$identificador, (string) config('app.key'));
 
@@ -229,7 +230,7 @@ class EnviarMensagem
         if (! $grupo instanceof GrupoMensagem || ! $grupo->ativo) {
             return $this->suspender($mensagem, 'Destino inativo ou não autorizado no momento do disparo.', $atorRef);
         }
-        if (! $this->origemVigente($mensagem)) {
+        if (! $this->origemVigente($mensagem, $grupo)) {
             return $this->suspender($mensagem, 'Autoridade de origem ou rotina não vigente no momento do disparo.', $atorRef);
         }
         $modelo = (array) config('comunicacao.mensagens.modelos.'.$mensagem->modelo_chave, []);
@@ -237,23 +238,9 @@ class EnviarMensagem
             return $this->suspender($mensagem, 'Versão do modelo não está mais vigente.', $atorRef);
         }
 
-        $agora = CarbonImmutable::now()->utc();
-        $limiteMinuto = max(1, (int) config('comunicacao.mensagens.rate_limit_por_minuto', 20));
-        $recentes = MensagemSaida::query()
-            ->where('atualizado_em', '>=', $agora->subMinute())
-            ->whereIn('status', ['aceito_tecnico', 'falha', 'desconhecido'])
-            ->count();
-        if ($recentes >= $limiteMinuto) {
-            return $this->adiar($mensagem, 'Limite de envio por minuto atingido; nova tentativa agendada.', 60, $atorRef, 'mensagem.limitada');
-        }
-        $circuitoFalhas = max(1, (int) config('comunicacao.mensagens.circuit_breaker_falhas', 5));
-        $circuitoJanela = max(60, (int) config('comunicacao.mensagens.circuit_breaker_segundos', 300));
-        $falhas = MensagemSaida::query()
-            ->where('status', 'falha')
-            ->where('atualizado_em', '>=', $agora->subSeconds($circuitoJanela))
-            ->count();
-        if ($falhas >= $circuitoFalhas) {
-            return $this->adiar($mensagem, 'Circuito do provedor aberto após falhas repetidas; aguardando janela.', $circuitoJanela, $atorRef, 'mensagem.circuito_aberto');
+        $bloqueio = $this->reservarCapacidade($mensagem);
+        if ($bloqueio !== null) {
+            return $this->adiar($mensagem, $bloqueio['motivo'], $bloqueio['segundos'], $atorRef, $bloqueio['acao']);
         }
 
         $destino = (string) $grupo->getAttribute('identificador_cipher');
@@ -389,12 +376,77 @@ class EnviarMensagem
         ])->all();
     }
 
-    private function origemVigente(MensagemSaida $mensagem): bool
+    /** @return array{motivo: string, segundos: int, acao: string}|null */
+    private function reservarCapacidade(MensagemSaida $mensagem): ?array
+    {
+        return DB::transaction(function () use ($mensagem): ?array {
+            if (DB::getDriverName() === 'pgsql') {
+                DB::select('select pg_advisory_xact_lock(hashtext(?)::bigint)', ['quarentena:mensagens:limite']);
+            }
+            $agora = CarbonImmutable::now()->utc();
+            $limiteMinuto = max(1, (int) config('comunicacao.mensagens.rate_limit_por_minuto', 20));
+            $recentes = MensagemSaida::query()
+                ->where('id', '!=', $mensagem->getKey())
+                ->where('atualizado_em', '>=', $agora->subMinute())
+                ->whereIn('status', ['processando', 'aceito_tecnico', 'falha', 'desconhecido'])
+                ->count();
+            if ($recentes >= $limiteMinuto) {
+                return ['motivo' => 'Limite de envio por minuto atingido; nova tentativa agendada.', 'segundos' => 60, 'acao' => 'mensagem.limitada'];
+            }
+            $circuitoFalhas = max(1, (int) config('comunicacao.mensagens.circuit_breaker_falhas', 5));
+            $circuitoJanela = max(60, (int) config('comunicacao.mensagens.circuit_breaker_segundos', 300));
+            $falhas = MensagemSaida::query()
+                ->where('id', '!=', $mensagem->getKey())
+                ->where('status', 'falha')
+                ->where('atualizado_em', '>=', $agora->subSeconds($circuitoJanela))
+                ->count();
+            if ($falhas >= $circuitoFalhas) {
+                return ['motivo' => 'Circuito do provedor aberto após falhas repetidas; aguardando janela.', 'segundos' => $circuitoJanela, 'acao' => 'mensagem.circuito_aberto'];
+            }
+
+            return null;
+        });
+    }
+
+    private function origemVigente(MensagemSaida $mensagem, GrupoMensagem $grupo): bool
     {
         if ($mensagem->rotina_id !== null) {
             $rotina = RotinaProgramada::query()->find($mensagem->rotina_id);
+            if (! $rotina instanceof RotinaProgramada || ! $rotina->ativo) {
+                return false;
+            }
+            if ($mensagem->origem_versao !== null && (int) $rotina->versao !== (int) $mensagem->origem_versao) {
+                return false;
+            }
+            if ($rotina->modelo_chave !== null && $rotina->modelo_chave !== $mensagem->modelo_chave) {
+                return false;
+            }
+            $destinoRotina = $rotina->getAttribute('destino_ref_cipher');
+            if (is_string($destinoRotina) && $destinoRotina !== '' && ! hash_equals($destinoRotina, (string) $grupo->getAttribute('identificador_cipher'))) {
+                return false;
+            }
 
-            return $rotina instanceof RotinaProgramada && $rotina->ativo;
+            return true;
+        }
+        if ($mensagem->origem === 'evento') {
+            if ($mensagem->evento_id === null || $mensagem->papel === null) {
+                return false;
+            }
+            $evento = EventoOutbox::query()->find($mensagem->evento_id);
+            if (! $evento instanceof EventoOutbox) {
+                return false;
+            }
+            $intencoes = $evento->getAttribute('intencoes');
+            if (! is_array($intencoes)) {
+                return false;
+            }
+            foreach ($intencoes as $intencao) {
+                if (is_array($intencao) && ($intencao['papel'] ?? null) === $mensagem->papel) {
+                    return true;
+                }
+            }
+
+            return false;
         }
         if ($mensagem->origem === 'web' && $mensagem->criado_por !== null) {
             $usuario = Usuario::query()->with('pessoa')->find($mensagem->criado_por);
@@ -405,7 +457,7 @@ class EnviarMensagem
             return $this->capacidades->pode((int) $usuario->pessoa_id, 'gestao_comunicacao', null, 'gestao_completa');
         }
 
-        return true;
+        return false;
     }
 
     private function suspender(MensagemSaida $mensagem, string $motivo, string $atorRef): MensagemSaida
