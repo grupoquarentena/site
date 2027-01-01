@@ -101,7 +101,7 @@ Matriz principal — RF-ACESSO-011 AC-01/02/05 · RF-AUDITORIA-007 AC-01/05 · R
 
 - 01/01/2027 — Hotfix BMAD (Issue #90/#92): D5 (01/01/2027): CG e SG lançam entrega/destituição; conclusão ao fim do termo é automática; Hotfix #92 removeu o gate de destituição.
 
-- Decisão D5 (01/01/2027): CG/SG têm autoridade para lançar entrega/destituição, com fundamento/referência restrita; a conclusão por término é automática na Story 1.8. Habilitação operacional permanece condicionada a homologação/teste, mantendo o gate desligado por padrão até lá.
+- Decisão D5 (01/01/2027): CG/SG têm autoridade para lançar entrega/destituição, com fundamento/referência restrita; a conclusão por término é automática na Story 1.8. Implementado no Hotfix #92 sem flag de destituição; homologação operacional permanece recomendada, mantendo o gate desligado por padrão até lá.
 - Conclusão temporal independe de D5; `efetivo_em` da conclusão é a fronteira prevista (D2) e `registrado_em` é o momento do registro.
 
 ## Review Triage Log
@@ -117,4 +117,4 @@ Matriz principal — RF-ACESSO-011 AC-01/02/05 · RF-AUDITORIA-007 AC-01/05 · R
 ## Retrospectiva (Story 1.7)
 
 - **Funcionou:** separação entre fim previsto, efetivo (`efetivo_em`) e registro (`registrado_em`); conclusão somente após o fim (D2) com efetivo na fronteira; entrega/destituição com revogação imediata via `status`/`Capacidades` sem logout nem afetar outros mandatos; D5 fechado por padrão e fundamento restrito; idempotência restrita a pedido idêntico; trava de transição no PATCH de designações.
-- **A melhorar:** D5 decidida em 01/01/2027 (CG/SG; ver Spec Change Log); manter a flag desligada até ajuste/homologação operacional e definir prova mínima; ensaio real de concorrência e de duas sessões independentes com cache/scheduler; simplificar a repetição idempotente com chave explícita de requisição.
+- **A melhorar:** D5 decidida em 01/01/2027 (CG/SG; ver Spec Change Log); implementado no Hotfix #92 (sem flag de destituição) e definir prova mínima; ensaio real de concorrência e de duas sessões independentes com cache/scheduler; simplificar a repetição idempotente com chave explícita de requisição.

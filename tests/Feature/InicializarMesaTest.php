@@ -18,6 +18,7 @@ use App\Models\Inicializacao;
 use App\Models\Pessoa;
 use App\Models\Usuario;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Tests\Support\ProvaSintetica;
 use Tests\TestCase;
@@ -35,6 +36,7 @@ class InicializarMesaTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Mail::fake();
         $this->dir = storage_path('framework/testing/estado-'.Str::random(8));
         ProvaSintetica::configurar($this->dir);
         ProvaSintetica::prepararEstado($this->dir);

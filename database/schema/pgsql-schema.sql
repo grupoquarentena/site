@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict GB28lRI2hRjBI6P8dNCzwNc55cdruvJOoFc8pGnVvcPNzrOLTR2zcQIg7OWKChO
+\restrict eF3qiBuyhQhku8GHsfrhf9QqiWVCKtb7QZf3B2EvDyQ3awWBepq03Wb0YKs0ekS
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -67,6 +67,7 @@ BEGIN
     IF v_tipo IS DISTINCT FROM 'mesa' THEN
         RETURN NEW;
     END IF;
+    PERFORM pg_advisory_xact_lock(hashtext('quarentena:mesa:' || NEW.pessoa_id::text)::bigint);
     IF EXISTS (
         SELECT 1 FROM designacoes_servico d
         JOIN encargos e ON e.id = d.encargo_id
@@ -2299,13 +2300,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict GB28lRI2hRjBI6P8dNCzwNc55cdruvJOoFc8pGnVvcPNzrOLTR2zcQIg7OWKChO
+\unrestrict eF3qiBuyhQhku8GHsfrhf9QqiWVCKtb7QZf3B2EvDyQ3awWBepq03Wb0YKs0ekS
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict ZbxNAZfIT3p9bSyWstOweIIvOxDfmJmEfXmG2FzNaTJioH6zRVIEoCM9WLqkUP9
+\restrict gG5pXvoN55tHyD1AIvfSW637Ch2PRHHkU2OOoo1c7XjDwxTnw3mZ7vv1frcz7FI
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -2368,4 +2369,4 @@ SELECT pg_catalog.setval('public.migrations_id_seq', 27, true);
 -- PostgreSQL database dump complete
 --
 
-\unrestrict ZbxNAZfIT3p9bSyWstOweIIvOxDfmJmEfXmG2FzNaTJioH6zRVIEoCM9WLqkUP9
+\unrestrict gG5pXvoN55tHyD1AIvfSW637Ch2PRHHkU2OOoo1c7XjDwxTnw3mZ7vv1frcz7FI

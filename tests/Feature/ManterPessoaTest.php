@@ -11,11 +11,18 @@ use App\Models\Pessoa;
 use App\Models\Usuario;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class ManterPessoaTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Mail::fake();
+    }
+
     private function pessoa(string $nome, ?string $telefone = null, ?string $email = null): Pessoa
     {
         $pessoa = new Pessoa;

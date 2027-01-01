@@ -101,7 +101,7 @@ Matriz principal — RF-ACESSO-011 AC-01/02 · RF-AUDITORIA-001 AC-01/03–06 ·
 
 - 01/01/2027 — Hotfix BMAD (Issue #90/#92): D5 (01/01/2027): CG e SG são autoridade para confirmação/lançamento sem segundo aprovador distinto; Hotfix #92 implementou revalidação do papel CG/SG.
 
-- Decisão D5 (01/01/2027): CG/SG são a autoridade de confirmação; a lista/default e a regra permanecem desabilitados por padrão até configuração/homologação operacional, exigindo decisão registrada e ciência para habilitar.
+- Decisão D5 (01/01/2027): CG/SG são a autoridade de confirmação; implementado no Hotfix #92: autoridade é CG ou SG vigente do registrador, revalidada na aplicação, sem allowlist configurável; exige decisão registrada e ciência.
 - Worker/scheduler permanecem a homologar no runtime antes de efeitos reais; a solução usa o scheduler Laravel existente, sem Redis nem outbox obrigatório — confirmação sem dispatch é recuperável pelo mecanismo autorizado (AC-05/AC-07).
 
 ## Review Triage Log
@@ -117,7 +117,7 @@ Matriz principal — RF-ACESSO-011 AC-01/02 · RF-AUDITORIA-001 AC-01/03–06 ·
 
 ## Retrospectiva (Story 1.8)
 
-- **Funcionou:** conclusão temporal por término com ator `job` (sem usuário fictício) e efetivo/registro separados; confirmação D5 com lista homologada vazia por padrão, autoridade conforme D5 de 01/01/2027 (CG/SG; sem exigir segundo aprovador distinto; ajuste de implementação pendente) e revalidação também na aplicação; aplicação idempotente sob lock com obsoletas canceladas sem efeito; rollback em falha de trilha; recuperação de confirmação sem dispatch por `executar`/`reprocessar`; índice único parcial de efeito aplicado no PostgreSQL; leitura sensível auditada sem conteúdo e referência restrita mascarada na trilha.
+- **Funcionou:** conclusão temporal por término com ator `job` (sem usuário fictício) e efetivo/registro separados; confirmação D5 com autoridade CG/SG vigente (Hotfix #92), autoridade conforme D5 de 01/01/2027 (CG/SG; sem exigir segundo aprovador distinto; ajuste de implementação pendente) e revalidação também na aplicação; aplicação idempotente sob lock com obsoletas canceladas sem efeito; rollback em falha de trilha; recuperação de confirmação sem dispatch por `executar`/`reprocessar`; índice único parcial de efeito aplicado no PostgreSQL; leitura sensível auditada sem conteúdo e referência restrita mascarada na trilha.
 - **A melhorar:** ensaio com dois workers/conexões simultâneas; homologar worker/scheduler no runtime antes de efeitos reais; definir D5 (autoridades confirmadoras) e revisar o texto de referência restrita na tela (mínimo necessário).
 
 **Commands:**

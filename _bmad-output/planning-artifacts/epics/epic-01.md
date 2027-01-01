@@ -156,7 +156,7 @@ Antes da coleta real, explicitar custódia/acesso mínimo, recuperação e rota�
 
 **Verificação futura:** regressões `AutenticacaoTest`, `IdentidadeTest`, `CriarUsuarioTest`, `CsrfTest`; testes web positivos/negativos, criação concorrente, desativação de sessão já aberta, falha da trilha e instrumentação de autenticação com credenciais sintéticas. Só evolução mínima necessária; nenhuma tabela de módulo futuro.
 
-**Revisão independente:** `ses_e99a5d23affedCdekHc32Crus4`; dois MAJOR e dois MINOR corrigidos/revalidados, sem residual técnico conhecido. **Condição final:** REVISADA — PRONTA PARA AVALIAÇÃO HUMANA; D3 decidida em 01/01/2027 (implementação da entrega por e-mail pendente).
+**Revisão independente:** `ses_e99a5d23affedCdekHc32Crus4`; dois MAJOR e dois MINOR corrigidos/revalidados, sem residual técnico conhecido. **Condição final:** REVISADA — PRONTA PARA AVALIAÇÃO HUMANA; D3 decidida em 01/01/2027 e implementada no Hotfix #92 (entrega por SMTP Gmail); restante apenas homologação operacional do SMTP.
 
 <a id="story-1-4"></a>
 
@@ -186,7 +186,7 @@ Autorredefinição do gestor invalida inclusive a única sessão que executou a 
 
 **Verificação futura:** senha antiga/nova, autorização/CSRF, duas sessões, tokens antigos, reset concorrente e rollback PostgreSQL, ausência de segredo nas saídas e regressão da autenticação. Não executados agora.
 
-**Revisão independente:** `ses_e99a3df07ffe8Jt2rEyOoentyH`; sem BLOCKER/MAJOR, MINOR de autorredefinição incorporado. **Condição final:** REVISADA — PRONTA PARA AVALIAÇÃO HUMANA; D3 decidida em 01/01/2027 (implementação da entrega por e-mail pendente).
+**Revisão independente:** `ses_e99a3df07ffe8Jt2rEyOoentyH`; sem BLOCKER/MAJOR, MINOR de autorredefinição incorporado. **Condição final:** REVISADA — PRONTA PARA AVALIAÇÃO HUMANA; D3 decidida em 01/01/2027 e implementada no Hotfix #92 (entrega por SMTP Gmail); restante apenas homologação operacional do SMTP.
 
 <a id="story-1-5"></a>
 
@@ -376,7 +376,7 @@ Consumir CT-01/05 em duas sessões independentes, uma dormente, com cache aqueci
 
 **Verificação futura:** allowlist positiva real definida em D6, negativas de exclusividade/autoampliação/subdelegação, fronteiras sem scheduler, cache/sessão, fontes múltiplas, concorrência/rollback PostgreSQL. Não contar allowlist vazia ou apenas negações como entrega completa do RF-ACESSO-008.
 
-**Revisão independente:** `ses_e999ab7c4ffesGwo8qOd9hOnwH`; nenhum BLOCKER/MAJOR, MINOR temporal incorporado. **Condição final:** REVISADA — PRONTA PARA AVALIAÇÃO HUMANA; D6 decidida em 01/01/2027 (implementação/habilitação operacional pendente).
+**Revisão independente:** `ses_e999ab7c4ffesGwo8qOd9hOnwH`; nenhum BLOCKER/MAJOR, MINOR temporal incorporado. **Condição final:** REVISADA — PRONTA PARA AVALIAÇÃO HUMANA; D6 decidida em 01/01/2027 e implementada no Hotfix #92 (habilitada por padrão com allowlist de gestão e flag configurável).
 
 <a id="story-1-10"></a>
 
@@ -574,7 +574,7 @@ Todos os **38 RF de responsabilidade principal** mantêm Epic 1 no mapa macro. O
 |---|---|---|
 | 1.1 | BASE | D1 prova externa; D2 vigência; guarda da evidência. |
 | 1.2 | 1.1 | Política por classe/finalidade antes de coleta real (parâmetro 03). |
-| 1.3 | 1.2 | D3 decidida em 01/01/2027: e-mail SMTP obrigatório com senha aleatória; implementação da entrega pendente. |
+| 1.3 | 1.2 | D3 decidida em 01/01/2027 e implementada no Hotfix #92: e-mail SMTP obrigatório com senha aleatória. |
 | 1.4 | 1.3 | D3/D7: recuperação por e-mail SMTP com TTL/limites; fluxo administrativo mantido; não recupera root. |
 | 1.5 | 1.1, 1.2 | D2 representação da duração antes de implementar; parâmetro 02/decisões de catálogo. |
 | 1.6 | 1.3, 1.5 | D2 decidida; D4 decidida em 01/01/2027 (Mesa+moderação permitido; dois encargos da Mesa não). |

@@ -47,6 +47,8 @@ return new class extends Migration
                     IF v_tipo IS DISTINCT FROM 'mesa' THEN
                         RETURN NEW;
                     END IF;
+                    -- Serializa transações concorrentes da mesma pessoa (inclusive SQL direto).
+                    PERFORM pg_advisory_xact_lock(hashtext('quarentena:mesa:' || NEW.pessoa_id::text)::bigint);
                     IF EXISTS (
                         SELECT 1 FROM designacoes_servico d
                         JOIN encargos e ON e.id = d.encargo_id
