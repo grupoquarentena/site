@@ -16,6 +16,6 @@ class RecuperacaoPolicy
         }
         $pessoaId = (int) $usuario->pessoa_id;
 
-        return $this->capacidades->pode($pessoaId, 'gestao_contas');
+        return $this->capacidades->pode($pessoaId, 'gestao_contas', null, 'gestao_completa');
     }
 }

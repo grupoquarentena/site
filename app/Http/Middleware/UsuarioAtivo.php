@@ -15,7 +15,7 @@ class UsuarioAtivo
     {
         $usuario = $request->user();
 
-        if (! $usuario || ! $usuario->ativo || ! $usuario->pessoa?->ativo) {
+        if (! $usuario || ! $usuario->ativo || $usuario->pendente_ativacao || ! $usuario->pessoa?->ativo) {
             return $this->derrubar($request);
         }
 

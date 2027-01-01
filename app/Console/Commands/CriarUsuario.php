@@ -64,7 +64,7 @@ class CriarUsuario extends Command
         $senhaInicial = Str::password(24, true, true, false, false);
 
         try {
-            $usuario = DB::transaction(function () use ($email, $senhaInicial, $nome, $pessoaId): Usuario {
+            $usuario = DB::transaction(function () use ($email, $senhaInicial, $nome, $pessoaId, $auditoria): Usuario {
                 // Mesma serialização global do procedimento inaugural: após o consumo, o provisionamento fecha.
                 if (DB::getDriverName() === 'pgsql') {
                     DB::select('select pg_advisory_xact_lock(?)', [InicializarMesaServico::LOCK_KEY]);
@@ -91,6 +91,16 @@ class CriarUsuario extends Command
                     'pendente_ativacao' => true,
                 ]);
                 $usuario->forceFill(['versao_autenticacao' => 1, 'revisao' => 1])->save();
+                $auditoria->registrar([
+                    'ator_tipo' => 'sistema',
+                    'correlacao_id' => (string) Str::uuid(),
+                    'origem' => 'console',
+                    'modulo' => 'identidade',
+                    'acao' => 'conta.criada',
+                    'entidade' => 'usuarios',
+                    'entidade_id' => (string) $usuario->getKey(),
+                    'depois' => ['pessoa_id' => (int) $pessoa->id, 'ativo' => false, 'pendente_ativacao' => true, 'revisao' => 1],
+                ]);
 
                 return $usuario->load('pessoa');
             });
@@ -138,10 +148,22 @@ class CriarUsuario extends Command
             return self::FAILURE;
         }
 
-        DB::transaction(function () use ($usuario): void {
+        DB::transaction(function () use ($usuario, $auditoria): void {
             $atual = Usuario::query()->lockForUpdate()->find($usuario->getKey());
-            if ($atual instanceof Usuario && $atual->pendente_ativacao) {
+            if ($atual instanceof Usuario && $atual->pendente_ativacao && (int) $atual->revisao === 1) {
+                $antes = ['ativo' => false, 'pendente_ativacao' => true, 'revisao' => 1];
                 $atual->forceFill(['ativo' => true, 'pendente_ativacao' => false])->save();
+                $auditoria->registrar([
+                    'ator_tipo' => 'sistema',
+                    'correlacao_id' => (string) Str::uuid(),
+                    'origem' => 'console',
+                    'modulo' => 'identidade',
+                    'acao' => 'conta.credencial_entregue',
+                    'entidade' => 'usuarios',
+                    'entidade_id' => (string) $atual->getKey(),
+                    'antes' => $antes,
+                    'depois' => ['ativo' => true, 'pendente_ativacao' => false, 'revisao' => (int) $atual->revisao],
+                ]);
             }
         });
         $this->info('Conta pessoal criada; senha inicial aleatória enviada por e-mail, sem permissão institucional automática.');

@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict eF3qiBuyhQhku8GHsfrhf9QqiWVCKtb7QZf3B2EvDyQ3awWBepq03Wb0YKs0ekS
+\restrict WOBXb2tnb67C5hJqbcBeEf4lbCmvAc2N3QfgaEqXaeyno51nP6cwjdhK8YfuELN
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -94,6 +94,22 @@ CREATE FUNCTION public.quarentena_bloqueia_mutacao() RETURNS trigger
     AS $$
 BEGIN
     RAISE EXCEPTION 'Registro imutável: %', TG_TABLE_NAME USING ERRCODE = '55000';
+END;
+$$;
+
+
+--
+-- Name: quarentena_impede_mudanca_tipo_encargo(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.quarentena_impede_mudanca_tipo_encargo() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    IF NEW.tipo IS DISTINCT FROM OLD.tipo THEN
+        RAISE EXCEPTION 'D4: tipo do encargo é imutável (moderação/mesa)' USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
 END;
 $$;
 
@@ -1956,6 +1972,13 @@ CREATE TRIGGER designacoes_sem_acumulo_mesa BEFORE INSERT OR UPDATE ON public.de
 
 
 --
+-- Name: encargos encargos_tipo_imutavel; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER encargos_tipo_imutavel BEFORE UPDATE OF tipo ON public.encargos FOR EACH ROW EXECUTE FUNCTION public.quarentena_impede_mudanca_tipo_encargo();
+
+
+--
 -- Name: escalas_reuniao escalas_reuniao_integridade_trigger; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -2300,13 +2323,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict eF3qiBuyhQhku8GHsfrhf9QqiWVCKtb7QZf3B2EvDyQ3awWBepq03Wb0YKs0ekS
+\unrestrict WOBXb2tnb67C5hJqbcBeEf4lbCmvAc2N3QfgaEqXaeyno51nP6cwjdhK8YfuELN
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict gG5pXvoN55tHyD1AIvfSW637Ch2PRHHkU2OOoo1c7XjDwxTnw3mZ7vv1frcz7FI
+\restrict JdemN2y1Zdv9IcpPMlUjEed10TvhI14PeI4Lus6wVsLcIDqZZ1NZZ3dhVm2HSE6
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -2369,4 +2392,4 @@ SELECT pg_catalog.setval('public.migrations_id_seq', 27, true);
 -- PostgreSQL database dump complete
 --
 
-\unrestrict gG5pXvoN55tHyD1AIvfSW637Ch2PRHHkU2OOoo1c7XjDwxTnw3mZ7vv1frcz7FI
+\unrestrict JdemN2y1Zdv9IcpPMlUjEed10TvhI14PeI4Lus6wVsLcIDqZZ1NZZ3dhVm2HSE6

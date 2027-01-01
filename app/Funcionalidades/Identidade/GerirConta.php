@@ -11,6 +11,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class GerirConta
@@ -81,7 +82,7 @@ class GerirConta
             throw $e;
         }
 
-        return $this->entregarCredencial($conta->refresh(), $ator, $senhaInicial);
+        return $this->entregarCredencial($conta->refresh(), $ator, $senhaInicial, 1);
     }
 
     public function reenviarCredencial(int $usuarioId, Usuario $ator): Usuario
@@ -94,7 +95,8 @@ class GerirConta
             throw new \RuntimeException('Não foi possível gerar senha inicial dentro da política.');
         }
 
-        $conta = DB::transaction(function () use ($usuarioId, $senhaInicial, $ator): Usuario {
+        // O lock da conta permanece até o envio/ativação: reenvios concorrentes são serializados.
+        return DB::transaction(function () use ($usuarioId, $senhaInicial, $ator): Usuario {
             $ator = $this->exigirAutoridadeVigente($ator);
             $conta = Usuario::query()->lockForUpdate()->find($usuarioId);
             if (! $conta instanceof Usuario || ! $conta->pendente_ativacao || $conta->ativo) {
@@ -119,13 +121,11 @@ class GerirConta
                 'depois' => ['revisao' => (int) $conta->revisao, 'pendente_ativacao' => true],
             ]);
 
-            return $conta;
+            return $this->entregarCredencial($conta->refresh(), $ator, $senhaInicial, (int) $conta->revisao);
         });
-
-        return $this->entregarCredencial($conta->refresh(), $ator, $senhaInicial);
     }
 
-    private function entregarCredencial(Usuario $conta, Usuario $ator, string $senhaInicial): Usuario
+    private function entregarCredencial(Usuario $conta, Usuario $ator, string $senhaInicial, int $revisaoEsperada): Usuario
     {
         $email = (string) $conta->getAttribute('email');
         $nome = (string) ($conta->pessoa()->value('nome_exibicao') ?? '');
@@ -150,10 +150,13 @@ class GerirConta
             return $conta->refresh();
         }
 
-        return DB::transaction(function () use ($conta, $ator): Usuario {
+        return DB::transaction(function () use ($conta, $ator, $senhaInicial, $revisaoEsperada): Usuario {
             $atual = Usuario::query()->lockForUpdate()->find($conta->getKey());
-            if (! $atual instanceof Usuario || ! $atual->pendente_ativacao) {
-                return $conta;
+            if (! $atual instanceof Usuario
+                || ! $atual->pendente_ativacao
+                || (int) $atual->revisao !== $revisaoEsperada
+                || ! Hash::check($senhaInicial, (string) $atual->getRawOriginal('password'))) {
+                return $atual instanceof Usuario ? $atual->refresh() : $conta;
             }
             $antes = ['ativo' => (bool) $atual->ativo, 'pendente_ativacao' => (bool) $atual->pendente_ativacao, 'revisao' => (int) $atual->revisao];
             $atual->forceFill(['ativo' => true, 'pendente_ativacao' => false])->save();
@@ -197,6 +200,9 @@ class GerirConta
                 }
             }
             if ($reativando) {
+                if ($conta->pendente_ativacao) {
+                    throw new \InvalidArgumentException('Conta pendente de ativação só pode ser ativada pelo envio/reenvio da credencial por e-mail.');
+                }
                 $pessoa = Pessoa::query()->lockForUpdate()->find($conta->pessoa_id);
                 if (! $pessoa instanceof Pessoa || ! $pessoa->ativo) {
                     throw new \InvalidArgumentException('Pessoa inativa não pode ter a conta ativada.');

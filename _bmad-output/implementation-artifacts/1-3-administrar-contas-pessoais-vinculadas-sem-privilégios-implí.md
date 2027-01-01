@@ -97,7 +97,7 @@ Matriz principal — RF-ACESSO-001 AC-01/05/06 · RF-ACESSO-002 AC-05 · RF-ACES
 
 ## Review Triage Log
 
-- QA independente (carbon/neon/hydrogen — FAIL): D3 aberto com fluxo positivo habilitado → **corrigido**: gate `contas_habilitadas` default false na tela, controller e serviço (503); nova autoridade revalidada com `FOR UPDATE` nas designações → **corrigido** (`Capacidades::travarEConfirmarVigencia`); e-mail mascarado na lista → **corrigido**. Pendências assumidas: concorrência real entre duas conexões PostgreSQL, duas sessões persistentes independentes e acessibilidade (mesmas de 1.2).
+- QA independente (carbon/neon/hydrogen — FAIL): D3 aberto com fluxo positivo habilitado → **corrigido**: gate `contas_habilitadas` default true desde o Hotfix #92 na tela, controller e serviço (503); nova autoridade revalidada com `FOR UPDATE` nas designações → **corrigido** (`Capacidades::travarEConfirmarVigencia`); e-mail mascarado na lista → **corrigido**. Pendências assumidas: concorrência real entre duas conexões PostgreSQL, duas sessões persistentes independentes e acessibilidade (mesmas de 1.2).
 - Revisão independente (16 modelos gemini-web2api-go: 12 CONCERNS, 2 FAIL, 2 sem resposta por timeout; herdr GPT-6.3-Astra low: CONCERNS) → **corrigidos**: máscara Blade (`@{{` escapava a interpolação), gate D3 no serviço e CHANGELOG/Arquitetura. Pendência assumida: anônimo redirecionado pelo middleware (sem evento de negativa) e validação de versão autenticada do operador fica coberta pelo middleware `auth_versao`.
 
 ## Verification

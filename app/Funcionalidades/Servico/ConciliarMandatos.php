@@ -368,12 +368,25 @@ class ConciliarMandatos
         if (! in_array($papel, ['CG', 'SG'], true)) {
             return false;
         }
-        $registrador = Usuario::query()->with('pessoa')->find($confirmacao->registrado_por_usuario_id);
-        if (! $registrador instanceof Usuario || ! $registrador->ativo || ! $registrador->pessoa?->ativo) {
+        $registrador = Usuario::query()->lockForUpdate()->find($confirmacao->registrado_por_usuario_id);
+        if (! $registrador instanceof Usuario || ! $registrador->ativo) {
             return false;
         }
+        $pessoa = Pessoa::query()->lockForUpdate()->find($registrador->pessoa_id);
+        if (! $pessoa instanceof Pessoa || ! $pessoa->ativo) {
+            return false;
+        }
+        $agora = CarbonImmutable::now()->utc();
 
-        return $this->capacidades->temEncargoVigente((int) $registrador->pessoa_id, $papel);
+        // Bloqueia as designações CG/SG do registrador: encerramento concorrente não pode escapar da revalidação.
+        return DesignacaoServico::query()
+            ->where('pessoa_id', $pessoa->id)
+            ->where('status', 'ativo')
+            ->where('inicio', '<=', $agora)
+            ->where('termino', '>', $agora)
+            ->whereHas('encargo', fn ($q) => $q->where('codigo', $papel)->where('ativo', true))
+            ->lockForUpdate()
+            ->first() !== null;
     }
 
     private function comoUtc(mixed $valor): ?CarbonImmutable

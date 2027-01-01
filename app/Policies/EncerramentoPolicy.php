@@ -17,6 +17,6 @@ class EncerramentoPolicy
         }
         $pessoaId = (int) $usuario->pessoa_id;
 
-        return $this->capacidades->pode($pessoaId, 'gestao_designacoes');
+        return $this->capacidades->pode($pessoaId, 'gestao_designacoes', null, 'gestao_completa');
     }
 }

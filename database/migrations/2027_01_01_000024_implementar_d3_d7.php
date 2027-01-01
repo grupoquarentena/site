@@ -67,6 +67,17 @@ return new class extends Migration
                 CREATE TRIGGER designacoes_sem_acumulo_mesa
                     BEFORE INSERT OR UPDATE ON designacoes_servico
                     FOR EACH ROW EXECUTE FUNCTION quarentena_bloqueia_acumulo_mesa();
+                CREATE OR REPLACE FUNCTION quarentena_impede_mudanca_tipo_encargo() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                    IF NEW.tipo IS DISTINCT FROM OLD.tipo THEN
+                        RAISE EXCEPTION 'D4: tipo do encargo é imutável (moderação/mesa)' USING ERRCODE = '23514';
+                    END IF;
+                    RETURN NEW;
+                END;
+                $$;
+                CREATE TRIGGER encargos_tipo_imutavel
+                    BEFORE UPDATE OF tipo ON encargos
+                    FOR EACH ROW EXECUTE FUNCTION quarentena_impede_mudanca_tipo_encargo();
                 SQL);
         } elseif (DB::getDriverName() === 'sqlite') {
             DB::unprepared(<<<'SQL'
@@ -98,18 +109,37 @@ return new class extends Migration
                     SELECT RAISE(ABORT, 'D4: pessoa não pode acumular dois encargos da Mesa no mesmo período');
                 END;
                 SQL);
+            DB::unprepared(<<<'SQL'
+                CREATE TRIGGER encargos_tipo_imutavel
+                BEFORE UPDATE OF tipo ON encargos
+                WHEN NEW.tipo <> OLD.tipo
+                BEGIN
+                    SELECT RAISE(ABORT, 'D4: tipo do encargo é imutável (moderação/mesa)');
+                END;
+                SQL);
         }
     }
 
     public function down(): void
     {
         if (DB::getDriverName() === 'pgsql') {
+            DB::statement('DROP TRIGGER IF EXISTS encargos_tipo_imutavel ON encargos');
+            DB::statement('DROP FUNCTION IF EXISTS quarentena_impede_mudanca_tipo_encargo()');
             DB::statement('DROP TRIGGER IF EXISTS designacoes_sem_acumulo_mesa ON designacoes_servico');
             DB::statement('DROP FUNCTION IF EXISTS quarentena_bloqueia_acumulo_mesa()');
         } elseif (DB::getDriverName() === 'sqlite') {
+            DB::statement('DROP TRIGGER IF EXISTS encargos_tipo_imutavel');
             DB::statement('DROP TRIGGER IF EXISTS designacoes_mesa_insert');
             DB::statement('DROP TRIGGER IF EXISTS designacoes_mesa_update');
         }
+        // Reverte apenas as capacidades introduzidas por esta migration que ainda não têm vínculos.
+        $chaves = ['gestao_configuracao', 'gestao_agenda', 'gestao_escala', 'gestao_recepcao', 'gestao_atendimento'];
+        DB::table('permissoes')
+            ->whereIn('chave', $chaves)
+            ->whereNotExists(function ($q): void {
+                $q->select(DB::raw(1))->from('permissoes_usuario')->whereColumn('permissoes_usuario.permissao_id', 'permissoes.id');
+            })
+            ->delete();
         Schema::table('password_reset_tokens', function (Blueprint $table): void {
             $table->dropColumn(['tentativas', 'expira_em', 'usado_em']);
         });

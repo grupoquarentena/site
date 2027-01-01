@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mail\CredencialInicialMail;
+use App\Models\Auditoria;
 use App\Models\Pessoa;
 use App\Models\Usuario;
 use Illuminate\Support\Facades\Hash;
@@ -47,6 +48,9 @@ class CriarUsuarioTest extends TestCase
         $this->assertFalse($usuario->pendente_ativacao);
         $this->assertSame('lia@example.invalid', $usuario->email);
         $this->assertSame('Lia', $usuario->pessoa->nome_exibicao);
+        $this->assertDatabaseHas('auditorias', ['acao' => 'conta.criada', 'entidade_id' => (string) $usuario->id]);
+        $this->assertDatabaseHas('auditorias', ['acao' => 'conta.credencial_entregue', 'entidade_id' => (string) $usuario->id]);
+        $this->assertStringNotContainsString('lia@example.invalid', (string) json_encode(Auditoria::query()->whereIn('acao', ['conta.criada', 'conta.credencial_entregue'])->get()->toArray()));
         $senha = null;
         Mail::assertSent(CredencialInicialMail::class, function (CredencialInicialMail $mail) use (&$senha): bool {
             $senha = $mail->senhaInicial;

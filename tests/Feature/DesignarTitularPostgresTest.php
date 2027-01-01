@@ -152,6 +152,14 @@ class DesignarTitularPostgresTest extends TestCase
                 $this->addToAssertionCount(1);
             }
         }
+        $mod = Encargo::query()->where('codigo', 'MOD')->firstOrFail();
+        try {
+            DB::table('encargos')->where('id', $mod->id)->update(['tipo' => 'mesa']);
+            $this->fail('Trigger deveria impedir mudança de tipo do encargo.');
+        } catch (QueryException $e) {
+            $this->assertStringContainsString('D4', $e->getMessage());
+        }
+        $this->assertSame('moderacao', $mod->fresh()->tipo);
     }
 
     public function test_d4_trigger_serializa_transacoes_concorrentes_da_mesma_pessoa(): void

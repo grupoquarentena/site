@@ -11,6 +11,7 @@ use App\Models\Encargo;
 use App\Models\Pessoa;
 use App\Models\Usuario;
 use Illuminate\Mail\Mailable;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -328,5 +329,59 @@ class GerirContaTest extends TestCase
         $this->assertTrue($conta->ativo);
         $this->assertFalse($conta->pendente_ativacao);
         Mail::assertSent(CredencialInicialMail::class, fn (CredencialInicialMail $mail): bool => $mail->email === 'pendente@example.invalid');
+    }
+
+    public function test_conta_pendente_nao_reativa_por_atividade_nem_loga_antes_da_entrega(): void
+    {
+        $gestor = $this->gestor();
+        $pessoa = $this->pessoa('Pessoa Pendente Atividade');
+        $conta = Usuario::query()->create([
+            'pessoa_id' => $pessoa->id,
+            'email' => 'pendente-atividade@example.invalid',
+            'password' => 'uma-senha-segura',
+            'ativo' => false,
+            'pendente_ativacao' => true,
+        ]);
+        $conta->forceFill(['versao_autenticacao' => 1, 'revisao' => 2])->save();
+        $this->actingAs($gestor)->patch('/admin/contas/'.$conta->id.'/atividade', [
+            'ativo' => '1', 'revisao' => 2, 'motivo' => null,
+        ])->assertSessionHasErrors('revisao');
+        $this->assertFalse($conta->fresh()->ativo);
+        $this->assertTrue($conta->fresh()->pendente_ativacao);
+
+        // Defesa em profundidade: mesmo forçando ativo=true, login e middleware recusam pendente.
+        $conta->forceFill(['ativo' => true])->save();
+        Auth::logout();
+        $this->flushSession();
+        $this->post('/entrar', ['email' => $conta->email, 'password' => 'uma-senha-segura'])
+            ->assertSessionHasErrors('email');
+        $this->assertGuest();
+    }
+
+    public function test_credencial_supersedida_nao_ativa_conta(): void
+    {
+        $gestor = $this->gestor();
+        $alvo = $this->pessoa('Pessoa Credencial Disputada');
+        $this->app->instance(EnviarEmail::class, new class extends EnviarEmail
+        {
+            public function enviar(string $destinatario, Mailable $mensagem): void
+            {
+                $conta = Usuario::query()->where('email', $destinatario)->firstOrFail();
+                $conta->forceFill([
+                    'password' => 'outra-senha-que-nao-foi-enviada',
+                    'revisao' => (int) $conta->revisao + 1,
+                ])->save();
+            }
+        });
+
+        $this->actingAs($gestor)->post('/admin/contas', [
+            'pessoa_id' => $alvo->id,
+            'email' => 'disputada@example.invalid',
+        ])->assertRedirect()->assertSessionHas('aviso');
+
+        $conta = Usuario::query()->where('pessoa_id', $alvo->id)->firstOrFail();
+        $this->assertFalse($conta->ativo);
+        $this->assertTrue($conta->pendente_ativacao);
+        $this->assertSame(2, (int) $conta->revisao);
     }
 }
