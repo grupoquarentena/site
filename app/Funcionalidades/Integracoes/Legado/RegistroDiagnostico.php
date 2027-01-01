@@ -500,6 +500,10 @@ class RegistroDiagnostico
                 if ($statAntes !== null && ($statAntes['dev'] !== $statFp['dev'] || $statAntes['ino'] !== $statFp['ino'])) {
                     throw new DiagnosticoLegadoException('Registro de auditoria alterado durante a abertura.', 'CAMINHO_INSEGURO');
                 }
+                $statDepois = @lstat($alvo);
+                if ($statDepois === false || is_link($alvo) || $statDepois['dev'] !== $statFp['dev'] || $statDepois['ino'] !== $statFp['ino']) {
+                    throw new DiagnosticoLegadoException('Registro de auditoria redirecionado durante a abertura.', 'CAMINHO_INSEGURO');
+                }
                 if (($statFp['mode'] & 0077) !== 0) {
                     throw new DiagnosticoLegadoException('Registro de auditoria com permissões excessivas.', 'CAMINHO_INSEGURO');
                 }
@@ -549,6 +553,11 @@ class RegistroDiagnostico
             || ($statAntes !== null && ($statAntes['dev'] !== $statFp['dev'] || $statAntes['ino'] !== $statFp['ino']))) {
             fclose($fp);
             throw new DiagnosticoLegadoException('Trava de custódia insegura.', 'CAMINHO_INSEGURO');
+        }
+        $statDepois = @lstat($caminho);
+        if ($statDepois === false || is_link($caminho) || $statDepois['dev'] !== $statFp['dev'] || $statDepois['ino'] !== $statFp['ino']) {
+            fclose($fp);
+            throw new DiagnosticoLegadoException('Trava de custódia redirecionada durante a abertura.', 'CAMINHO_INSEGURO');
         }
         if (($statFp['mode'] & 0077) !== 0) {
             fclose($fp);
