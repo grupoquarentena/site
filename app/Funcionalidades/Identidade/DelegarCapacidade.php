@@ -18,6 +18,7 @@ class DelegarCapacidade
     public function __construct(
         private readonly RegistrarAuditoria $auditoria,
         private readonly Capacidades $capacidades,
+        private readonly CatalogoPermissoes $catalogo,
     ) {}
 
     /** @return Collection<int, PermissaoUsuario> */
@@ -38,6 +39,7 @@ class DelegarCapacidade
     /** @return list<string> */
     public function capacidadesPermitidas(): array
     {
+        $this->catalogo->garantir();
         $permitidas = config('identidade.delegacoes_permitidas_d6', []);
         if (! is_array($permitidas) || ! $this->habilitada()) {
             return [];
@@ -51,6 +53,8 @@ class DelegarCapacidade
     /** @return Collection<int, Permissao> */
     public function permissoesDisponiveis(): Collection
     {
+        $this->catalogo->garantir();
+
         return Permissao::query()->whereIn('chave', $this->capacidadesPermitidas())->orderBy('id')->get();
     }
 

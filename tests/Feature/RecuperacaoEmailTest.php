@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Funcionalidades\Comunicacao\EnviarEmail;
+use App\Funcionalidades\Identidade\InvalidarAutenticacao;
 use App\Mail\RecuperacaoSenhaMail;
 use App\Models\Auditoria;
 use App\Models\Pessoa;
@@ -228,5 +229,24 @@ class RecuperacaoEmailTest extends TestCase
             'password_confirmation' => 'nova-senha-bem-forte',
         ])->assertStatus(503);
         $this->assertSame(0, DB::table('password_reset_tokens')->count());
+    }
+
+    public function test_desativacao_revoga_tokens_de_recuperacao_na_mesma_transacao(): void
+    {
+        $conta = $this->conta('revoga@example.invalid');
+        $this->post('/recuperar-senha', ['email' => 'revoga@example.invalid'])->assertRedirect();
+        [$token, $email] = $this->capturarLink();
+        $this->assertSame(1, DB::table('password_reset_tokens')->where('email', $email)->count());
+
+        app(InvalidarAutenticacao::class)->invalidarDaPessoa((int) $conta->pessoa_id);
+        $this->assertSame(0, DB::table('password_reset_tokens')->where('email', $email)->count());
+
+        $this->post('/redefinir-senha', [
+            'email' => $email,
+            'token' => $token,
+            'password' => 'nova-senha-bem-forte',
+            'password_confirmation' => 'nova-senha-bem-forte',
+        ])->assertSessionHasErrors('password');
+        $this->assertTrue(Hash::check('uma-senha-segura', $conta->fresh()->password));
     }
 }

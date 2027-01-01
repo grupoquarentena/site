@@ -3,6 +3,7 @@
 namespace App\Funcionalidades\Identidade;
 
 use App\Models\Usuario;
+use Illuminate\Support\Facades\DB;
 
 class InvalidarAutenticacao
 {
@@ -15,6 +16,16 @@ class InvalidarAutenticacao
                 'versao_autenticacao' => (int) $usuario->versao_autenticacao + 1,
                 'remember_token' => null,
             ]);
+        }
+        $emails = $usuarios->pluck('email')
+            ->map(fn (mixed $email): string => mb_strtolower(trim((string) $email)))
+            ->filter(fn (string $email): bool => $email !== '')
+            ->unique()
+            ->values()
+            ->all();
+        if ($emails !== []) {
+            // Revoga links de recuperação emitidos antes da desativação/inativação na mesma transação.
+            DB::table('password_reset_tokens')->whereIn('email', $emails)->delete();
         }
     }
 

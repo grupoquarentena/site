@@ -132,14 +132,7 @@ return new class extends Migration
             DB::statement('DROP TRIGGER IF EXISTS designacoes_mesa_insert');
             DB::statement('DROP TRIGGER IF EXISTS designacoes_mesa_update');
         }
-        // Reverte apenas as capacidades introduzidas por esta migration que ainda não têm vínculos.
-        $chaves = ['gestao_configuracao', 'gestao_agenda', 'gestao_escala', 'gestao_recepcao', 'gestao_atendimento'];
-        DB::table('permissoes')
-            ->whereIn('chave', $chaves)
-            ->whereNotExists(function ($q): void {
-                $q->select(DB::raw(1))->from('permissoes_usuario')->whereColumn('permissoes_usuario.permissao_id', 'permissoes.id');
-            })
-            ->delete();
+        // Catálogo de permissões é dado de referência idempotente e é preservado no rollback.
         Schema::table('password_reset_tokens', function (Blueprint $table): void {
             $table->dropColumn(['tentativas', 'expira_em', 'usado_em']);
         });
