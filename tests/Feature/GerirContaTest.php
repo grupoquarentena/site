@@ -2,14 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Funcionalidades\Comunicacao\EnviarEmail;
 use App\Funcionalidades\Identidade\Capacidades;
+use App\Mail\CredencialInicialMail;
 use App\Models\Auditoria;
 use App\Models\DesignacaoServico;
 use App\Models\Encargo;
 use App\Models\Pessoa;
 use App\Models\Usuario;
+use Illuminate\Mail\Mailable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -18,6 +22,7 @@ class GerirContaTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Mail::fake();
         config(['identidade.contas_habilitadas' => true]);
     }
 
@@ -86,19 +91,29 @@ class GerirContaTest extends TestCase
         $this->actingAs($gestor)->post('/admin/contas', [
             'pessoa_id' => $alvo->id,
             'email' => 'Pessoa.SemConta@Example.Invalid',
-            'password' => 'uma-senha-inicial-boa',
-            'password_confirmation' => 'uma-senha-inicial-boa',
         ])->assertRedirect();
 
         $conta = Usuario::query()->where('pessoa_id', $alvo->id)->firstOrFail();
         $this->assertTrue($conta->ativo);
+        $this->assertFalse($conta->pendente_ativacao);
         $this->assertSame('pessoa.semconta@example.invalid', $conta->email);
-        $this->assertTrue(Hash::check('uma-senha-inicial-boa', $conta->password));
         $this->assertSame(1, $conta->versao_autenticacao);
+
+        $senhaEnviada = null;
+        Mail::assertSent(CredencialInicialMail::class, function (CredencialInicialMail $mail) use (&$senhaEnviada): bool {
+            $senhaEnviada = $mail->senhaInicial;
+
+            return $mail->email === 'pessoa.semconta@example.invalid';
+        });
+        $this->assertIsString($senhaEnviada);
+        $this->assertGreaterThanOrEqual(12, mb_strlen($senhaEnviada));
+        $this->assertLessThanOrEqual(72, strlen($senhaEnviada));
+        $this->assertTrue(Hash::check($senhaEnviada, $conta->password));
+        $this->assertStringContainsString($senhaEnviada, (new CredencialInicialMail('Pessoa Sem Conta', 'pessoa.semconta@example.invalid', $senhaEnviada))->render());
 
         $auditoria = Auditoria::query()->where('acao', 'conta.criada')->firstOrFail();
         $json = (string) json_encode($auditoria->toArray());
-        $this->assertStringNotContainsString('uma-senha-inicial-boa', $json);
+        $this->assertStringNotContainsString($senhaEnviada, $json);
         $this->assertStringNotContainsString('pessoa.semconta@example.invalid', $json);
         $this->assertStringNotContainsString('$2y$', $json);
 
@@ -116,8 +131,6 @@ class GerirContaTest extends TestCase
         $this->actingAs($gestor)->post('/admin/contas', [
             'pessoa_id' => $comConta->id,
             'email' => 'novo@example.invalid',
-            'password' => 'uma-senha-inicial-boa',
-            'password_confirmation' => 'uma-senha-inicial-boa',
         ])->assertSessionHasErrors('email');
         $this->assertSame(1, Usuario::query()->where('pessoa_id', $comConta->id)->count());
         $this->assertSame('ocupado@example.invalid', $existente->fresh()->email);
@@ -126,14 +139,12 @@ class GerirContaTest extends TestCase
         $this->actingAs($gestor)->post('/admin/contas', [
             'pessoa_id' => $semConta->id,
             'email' => 'OCUPADO@example.invalid',
-            'password' => 'uma-senha-inicial-boa',
-            'password_confirmation' => 'uma-senha-inicial-boa',
         ])->assertSessionHasErrors('email');
         $this->assertSame(0, Usuario::query()->where('pessoa_id', $semConta->id)->count());
         $this->assertSame(2, Usuario::query()->count());
     }
 
-    public function test_validacoes_de_senha_e_mail_e_payload_adulterado(): void
+    public function test_validacoes_de_email_senha_proibida_e_payload_adulterado(): void
     {
         $gestor = $this->gestor();
         $alvo = $this->pessoa('Pessoa Validacao');
@@ -141,23 +152,19 @@ class GerirContaTest extends TestCase
         $this->actingAs($gestor)->post('/admin/contas', [
             'pessoa_id' => $alvo->id,
             'email' => 'invalido',
-            'password' => 'curta',
-            'password_confirmation' => 'curta',
-        ])->assertSessionHasErrors(['email', 'password']);
-
-        $this->actingAs($gestor)->post('/admin/contas', [
-            'pessoa_id' => $alvo->id,
-            'email' => 'valida@example.invalid',
-            'password' => str_repeat('a', 73),
-            'password_confirmation' => str_repeat('a', 73),
-        ])->assertSessionHasErrors('password');
-        $this->assertSame(0, Usuario::query()->where('pessoa_id', $alvo->id)->count());
+        ])->assertSessionHasErrors('email');
 
         $this->actingAs($gestor)->post('/admin/contas', [
             'pessoa_id' => $alvo->id,
             'email' => 'valida@example.invalid',
             'password' => 'uma-senha-inicial-boa',
             'password_confirmation' => 'uma-senha-inicial-boa',
+        ])->assertSessionHasErrors(['password', 'password_confirmation']);
+        $this->assertSame(0, Usuario::query()->where('pessoa_id', $alvo->id)->count());
+
+        $this->actingAs($gestor)->post('/admin/contas', [
+            'pessoa_id' => $alvo->id,
+            'email' => 'valida@example.invalid',
             'papel' => 'CG',
         ])->assertSessionHasErrors('papel');
         $this->assertSame(0, Usuario::query()->where('pessoa_id', $alvo->id)->count());
@@ -165,8 +172,6 @@ class GerirContaTest extends TestCase
         $this->actingAs($gestor)->post('/admin/contas', [
             'pessoa_id' => $alvo->id,
             'email' => 'valida@example.invalid',
-            'password' => 'uma-senha-inicial-boa',
-            'password_confirmation' => 'uma-senha-inicial-boa',
         ])->assertRedirect();
         $this->assertSame(1, Usuario::query()->where('pessoa_id', $alvo->id)->count());
     }
@@ -259,13 +264,11 @@ class GerirContaTest extends TestCase
         $alvo = $this->pessoa('Pessoa D3');
 
         $this->actingAs($gestor)->get('/admin/contas?q='.urlencode('Pessoa D3'))
-            ->assertOk()->assertSee('D3 pendente')->assertDontSee('Criar conta para esta pessoa');
+            ->assertOk()->assertSee('Criação de conta desabilitada por configuração operacional')->assertDontSee('Criar conta para esta pessoa');
 
         $this->actingAs($gestor)->post('/admin/contas', [
             'pessoa_id' => $alvo->id,
             'email' => 'd3@example.invalid',
-            'password' => 'uma-senha-inicial-boa',
-            'password_confirmation' => 'uma-senha-inicial-boa',
         ])->assertStatus(503);
         $this->assertSame(0, Usuario::query()->where('pessoa_id', $alvo->id)->count());
     }
@@ -294,5 +297,36 @@ class GerirContaTest extends TestCase
         $this->post('/entrar', ['email' => 'bloqueada@example.invalid', 'password' => 'uma-senha-segura'])
             ->assertSessionHasErrors('email');
         $this->assertGuest();
+    }
+
+    public function test_falha_de_email_deixa_conta_pendente_e_reenvio_ativa(): void
+    {
+        $gestor = $this->gestor();
+        $alvo = $this->pessoa('Pessoa Pendente');
+        $this->app->instance(EnviarEmail::class, new class extends EnviarEmail
+        {
+            public function enviar(string $destinatario, Mailable $mensagem): void
+            {
+                throw new \RuntimeException('smtp indisponível');
+            }
+        });
+
+        $this->actingAs($gestor)->post('/admin/contas', [
+            'pessoa_id' => $alvo->id,
+            'email' => 'pendente@example.invalid',
+        ])->assertRedirect()->assertSessionHas('aviso');
+
+        $conta = Usuario::query()->where('pessoa_id', $alvo->id)->firstOrFail();
+        $this->assertFalse($conta->ativo);
+        $this->assertTrue($conta->pendente_ativacao);
+        $this->assertDatabaseHas('auditorias', ['acao' => 'conta.email.falhou']);
+
+        $this->app->forgetInstance(EnviarEmail::class);
+        $this->actingAs($gestor)->post('/admin/contas/'.$conta->id.'/reenviar')->assertRedirect();
+
+        $conta->refresh();
+        $this->assertTrue($conta->ativo);
+        $this->assertFalse($conta->pendente_ativacao);
+        Mail::assertSent(CredencialInicialMail::class, fn (CredencialInicialMail $mail): bool => $mail->email === 'pendente@example.invalid');
     }
 }

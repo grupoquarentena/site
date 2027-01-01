@@ -91,7 +91,7 @@ Matriz principal — RF-ACESSO-001 AC-01/05/06 · RF-ACESSO-002 AC-05 · RF-ACES
 
 ## Spec Change Log
 
-- 01/01/2027 — Hotfix BMAD (Issue #90): D3 (01/01/2027): cadastro com e-mail obrigatório, senha inicial aleatória e envio por SMTP Gmail; entrega por e-mail e capacidade compartilhada de e-mail; ajuste de implementação pendente.
+- 01/01/2027 — Hotfix BMAD (Issue #90/#92): D3 (01/01/2027): cadastro com e-mail obrigatório, senha inicial aleatória e envio por SMTP Gmail; entrega por e-mail e capacidade compartilhada de e-mail; Hotfix #92 implementou conta pendente/reenvio.
 
 - Decisão D3 (01/01/2027): o fluxo positivo exige ajuste para entrega por SMTP Gmail; enquanto o ajuste/homologação não ocorrer, permanece **indisponível por padrão** (`identidade.contas_habilitadas` = env `QUARENTENA_CONTAS_HABILITADAS`, default false), com aviso na tela e 503 no POST/serviço.
 

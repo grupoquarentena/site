@@ -346,7 +346,7 @@ class ManterPessoaTest extends TestCase
         $this->artisan('usuario:criar', [
             'email' => 'tardio@example.invalid',
             '--nome' => 'Conta Tardia',
-        ])->expectsQuestion('Senha de acesso (mínimo 12 caracteres)', 'uma-senha-exemplo')
+        ])
             ->assertExitCode(1);
 
         $this->assertDatabaseMissing('usuarios', ['email' => 'tardio@example.invalid']);

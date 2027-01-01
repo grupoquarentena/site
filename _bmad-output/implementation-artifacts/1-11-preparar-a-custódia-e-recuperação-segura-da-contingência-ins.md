@@ -100,7 +100,7 @@ Matriz principal — RF-ACESSO-006 AC-01–06 · RF-ACESSO-007 AC-03/04 · RF-AU
 
 ## Spec Change Log
 
-- 01/01/2027 — Hotfix BMAD (Issue #90): D7 (01/01/2027): CG/SG responsáveis pela Mesa; recuperação por e-mail; TTL/limites/revogação/rotação/recuperação/expiração devem ser configurados e testados antes da habilitação operacional (pendente); CLI/elevação permanecem desabilitadas por padrão até homologação.
+- 01/01/2027 — Hotfix BMAD (Issue #90/#92): D7 (01/01/2027): Hotfix #92 implementou recuperação pública por e-mail com TTL/limites/rotação/expiração; custódia/elevação permanecem desabilitadas por padrão até homologação.
 
 - Decisão D7 (01/01/2027): com flag/política/prova/homologação ausentes, a custódia fica **desabilitada** e `prontidao` indica a pendência. O caminho positivo foi provado com material sintético e política simulada em configuração; nenhum segredo real é gerado ou armazenado; configuração e testes operacionais de TTL/limites/rotação/recuperação/expiração ficam pendentes.
 - A CLI atende à exigência de procedimento controlado (sem nova rota/view) e não concede poder root — elevação fica para a Story 1.12.

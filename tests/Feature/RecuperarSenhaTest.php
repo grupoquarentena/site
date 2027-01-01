@@ -184,7 +184,7 @@ class RecuperarSenhaTest extends TestCase
         $alvo = $this->conta($this->pessoa('Pessoa D3 Rec'), 'd3-rec@example.invalid');
 
         $this->actingAs($gestor)->get('/admin/recuperacao/'.$alvo->id)
-            ->assertOk()->assertSee('D3 pendente')->assertDontSee('Redefinir senha e invalidar sessões');
+            ->assertOk()->assertSee('Recuperação administrativa desabilitada por configuração operacional')->assertDontSee('Redefinir senha e invalidar sessões');
 
         $this->actingAs($gestor)->post('/admin/recuperacao/'.$alvo->id, $this->payload($alvo))->assertStatus(503);
         $this->assertTrue(Hash::check('uma-senha-segura', $alvo->fresh()->password));

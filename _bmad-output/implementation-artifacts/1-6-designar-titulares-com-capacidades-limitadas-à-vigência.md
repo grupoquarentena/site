@@ -103,7 +103,7 @@ Matriz principal — RF-ACESSO-005 AC-01/06 · RF-ACESSO-007 AC-02/03 · RF-ACES
 
 ## Spec Change Log
 
-- 01/01/2027 — Hotfix BMAD (Issue #90): D4 (01/01/2027): não acumular dois encargos da Mesa; permitido Mesa+moderação e mais de um dia moderando; delegação via CG/SG; constraints/testes de ajuste pendentes.
+- 01/01/2027 — Hotfix BMAD (Issue #90/#92): D4 (01/01/2027): não acumular dois encargos da Mesa; permitido Mesa+moderação e mais de um dia moderando; delegação via CG/SG; Hotfix #92 implementou serviço + trigger de banco.
 
 - Decisão D4 (01/01/2027): não acumular dois encargos da Mesa; permitido Mesa+moderação e mais de um dia moderando; delegação via CG/SG. O código atual adota a regra conservadora de negar sobreposição ativa no mesmo encargo e exigir substituição explícita sem sobreposição do substituído; constraints/testes precisam ser ajustados à decisão.
 - Vigência representada por limite exclusivo UTC derivado do término civil inclusivo (D2); o período original fica preservado na trilha a cada alteração.

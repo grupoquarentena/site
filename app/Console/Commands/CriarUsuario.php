@@ -2,9 +2,11 @@
 
 namespace App\Console\Commands;
 
+use App\Funcionalidades\Comunicacao\EnviarEmail;
 use App\Funcionalidades\Identidade\InicializarMesa as InicializarMesaServico;
 use App\Funcionalidades\Identidade\ProvisionamentoEncerradoException;
 use App\Funcionalidades\Identidade\RegistrarAuditoria;
+use App\Mail\CredencialInicialMail;
 use App\Models\Inicializacao;
 use App\Models\Pessoa;
 use App\Models\Usuario;
@@ -19,7 +21,7 @@ class CriarUsuario extends Command
 
     protected $description = 'Cria conta humana vinculada a pessoa, sem permissão de encargo automática';
 
-    public function handle(RegistrarAuditoria $auditoria): int
+    public function handle(RegistrarAuditoria $auditoria, EnviarEmail $enviarEmail): int
     {
         $email = mb_strtolower(trim((string) $this->argument('email')));
         $opcaoPessoa = $this->option('pessoa');
@@ -45,21 +47,13 @@ class CriarUsuario extends Command
         }
 
         $nome = $temPessoa ? null : trim((string) ($this->option('nome') ?? $this->ask('Primeiro nome ou apelido da pessoa')));
-        // A senha só é fornecida em prompt oculto, nunca por argumento de linha de comando.
-        $senha = (string) $this->secret('Senha de acesso (mínimo 12 caracteres)');
-        if (strlen($senha) > 72) {
-            $this->error('Senha deve ter no máximo 72 bytes UTF-8 (limite bcrypt).');
-
-            return self::FAILURE;
-        }
-        $dados = ['email' => $email, 'senha' => $senha];
+        $dados = ['email' => $email];
         if (! $temPessoa) {
             $dados['nome'] = $nome;
         }
 
         $validator = Validator::make($dados, [
             'email' => ['required', 'email', 'max:254', 'unique:usuarios,email'],
-            'senha' => ['required', 'string', 'min:12'],
             'nome' => [$temPessoa ? 'nullable' : 'required', 'string', 'min:2', 'max:150'],
         ]);
         if ($validator->fails()) {
@@ -67,9 +61,10 @@ class CriarUsuario extends Command
 
             return self::FAILURE;
         }
+        $senhaInicial = Str::password(24, true, true, false, false);
 
         try {
-            DB::transaction(function () use ($email, $senha, $nome, $pessoaId): void {
+            $usuario = DB::transaction(function () use ($email, $senhaInicial, $nome, $pessoaId): Usuario {
                 // Mesma serialização global do procedimento inaugural: após o consumo, o provisionamento fecha.
                 if (DB::getDriverName() === 'pgsql') {
                     DB::select('select pg_advisory_xact_lock(?)', [InicializarMesaServico::LOCK_KEY]);
@@ -88,12 +83,16 @@ class CriarUsuario extends Command
                     $pessoa = Pessoa::query()->create(['nome_exibicao' => $nome, 'ativo' => true]);
                 }
 
-                Usuario::query()->create([
+                $usuario = Usuario::query()->create([
                     'pessoa_id' => $pessoa->id,
                     'email' => $email,
-                    'password' => $senha,
-                    'ativo' => true,
+                    'password' => $senhaInicial,
+                    'ativo' => false,
+                    'pendente_ativacao' => true,
                 ]);
+                $usuario->forceFill(['versao_autenticacao' => 1, 'revisao' => 1])->save();
+
+                return $usuario->load('pessoa');
             });
         } catch (ProvisionamentoEncerradoException $e) {
             try {
@@ -112,7 +111,40 @@ class CriarUsuario extends Command
 
             return self::FAILURE;
         }
-        $this->info('Conta pessoal criada, sem permissão institucional automática.');
+
+        try {
+            $enviarEmail->enviar(
+                (string) $usuario->getAttribute('email'),
+                new CredencialInicialMail(
+                    (string) ($usuario->pessoa()->value('nome_exibicao') ?? ''),
+                    (string) $usuario->getAttribute('email'),
+                    $senhaInicial,
+                ),
+            );
+        } catch (\Throwable $e) {
+            $this->error('Conta criada pendente de ativação: falha ao enviar a credencial por e-mail (SMTP).');
+            $auditoria->registrar([
+                'usuario_id' => null,
+                'ator_tipo' => 'sistema',
+                'correlacao_id' => (string) Str::uuid(),
+                'origem' => 'console',
+                'modulo' => 'identidade',
+                'acao' => 'conta.email.falhou',
+                'entidade' => 'usuarios',
+                'entidade_id' => (string) $usuario->getKey(),
+                'depois' => ['erro' => $e::class],
+            ]);
+
+            return self::FAILURE;
+        }
+
+        DB::transaction(function () use ($usuario): void {
+            $atual = Usuario::query()->lockForUpdate()->find($usuario->getKey());
+            if ($atual instanceof Usuario && $atual->pendente_ativacao) {
+                $atual->forceFill(['ativo' => true, 'pendente_ativacao' => false])->save();
+            }
+        });
+        $this->info('Conta pessoal criada; senha inicial aleatória enviada por e-mail, sem permissão institucional automática.');
 
         return self::SUCCESS;
     }

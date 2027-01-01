@@ -2,13 +2,21 @@
 
 namespace Tests\Feature;
 
+use App\Mail\CredencialInicialMail;
 use App\Models\Pessoa;
 use App\Models\Usuario;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class CriarUsuarioTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Mail::fake();
+    }
+
     public function test_rejeita_id_zero_sem_criar_pessoa(): void
     {
         $this->artisan('usuario:criar', [
@@ -32,13 +40,21 @@ class CriarUsuarioTest extends TestCase
     {
         $this->artisan('usuario:criar', [
             'email' => '  Lia@Example.invalid  ', '--nome' => 'Lia',
-        ])->expectsQuestion('Senha de acesso (mínimo 12 caracteres)', 'senha-exemplo-segura')->assertSuccessful();
+        ])->assertSuccessful();
 
         $usuario = Usuario::query()->firstOrFail();
+        $this->assertTrue($usuario->ativo);
+        $this->assertFalse($usuario->pendente_ativacao);
         $this->assertSame('lia@example.invalid', $usuario->email);
         $this->assertSame('Lia', $usuario->pessoa->nome_exibicao);
-        $this->assertNotSame('senha-exemplo-segura', $usuario->getRawOriginal('password'));
-        $this->assertTrue(Hash::check('senha-exemplo-segura', $usuario->getRawOriginal('password')));
+        $senha = null;
+        Mail::assertSent(CredencialInicialMail::class, function (CredencialInicialMail $mail) use (&$senha): bool {
+            $senha = $mail->senhaInicial;
+
+            return $mail->email === 'lia@example.invalid';
+        });
+        $this->assertIsString($senha);
+        $this->assertTrue(Hash::check($senha, $usuario->getRawOriginal('password')));
     }
 
     public function test_vincula_pessoa_existente_sem_criar_outra(): void
@@ -46,7 +62,7 @@ class CriarUsuarioTest extends TestCase
         $pessoa = Pessoa::query()->create(['nome_exibicao' => 'Pessoa existente']);
         $this->artisan('usuario:criar', [
             'email' => 'pessoa@example.invalid', '--pessoa' => (string) $pessoa->id,
-        ])->expectsQuestion('Senha de acesso (mínimo 12 caracteres)', 'senha-exemplo-segura')->assertSuccessful();
+        ])->assertSuccessful();
 
         $this->assertDatabaseCount('pessoas', 1);
         $this->assertDatabaseHas('usuarios', ['pessoa_id' => $pessoa->id]);
@@ -62,22 +78,19 @@ class CriarUsuarioTest extends TestCase
         $this->assertDatabaseCount('usuarios', 0);
     }
 
-    public function test_rejeita_senha_curta_sem_criar_registros(): void
+    public function test_senha_inicial_gerada_cumpre_politica_e_nao_aparece_em_trilha(): void
     {
-        $this->artisan('usuario:criar', ['email' => 'curta@example.invalid', '--nome' => 'Pessoa sintética'])
-            ->expectsQuestion('Senha de acesso (mínimo 12 caracteres)', 'curta')->assertFailed();
-        $this->assertDatabaseCount('pessoas', 0);
-        $this->assertDatabaseCount('usuarios', 0);
-    }
+        $this->artisan('usuario:criar', ['email' => 'gerada@example.invalid', '--nome' => 'Pessoa sintética'])->assertSuccessful();
+        $senha = null;
+        Mail::assertSent(CredencialInicialMail::class, function (CredencialInicialMail $mail) use (&$senha): bool {
+            $senha = $mail->senhaInicial;
 
-    public function test_rejeita_senha_acima_do_limite_bcrypt_em_bytes(): void
-    {
-        foreach ([str_repeat('a', 73), str_repeat('á', 37)] as $senha) {
-            $this->artisan('usuario:criar', ['email' => 'longa@example.invalid', '--nome' => 'Pessoa sintética'])
-                ->expectsQuestion('Senha de acesso (mínimo 12 caracteres)', $senha)->assertFailed();
-        }
-        $this->assertDatabaseCount('pessoas', 0);
-        $this->assertDatabaseCount('usuarios', 0);
+            return true;
+        });
+        $this->assertIsString($senha);
+        $this->assertGreaterThanOrEqual(12, mb_strlen($senha));
+        $this->assertLessThanOrEqual(72, strlen($senha));
+        $this->assertDatabaseHas('usuarios', ['email' => 'gerada@example.invalid', 'ativo' => true, 'pendente_ativacao' => false]);
     }
 
     public function test_rejeita_pessoa_ja_vinculada(): void
@@ -94,7 +107,7 @@ class CriarUsuarioTest extends TestCase
         $pessoa = Pessoa::query()->create(['nome_exibicao' => 'Pessoa sintética']);
         Usuario::query()->create(['pessoa_id' => $pessoa->id, 'email' => 'existente@example.invalid', 'password' => 'senha-exemplo-segura']);
         $this->artisan('usuario:criar', ['email' => 'EXISTENTE@example.invalid', '--nome' => 'Outra pessoa'])
-            ->expectsQuestion('Senha de acesso (mínimo 12 caracteres)', 'senha-exemplo-segura')->assertFailed();
+            ->assertFailed();
         $this->assertDatabaseCount('pessoas', 1);
         $this->assertDatabaseCount('usuarios', 1);
     }

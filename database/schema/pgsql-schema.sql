@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict wAleZ70fcfk2yoZKwmHMa6DZjgxTnKI1zUC2R2fs1bxd9TQlTY4aqVhKkXAcZBB
+\restrict GB28lRI2hRjBI6P8dNCzwNc55cdruvJOoFc8pGnVvcPNzrOLTR2zcQIg7OWKChO
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -45,6 +45,39 @@ BEGIN
     END IF;
     IF NOT EXISTS (SELECT 1 FROM designacoes_servico d WHERE d.id = NEW.designacao_servico_id AND d.pessoa_id = NEW.pessoa_id) THEN
         RAISE EXCEPTION 'escalas_reuniao: designacao_servico_id não pertence à pessoa';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+
+--
+-- Name: quarentena_bloqueia_acumulo_mesa(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.quarentena_bloqueia_acumulo_mesa() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE v_tipo varchar;
+BEGIN
+    IF NEW.status <> 'ativo' THEN
+        RETURN NEW;
+    END IF;
+    SELECT tipo INTO v_tipo FROM encargos WHERE id = NEW.encargo_id;
+    IF v_tipo IS DISTINCT FROM 'mesa' THEN
+        RETURN NEW;
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM designacoes_servico d
+        JOIN encargos e ON e.id = d.encargo_id
+        WHERE d.pessoa_id = NEW.pessoa_id
+          AND d.status = 'ativo'
+          AND e.tipo = 'mesa'
+          AND d.id <> COALESCE(NEW.id, -1)
+          AND d.inicio < NEW.termino
+          AND d.termino > NEW.inicio
+    ) THEN
+        RAISE EXCEPTION 'D4: pessoa não pode acumular dois encargos da Mesa no mesmo período' USING ERRCODE = '23514';
     END IF;
     RETURN NEW;
 END;
@@ -696,7 +729,10 @@ ALTER SEQUENCE public.ocorrencias_reuniao_id_seq OWNED BY public.ocorrencias_reu
 CREATE TABLE public.password_reset_tokens (
     email character varying(254) NOT NULL,
     token character varying(255) NOT NULL,
-    created_at timestamp(0) with time zone
+    created_at timestamp(0) with time zone,
+    tentativas smallint DEFAULT '0'::smallint NOT NULL,
+    expira_em timestamp(0) with time zone,
+    usado_em timestamp(0) with time zone
 );
 
 
@@ -1150,6 +1186,7 @@ CREATE TABLE public.usuarios (
     updated_at timestamp(0) with time zone,
     versao_autenticacao bigint DEFAULT '1'::bigint NOT NULL,
     revisao bigint DEFAULT '1'::bigint NOT NULL,
+    pendente_ativacao boolean DEFAULT false NOT NULL,
     CONSTRAINT usuarios_revisao_check CHECK ((revisao >= 1)),
     CONSTRAINT usuarios_versao_autenticacao_check CHECK ((versao_autenticacao >= 1))
 );
@@ -1911,6 +1948,13 @@ CREATE TRIGGER auditorias_sem_update_delete BEFORE DELETE OR UPDATE ON public.au
 
 
 --
+-- Name: designacoes_servico designacoes_sem_acumulo_mesa; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER designacoes_sem_acumulo_mesa BEFORE INSERT OR UPDATE ON public.designacoes_servico FOR EACH ROW EXECUTE FUNCTION public.quarentena_bloqueia_acumulo_mesa();
+
+
+--
 -- Name: escalas_reuniao escalas_reuniao_integridade_trigger; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -2255,13 +2299,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict wAleZ70fcfk2yoZKwmHMa6DZjgxTnKI1zUC2R2fs1bxd9TQlTY4aqVhKkXAcZBB
+\unrestrict GB28lRI2hRjBI6P8dNCzwNc55cdruvJOoFc8pGnVvcPNzrOLTR2zcQIg7OWKChO
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict MCBnTotfKp3YulimBKmZcemIpXmosckzWpkaANLg4MFcU7UFFxr6xo1mkTZFCC4
+\restrict ZbxNAZfIT3p9bSyWstOweIIvOxDfmJmEfXmG2FzNaTJioH6zRVIEoCM9WLqkUP9
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -2309,6 +2353,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 24	2026_12_31_000021_reforcar_intencoes_outbox	22
 25	2026_12_31_000022_triagem	23
 26	2026_12_31_000023_evidencia_resposta	24
+27	2027_01_01_000024_implementar_d3_d7	25
 \.
 
 
@@ -2316,11 +2361,11 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 26, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 27, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict MCBnTotfKp3YulimBKmZcemIpXmosckzWpkaANLg4MFcU7UFFxr6xo1mkTZFCC4
+\unrestrict ZbxNAZfIT3p9bSyWstOweIIvOxDfmJmEfXmG2FzNaTJioH6zRVIEoCM9WLqkUP9

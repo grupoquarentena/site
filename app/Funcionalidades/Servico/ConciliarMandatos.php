@@ -58,7 +58,7 @@ class ConciliarMandatos
         string $motivo,
         Usuario $ator,
     ): ConfirmacaoServico {
-        $confirmadorRef = trim($confirmadorRef);
+        $confirmadorRef = mb_strtoupper(trim($confirmadorRef));
         $referencia = trim($referencia);
         $motivo = trim($motivo);
         if ($motivo === '') {
@@ -67,18 +67,14 @@ class ConciliarMandatos
         if ($referencia === '') {
             throw new \InvalidArgumentException('Informe a referência verificável mínima restrita.');
         }
-        if ($confirmadorRef === '') {
-            throw new \InvalidArgumentException('Informe a autoridade confirmadora (D5).');
-        }
-        $permitidos = config('identidade.confirmadores_d5', []);
-        if (! is_array($permitidos) || ! in_array($confirmadorRef, $permitidos, true)) {
-            throw new \InvalidArgumentException('Autoridade confirmadora não homologada (D5); confirmação negada.');
+        if (! in_array($confirmadorRef, ['CG', 'SG'], true)) {
+            throw new \InvalidArgumentException('Autoridade confirmadora inválida (D5): informe CG ou SG.');
         }
 
         return DB::transaction(function () use ($designacaoId, $regraId, $confirmadorRef, $referencia, $motivo, $ator): ConfirmacaoServico {
             $ator = $this->exigirAutoridadeVigente($ator);
-            if ($this->eAutoconfirmacao($ator, $confirmadorRef)) {
-                throw new \InvalidArgumentException('Autoconfirmação negada: a autoridade confirmadora (D5) deve ser distinta do operador registrador.');
+            if (! $this->capacidades->temEncargoVigente((int) $ator->pessoa_id, $confirmadorRef)) {
+                throw new \InvalidArgumentException('O operador não detém a autoridade confirmadora informada (D5): somente CG ou SG vigente pode lançar.');
             }
             $regra = RegraServico::query()->lockForUpdate()->find($regraId);
             if (! $regra instanceof RegraServico || ! $regra->habilitada) {
@@ -365,29 +361,19 @@ class ConciliarMandatos
         ];
     }
 
-    /** Revalida na aplicação: autoridade ainda homologada (D5) e distinta do registrador. */
+    /** Revalida na aplicação: autoridade confirmadora D5 é CG/SG vigente do registrador; sem segundo aprovador distinto. */
     private function autoridadeConfirmadoraValida(ConfirmacaoServico $confirmacao): bool
     {
-        $permitidos = config('identidade.confirmadores_d5', []);
-        if (! is_array($permitidos) || ! in_array((string) $confirmacao->confirmador_ref, $permitidos, true)) {
+        $papel = (string) $confirmacao->confirmador_ref;
+        if (! in_array($papel, ['CG', 'SG'], true)) {
             return false;
         }
         $registrador = Usuario::query()->with('pessoa')->find($confirmacao->registrado_por_usuario_id);
-        if (! $registrador instanceof Usuario) {
+        if (! $registrador instanceof Usuario || ! $registrador->ativo || ! $registrador->pessoa?->ativo) {
             return false;
         }
 
-        return ! $this->eAutoconfirmacao($registrador, (string) $confirmacao->confirmador_ref);
-    }
-
-    private function eAutoconfirmacao(Usuario $ator, string $confirmadorRef): bool
-    {
-        $pessoa = $ator->pessoa;
-        $nome = $pessoa instanceof Pessoa ? trim((string) $pessoa->nome_exibicao) : '';
-
-        return $confirmadorRef === (string) $ator->getKey()
-            || $confirmadorRef === (string) $ator->pessoa_id
-            || ($nome !== '' && mb_strtolower($confirmadorRef) === mb_strtolower($nome));
+        return $this->capacidades->temEncargoVigente((int) $registrador->pessoa_id, $papel);
     }
 
     private function comoUtc(mixed $valor): ?CarbonImmutable

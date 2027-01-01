@@ -99,7 +99,7 @@ Matriz principal — RF-ACESSO-011 AC-01/02/05 · RF-AUDITORIA-007 AC-01/05 · R
 
 ## Spec Change Log
 
-- 01/01/2027 — Hotfix BMAD (Issue #90): D5 (01/01/2027): CG e SG lançam entrega/destituição; conclusão ao fim do termo é automática; referência mínima/trilha mantidas.
+- 01/01/2027 — Hotfix BMAD (Issue #90/#92): D5 (01/01/2027): CG e SG lançam entrega/destituição; conclusão ao fim do termo é automática; Hotfix #92 removeu o gate de destituição.
 
 - Decisão D5 (01/01/2027): CG/SG têm autoridade para lançar entrega/destituição, com fundamento/referência restrita; a conclusão por término é automática na Story 1.8. Habilitação operacional permanece condicionada a homologação/teste, mantendo o gate desligado por padrão até lá.
 - Conclusão temporal independe de D5; `efetivo_em` da conclusão é a fronteira prevista (D2) e `registrado_em` é o momento do registro.

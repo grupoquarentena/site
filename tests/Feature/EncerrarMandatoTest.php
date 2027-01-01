@@ -132,11 +132,11 @@ class EncerrarMandatoTest extends TestCase
         $titular = $this->pessoa('Pessoa Dois Mandatos');
         $conta = $this->conta($titular, 'doismandatos@example.invalid');
         $tr = $this->designacaoAtiva($titular, 'TR');
-        $this->designacaoAtiva($titular, 'CKI');
+        $this->designacaoAtiva($titular, 'MOD');
 
         $capacidades = app(Capacidades::class);
         $this->assertTrue($capacidades->pode($titular->id, 'tesouraria'));
-        $this->assertTrue($capacidades->pode($titular->id, 'kit_ingresso'));
+        $this->assertTrue($capacidades->pode($titular->id, 'moderacao'));
 
         $this->actingAs($gestor)->post('/admin/encerramentos/'.$tr->id, [
             'estado_final' => 'entregue',
@@ -151,7 +151,7 @@ class EncerrarMandatoTest extends TestCase
         $this->assertNotNull($tr->efetivo_em);
         $this->assertNotNull($tr->registrado_em);
         $this->assertFalse($capacidades->pode($titular->id, 'tesouraria'));
-        $this->assertTrue($capacidades->pode($titular->id, 'kit_ingresso'));
+        $this->assertTrue($capacidades->pode($titular->id, 'moderacao'));
 
         // Conta pessoal continua autenticável (fim de mandato não bloqueia login).
         $this->post('/sair');
@@ -160,22 +160,11 @@ class EncerrarMandatoTest extends TestCase
         $this->assertAuthenticatedAs($conta);
     }
 
-    public function test_destituicao_exige_d5_e_fundamento_restrito(): void
+    public function test_destituicao_por_cg_exige_fundamento_restrito(): void
     {
         $gestor = $this->gestor();
         $d = $this->designacaoAtiva($this->pessoa('Titular Destituido'), 'TR');
 
-        config(['identidade.destituicao_habilitada' => false]);
-        $this->actingAs($gestor)->post('/admin/encerramentos/'.$d->id, [
-            'estado_final' => 'destituido',
-            'motivo' => 'Deliberação',
-            'fundamento_ref' => 'ATA-001',
-            'confirmo_ciencia' => '1',
-            'revisao' => 1,
-        ])->assertStatus(503);
-        $this->assertSame('ativo', $d->fresh()->status);
-
-        config(['identidade.destituicao_habilitada' => true]);
         $this->actingAs($gestor)->post('/admin/encerramentos/'.$d->id, [
             'estado_final' => 'destituido',
             'motivo' => 'Deliberação institucional',

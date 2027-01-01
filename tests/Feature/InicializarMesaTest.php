@@ -331,7 +331,6 @@ class InicializarMesaTest extends TestCase
         app(InicializarMesa::class)->executar($this->entrada());
 
         $this->artisan('usuario:criar', ['email' => 'novo@example.invalid', '--nome' => 'Pessoa Nova'])
-            ->expectsQuestion('Senha de acesso (mínimo 12 caracteres)', 'uma-senha-exemplo')
             ->assertExitCode(1);
 
         $pessoaSemConta = Pessoa::query()->create(['nome_exibicao' => 'Pessoa Sem Conta', 'ativo' => true]);
@@ -339,7 +338,6 @@ class InicializarMesaTest extends TestCase
             'email' => 'novo2@example.invalid',
             '--pessoa' => (string) $pessoaSemConta->id,
         ])
-            ->expectsQuestion('Senha de acesso (mínimo 12 caracteres)', 'uma-senha-exemplo')
             ->assertExitCode(1);
 
         $this->assertDatabaseMissing('usuarios', ['email' => 'novo@example.invalid']);

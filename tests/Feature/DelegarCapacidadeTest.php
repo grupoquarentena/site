@@ -13,6 +13,7 @@ use App\Models\PermissaoUsuario;
 use App\Models\Pessoa;
 use App\Models\Usuario;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -105,7 +106,7 @@ class DelegarCapacidadeTest extends TestCase
         $destinatario = $this->conta($this->pessoa('Pessoa Destino'), 'destino-d6@example.invalid');
         config(['identidade.delegacoes_habilitadas' => false, 'identidade.delegacoes_permitidas_d6' => []]);
 
-        $this->actingAs($gestor)->get('/admin/delegacoes')->assertOk()->assertSee('D6 pendente');
+        $this->actingAs($gestor)->get('/admin/delegacoes')->assertOk()->assertSee('Delegação desabilitada por configuração operacional')->assertSee('D6');
         $this->actingAs($gestor)->post('/admin/delegacoes', $this->payload($destinatario))->assertStatus(503);
 
         $this->assertSame(0, PermissaoUsuario::query()->count());
@@ -286,5 +287,18 @@ class DelegarCapacidadeTest extends TestCase
     {
         CarbonImmutable::setTestNow();
         parent::tearDown();
+    }
+
+    public function test_d6_padrao_habilitado_permite_delegacao_de_gestao(): void
+    {
+        DB::table('permissoes')->where('chave', 'gestao_pessoas')->exists() || Permissao::query()->create(['chave' => 'gestao_pessoas', 'descricao' => 'Gestão de pessoas', 'dominio' => 'identidade']);
+        $gestor = $this->gestor();
+        $destinatario = $this->conta($this->pessoa('Pessoa Padrão D6'), 'padrao-d6@example.invalid');
+        $this->assertTrue((bool) config('identidade.delegacoes_habilitadas'));
+        $this->assertContains('gestao_pessoas', config('identidade.delegacoes_permitidas_d6'));
+        $this->actingAs($gestor)->post('/admin/delegacoes', $this->payload($destinatario))->assertRedirect();
+        $delegacao = PermissaoUsuario::query()->firstOrFail();
+        $this->assertNull($delegacao->revogada_em);
+        $this->assertTrue(app(Capacidades::class)->pode($destinatario->pessoa_id, 'gestao_pessoas', null, 'leitura'));
     }
 }

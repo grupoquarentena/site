@@ -333,4 +333,34 @@ class DesignarTitularTest extends TestCase
         $designacao = DesignacaoServico::query()->where('pessoa_id', $historica->id)->firstOrFail();
         $this->actingAs($gestor)->get('/admin/designacoes/'.$designacao->id)->assertOk()->assertSee('Pessoa Sem Conta');
     }
+
+    public function test_d4_nao_acumula_dois_encargos_da_mesa_mas_permite_mesa_com_moderacao_e_varios_dias(): void
+    {
+        $gestor = $this->gestor();
+        $pessoa = $this->pessoa('Pessoa D4');
+
+        $this->actingAs($gestor)->post('/admin/designacoes', $this->payload($pessoa, 'TR', [
+            'inicio' => '2027-01-01',
+            'termino' => '2027-12-31',
+        ]))->assertRedirect();
+
+        $this->actingAs($gestor)->post('/admin/designacoes', $this->payload($pessoa, 'CKI', [
+            'inicio' => '2027-02-01',
+            'termino' => '2027-11-30',
+        ]))->assertSessionHasErrors('inicio');
+        $this->assertSame(1, DesignacaoServico::query()->where('pessoa_id', $pessoa->id)->count());
+
+        $this->actingAs($gestor)->post('/admin/designacoes', $this->payload($pessoa, 'MOD', [
+            'inicio' => '2027-01-01',
+            'termino' => '2027-06-30',
+        ]))->assertRedirect();
+        $this->actingAs($gestor)->post('/admin/designacoes', $this->payload($pessoa, 'MOD', [
+            'inicio' => '2027-07-01',
+            'termino' => '2027-12-31',
+        ]))->assertRedirect();
+
+        $this->assertSame(3, DesignacaoServico::query()->where('pessoa_id', $pessoa->id)->count());
+        $this->assertTrue(app(Capacidades::class)->pode($pessoa->id, 'moderacao', CarbonImmutable::parse('2027-08-01 12:00', 'America/Bahia')));
+        $this->assertTrue(app(Capacidades::class)->pode($pessoa->id, 'tesouraria', CarbonImmutable::parse('2027-08-01 12:00', 'America/Bahia')));
+    }
 }

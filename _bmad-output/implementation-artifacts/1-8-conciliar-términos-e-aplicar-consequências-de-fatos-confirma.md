@@ -99,7 +99,7 @@ Matriz principal — RF-ACESSO-011 AC-01/02 · RF-AUDITORIA-001 AC-01/03–06 ·
 
 ## Spec Change Log
 
-- 01/01/2027 — Hotfix BMAD (Issue #90): D5 (01/01/2027): CG e SG são autoridade para confirmação/lançamento; conclusão temporal automática; habilitação operacional da consequência automática condicionada a teste/homologação.
+- 01/01/2027 — Hotfix BMAD (Issue #90/#92): D5 (01/01/2027): CG e SG são autoridade para confirmação/lançamento sem segundo aprovador distinto; Hotfix #92 implementou revalidação do papel CG/SG.
 
 - Decisão D5 (01/01/2027): CG/SG são a autoridade de confirmação; a lista/default e a regra permanecem desabilitados por padrão até configuração/homologação operacional, exigindo decisão registrada e ciência para habilitar.
 - Worker/scheduler permanecem a homologar no runtime antes de efeitos reais; a solução usa o scheduler Laravel existente, sem Redis nem outbox obrigatório — confirmação sem dispatch é recuperável pelo mecanismo autorizado (AC-05/AC-07).

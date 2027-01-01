@@ -10,7 +10,7 @@ class Usuario extends Authenticatable
 {
     protected $table = 'usuarios';
 
-    protected $fillable = ['pessoa_id', 'email', 'password', 'ativo'];
+    protected $fillable = ['pessoa_id', 'email', 'password', 'ativo', 'pendente_ativacao'];
 
     protected $hidden = ['password', 'remember_token'];
 
@@ -18,6 +18,7 @@ class Usuario extends Authenticatable
     {
         return [
             'ativo' => 'boolean',
+            'pendente_ativacao' => 'boolean',
             'versao_autenticacao' => 'integer',
             'revisao' => 'integer',
             'password' => 'hashed',
