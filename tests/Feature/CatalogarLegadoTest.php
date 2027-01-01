@@ -60,6 +60,7 @@ class CatalogarLegadoTest extends TestCase
             'responsavel_ref' => 'RESP-ROT',
         ]];
         $this->legado->gravarMetadados();
+        $this->legado->assinarAutorizacoes([LegadoSintetico::autorizacao('planilha-servidores')]);
 
         DB::enableQueryLog();
         $this->artisan('legado:catalogar', $this->legado->comando())

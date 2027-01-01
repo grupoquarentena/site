@@ -14,14 +14,16 @@ class LeitorSnapshot
      */
     public function lerArquivo(string $caminhoReal, string $relativo, array $meta, array $limites, string $ref): array
     {
-        $formato = strtolower(trim((string) ($meta['formato'] ?? pathinfo($relativo, PATHINFO_EXTENSION))));
-        $encoding = strtoupper(trim((string) ($meta['encoding'] ?? 'UTF-8')));
+        $formatoDeclarado = $meta['formato'] ?? null;
+        $encodingDeclarado = $meta['encoding'] ?? null;
+        $formato = is_string($formatoDeclarado) ? strtolower(trim($formatoDeclarado)) : '';
+        $encoding = is_string($encodingDeclarado) ? strtoupper(trim($encodingDeclarado)) : '';
         $resultado = [
             'status' => 'erro',
             'snapshot_sha256' => null,
             'bytes' => null,
             'formato' => $formato === '' ? 'desconhecido' : $formato,
-            'encoding' => $encoding,
+            'encoding' => $encoding === '' ? 'desconhecido' : $encoding,
             'dialeto_csv' => null,
             'linhas_lidas' => 0,
             'linhas_analisadas' => 0,
@@ -34,6 +36,12 @@ class LeitorSnapshot
             'truncado' => false,
         ];
 
+        if ($formato === '') {
+            return $this->erro($resultado, 'FORMATO_NAO_DECLARADO', null, $ref);
+        }
+        if ($encoding === '') {
+            return $this->erro($resultado, 'ENCODING_NAO_DECLARADO', null, $ref);
+        }
         if (! is_file($caminhoReal) || is_link($caminhoReal)) {
             return $this->erro($resultado, 'LEITURA_FALHA', null, $ref);
         }
@@ -120,6 +128,7 @@ class LeitorSnapshot
         $maxLinha = (int) ($limites['bytes_linha'] ?? 65536);
         $maxCelula = (int) ($limites['bytes_celula'] ?? 8192);
         $maxLinhas = (int) ($limites['linhas'] ?? 10000);
+        $limiteCedo = false;
 
         $tamanho = strlen($conteudo);
         $i = 0;
@@ -178,6 +187,13 @@ class LeitorSnapshot
                 continue;
             }
 
+            if ($fechado && $c !== $delim && $c !== "\r" && $c !== "\n") {
+                $linhaErro ??= 'CARACTERE_APOS_ASPAS';
+                $campo .= $c;
+                $linhaConteudo = true;
+
+                continue;
+            }
             if ($c === '"') {
                 if ($campo === '' && ! $fechado) {
                     $emAspas = true;
@@ -213,6 +229,10 @@ class LeitorSnapshot
                 }
                 $linhaFisica++;
                 $this->finalizarLinha($rows, $campos, $campo, $emAspas, $fechado, $linhaBytes, $linhaConteudo, $linhaErro, $linhaInicio, $linhaFisica, $maxLinha);
+                if (count($rows) >= $maxLinhas + 2) {
+                    $limiteCedo = true;
+                    break;
+                }
 
                 continue;
             }
@@ -269,7 +289,7 @@ class LeitorSnapshot
         $naoAnalisadas = $headerErro ? count($rows) : 0;
         $lidas = 0;
         $formulas = [];
-        $limiteExcedido = false;
+        $limiteExcedido = $limiteCedo;
         if ($headerErro) {
             $erros[] = ['codigo' => 'CABECALHO_INVALIDO', 'linha' => $headerRow['linha'] ?? null, 'ref' => $ref];
         }
@@ -339,6 +359,10 @@ class LeitorSnapshot
             $naoAnalisadas = max(0, $lidas - $analisadas);
         }
         $comErro = min($comErro, $naoAnalisadas);
+        if (count($erros) > 100) {
+            $erros = array_slice($erros, 0, 100);
+            $erros[] = ['codigo' => 'ERROS_TRUNCADOS', 'linha' => null, 'ref' => $ref];
+        }
         $resultado['linhas_lidas'] = $lidas;
         $resultado['linhas_analisadas'] = $analisadas;
         $resultado['linhas_com_erro'] = $comErro;
@@ -395,7 +419,7 @@ class LeitorSnapshot
     {
         $profundidade = max(1, (int) ($limites['profundidade_json'] ?? 6));
         try {
-            $dados = json_decode($conteudo, true, $profundidade, JSON_THROW_ON_ERROR);
+            $dados = json_decode($conteudo, false, $profundidade, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             return $this->erro($resultado, 'JSON_INVALIDO', null, $ref);
         }
@@ -409,68 +433,66 @@ class LeitorSnapshot
         $colunas = [];
         $analisadas = 0;
         $comErro = 0;
-        $naoAnalisadas = 0;
         $erros = [];
         $formulas = [];
         $limiteExcedido = false;
         foreach ($dados as $indice => $valor) {
+            if ($indice >= $maxLinhas) {
+                $limiteExcedido = true;
+                break;
+            }
             $linhaNum = $indice + 1;
-            if (! is_array($valor) || array_is_list($valor)) {
+            if (! $valor instanceof \stdClass) {
                 $comErro++;
-                $naoAnalisadas++;
                 $erros[] = ['codigo' => 'LINHA_NAO_OBJETO', 'linha' => $linhaNum, 'ref' => $ref];
 
                 continue;
             }
-            if ($linhaNum > $maxLinhas) {
-                $limiteExcedido = true;
-                $naoAnalisadas++;
-
-                continue;
-            }
+            $campos = get_object_vars($valor);
             $codificado = json_encode($valor, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             if ($codificado === false || strlen($codificado) > $maxLinha) {
                 $comErro++;
-                $naoAnalisadas++;
                 $erros[] = ['codigo' => 'LIMITE_LINHA_EXCEDIDO', 'linha' => $linhaNum, 'ref' => $ref];
 
                 continue;
             }
-            $celulaGrande = false;
-            foreach ($valor as $campoIdx => $celula) {
-                if (strlen((string) $campoIdx) > $maxCelula || (is_string($celula) && strlen($celula) > $maxCelula)) {
-                    $celulaGrande = true;
-                    $erros[] = ['codigo' => 'LIMITE_CELULA_EXCEDIDO', 'linha' => $linhaNum, 'ref' => $ref];
+            $celulaInvalida = null;
+            foreach ($campos as $campoIdx => $celula) {
+                if (is_array($celula) || is_object($celula)) {
+                    $celulaInvalida = 'CELULA_NAO_HOMOLOGADA';
+                    break;
+                }
+                if (strlen($campoIdx) > $maxCelula || (is_string($celula) && strlen($celula) > $maxCelula)) {
+                    $celulaInvalida = 'LIMITE_CELULA_EXCEDIDO';
                     break;
                 }
                 if (is_string($celula) && preg_match('/^\s*=/', $celula) === 1) {
-                    $formulas[] = [
-                        'localizador' => 'linha:'.$linhaNum.';campo:'.$campoIdx,
-                        'expressao' => Redator::texto($celula),
-                    ];
+                    $formulas[] = ['localizador' => 'linha:'.$linhaNum.';campo:'.$campoIdx, 'expressao' => Redator::texto($celula)];
                 }
             }
-            if ($celulaGrande) {
+            if ($celulaInvalida !== null) {
                 $comErro++;
-                $naoAnalisadas++;
+                $erros[] = ['codigo' => $celulaInvalida, 'linha' => $linhaNum, 'ref' => $ref];
 
                 continue;
             }
-            foreach (array_keys($valor) as $chave) {
-                $nome = (string) $chave;
+            foreach (array_keys($campos) as $chave) {
+                $nome = Redator::texto((string) $chave);
                 if (! in_array($nome, array_column($colunas, 'nome'), true)) {
-                    $colunas[] = ['indice' => count($colunas), 'nome' => Redator::texto($nome)];
+                    $colunas[] = ['indice' => count($colunas), 'nome' => $nome];
                 }
             }
             $analisadas++;
         }
+        $lidas = count($dados);
+        $naoAnalisadas = max(0, $lidas - $analisadas);
+        $comErro = min($comErro, $naoAnalisadas);
         if ($limiteExcedido) {
             $erros[] = ['codigo' => 'LIMITE_LINHAS_EXCEDIDO', 'linha' => null, 'ref' => $ref];
         }
-        $lidas = count($dados);
-        if ($analisadas + $naoAnalisadas !== $lidas) {
-            $naoAnalisadas = max(0, $lidas - $analisadas);
-            $comErro = min($comErro, $naoAnalisadas);
+        if (count($erros) > 100) {
+            $erros = array_slice($erros, 0, 100);
+            $erros[] = ['codigo' => 'ERROS_TRUNCADOS', 'linha' => null, 'ref' => $ref];
         }
         $resultado['colunas'] = $colunas;
         $resultado['linhas_lidas'] = $lidas;

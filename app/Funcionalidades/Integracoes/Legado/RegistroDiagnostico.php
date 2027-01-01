@@ -31,20 +31,13 @@ class RegistroDiagnostico
             throw new DiagnosticoLegadoException('Identificador de pacote inválido.', 'PACOTE_INVALIDO');
         }
 
-        $trava = $ancora.'/.lock-'.$pacoteId;
-        $fp = @fopen($trava, 'c+');
-        if ($fp === false) {
-            throw new DiagnosticoLegadoException('Não foi possível travar a custódia do pacote.', 'CUSTODIA_FALHA');
-        }
-        @chmod($trava, 0600);
-        if (! flock($fp, LOCK_EX)) {
-            fclose($fp);
-            throw new DiagnosticoLegadoException('Não foi possível travar a custódia do pacote.', 'CUSTODIA_FALHA');
-        }
-
+        $fpSaida = $this->abrirTrava($saida.'/.lock-saida');
+        $fpAncora = null;
         $tmp = null;
         $alvo = null;
         try {
+            $this->fixarPacoteDaSaida($saida, $pacoteId);
+            $fpAncora = $this->abrirTrava($ancora.'/.lock-'.$pacoteId);
             $arquivoAncora = $ancora.'/'.$pacoteId.'.json';
             $revisao = 1;
             $anteriorHash = null;
@@ -153,8 +146,8 @@ class RegistroDiagnostico
             $manifesto['criado_em'] ??= CarbonImmutable::now('UTC')->format('Y-m-d\TH:i:s\Z');
             $manifesto['artefatos'] = $entradas;
             $this->validarManifesto($manifesto, true);
-            $this->validarPendenciasDeclaradas($manifesto, $tmp, $geracao);
-            $this->conferirArtefatosNoDir($manifesto, $tmp, $geracao);
+            $conteudos = $this->conferirArtefatosNoDir($manifesto, $tmp, $geracao);
+            $this->validarPendenciasConteudo($manifesto, (string) ($conteudos['pendencias'] ?? ''));
 
             // Revalidação obrigatória sob lock imediatamente antes do commit.
             $revalidar();
@@ -185,6 +178,15 @@ class RegistroDiagnostico
                 'atualizado_em' => CarbonImmutable::now('UTC')->format('Y-m-d\TH:i:s\Z'),
                 'operador_ref' => (string) ($manifesto['operador_ref'] ?? ''),
             ];
+            if (is_link($arquivoAncora)) {
+                throw new DiagnosticoLegadoException('Cabeça do diagnóstico insegura.', 'CUSTODIA_FALHA');
+            }
+            if (file_exists($arquivoAncora)) {
+                $statAncora = @lstat($arquivoAncora);
+                if ($statAncora === false || ! is_file($arquivoAncora) || (int) $statAncora['nlink'] !== 1) {
+                    throw new DiagnosticoLegadoException('Cabeça do diagnóstico insegura.', 'CUSTODIA_FALHA');
+                }
+            }
             $ancoraTmp = $ancora.'/.ancora-'.$pacoteId.'-'.bin2hex(random_bytes(6));
             try {
                 GuardaCaminhos::escreverExclusivo($ancoraTmp, json_encode($dadosAncora, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)."\n");
@@ -203,8 +205,12 @@ class RegistroDiagnostico
             if ($tmp !== null) {
                 $this->removerDiretorio($tmp);
             }
-            flock($fp, LOCK_UN);
-            fclose($fp);
+            if (is_resource($fpAncora)) {
+                flock($fpAncora, LOCK_UN);
+                fclose($fpAncora);
+            }
+            flock($fpSaida, LOCK_UN);
+            fclose($fpSaida);
         }
     }
 
@@ -213,26 +219,19 @@ class RegistroDiagnostico
      */
     public function abrir(string $dirSaida, string $dirAncora, string $pacoteId): array
     {
-        $saida = GuardaCaminhos::criarRaizPrivada($dirSaida, 'saída');
-        $ancora = GuardaCaminhos::criarRaizPrivada($dirAncora, 'âncora');
+        $saida = GuardaCaminhos::raizExistente($dirSaida, 'saída');
+        $ancora = GuardaCaminhos::raizExistente($dirAncora, 'âncora');
         $cabeca = $this->verificarCadeia($saida, $ancora, $pacoteId);
         $manifesto = $cabeca['manifesto'];
         $artefatos = [];
         foreach ($manifesto['artefatos'] as $artefato) {
-            $caminho = GuardaCaminhos::resolverRelativoSeguro($saida, (string) $artefato['localizador_relativo'], true);
-            $linhas = file($caminho, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-            if ($linhas === false) {
-                throw new DiagnosticoLegadoException('Falha ao reabrir artefato.', 'LEITURA_FALHA');
-            }
             $registros = [];
-            if (($artefato['tipo']) === 'jsonl' || ($artefato['tipo']) === 'trilha') {
-                foreach ($linhas as $linha) {
-                    $registro = json_decode($linha, true, 12);
-                    if (! is_array($registro)) {
-                        throw new DiagnosticoLegadoException('Artefato de diagnóstico corrompido.', 'MANIFESTO_INVALIDO');
-                    }
-                    $registros[] = $registro;
+            if ($artefato['tipo'] === 'jsonl' || $artefato['tipo'] === 'trilha') {
+                $conteudo = $cabeca['artefatos_conteudo'][$artefato['id']] ?? null;
+                if (! is_string($conteudo)) {
+                    throw new DiagnosticoLegadoException('Artefato de diagnóstico ausente.', 'MANIFESTO_INVALIDO');
                 }
+                $registros = $this->lerJsonlConteudo($conteudo);
             }
             $artefatos[(string) $artefato['id']] = $registros;
         }
@@ -246,7 +245,7 @@ class RegistroDiagnostico
     }
 
     /**
-     * @return array{revisao: int, manifesto_sha256: string, manifesto: array<string, mixed>}
+     * @return array{revisao: int, manifesto_sha256: string, manifesto: array<string, mixed>, artefatos_conteudo: array<string, string>}
      */
     public function verificarCadeia(string $dirSaida, string $dirAncora, string $pacoteId): array
     {
@@ -255,16 +254,26 @@ class RegistroDiagnostico
         if (preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/', $pacoteId) !== 1) {
             throw new DiagnosticoLegadoException('Identificador de pacote inválido.', 'PACOTE_INVALIDO');
         }
+        if (is_file($saida.'/.pacote') || is_link($saida.'/.pacote')) {
+            if (is_link($saida.'/.pacote') || trim((string) file_get_contents($saida.'/.pacote')) !== $pacoteId) {
+                throw new DiagnosticoLegadoException('Saída pertence a outro pacote ou é insegura.', 'PACOTE_DIVERGENTE');
+            }
+        }
         $caminhoAncora = $ancora.'/'.$pacoteId.'.json';
         if (! is_file($caminhoAncora) || is_link($caminhoAncora)) {
             throw new DiagnosticoLegadoException('Cabeça do diagnóstico ausente.', 'CUSTODIA_FALHA');
         }
-        $conteudoAncora = file_get_contents($caminhoAncora);
-        if ($conteudoAncora === false) {
+        $statAncora = @lstat($caminhoAncora);
+        if ($statAncora === false || (int) $statAncora['nlink'] !== 1) {
+            throw new DiagnosticoLegadoException('Cabeça do diagnóstico insegura.', 'CUSTODIA_FALHA');
+        }
+        try {
+            $leituraAncora = GuardaCaminhos::lerArquivoEstavel($caminhoAncora, 1024 * 1024);
+        } catch (DiagnosticoLegadoException) {
             throw new DiagnosticoLegadoException('Cabeça do diagnóstico ilegível.', 'CUSTODIA_FALHA');
         }
         try {
-            $cabeca = json_decode($conteudoAncora, true, 8, JSON_THROW_ON_ERROR);
+            $cabeca = json_decode($leituraAncora['conteudo'], true, 8, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             throw new DiagnosticoLegadoException('Cabeça do diagnóstico inválida.', 'CUSTODIA_FALHA');
         }
@@ -277,15 +286,18 @@ class RegistroDiagnostico
         }
         $hashEsperado = $cabeca['manifesto_sha256'];
         $manifestoAtual = null;
+        $conteudosAtuais = [];
         $revisao = (int) $cabeca['revisao'];
         for ($r = $revisao; $r >= 1; $r--) {
             $rel = sprintf('geracoes/%04d/manifesto.json', $r);
             $caminho = GuardaCaminhos::resolverRelativoSeguro($saida, $rel, true);
-            $bytes = file_get_contents($caminho);
-            if ($bytes === false) {
+            try {
+                $leituraManifesto = GuardaCaminhos::lerArquivoEstavel($caminho);
+            } catch (DiagnosticoLegadoException) {
                 throw new DiagnosticoLegadoException('Manifesto do diagnóstico ilegível.', 'CADEIA_CORROMPIDA');
             }
-            if (! hash_equals($hashEsperado, hash('sha256', $bytes))) {
+            $bytes = $leituraManifesto['conteudo'];
+            if (! hash_equals($hashEsperado, $leituraManifesto['sha256'])) {
                 throw new DiagnosticoLegadoException('Hash do manifesto diverge da cadeia.', 'CADEIA_CORROMPIDA');
             }
             try {
@@ -307,10 +319,11 @@ class RegistroDiagnostico
                 throw new DiagnosticoLegadoException('Primeira geração com elo anterior.', 'CADEIA_CORROMPIDA');
             }
             $dirGeracao = GuardaCaminhos::resolverRelativoSeguro($saida, 'geracoes/'.sprintf('%04d', $r), false);
-            $this->conferirArtefatosNoDir($manifesto, $dirGeracao, sprintf('%04d', $r));
-            $this->validarPendenciasArtefato($manifesto, $dirGeracao, sprintf('%04d', $r));
+            $conteudos = $this->conferirArtefatosNoDir($manifesto, $dirGeracao, sprintf('%04d', $r));
+            $this->validarPendenciasConteudo($manifesto, (string) ($conteudos['pendencias'] ?? ''));
             if ($r === $revisao) {
                 $manifestoAtual = $manifesto;
+                $conteudosAtuais = $conteudos;
             }
             $hashEsperado = $manifesto['anterior_hash'] ?? null;
         }
@@ -325,6 +338,7 @@ class RegistroDiagnostico
             'revisao' => $revisao,
             'manifesto_sha256' => (string) $cabeca['manifesto_sha256'],
             'manifesto' => $manifestoAtual,
+            'artefatos_conteudo' => $conteudosAtuais,
         ];
     }
 
@@ -339,7 +353,7 @@ class RegistroDiagnostico
                 throw new DiagnosticoLegadoException("Campo obrigatório ausente no manifesto: {$campo}.", 'MANIFESTO_INVALIDO');
             }
         }
-        if (! is_string($manifesto['schema_version']) || preg_match('/^(\d+)\.(\d+)\.(\d+)$/', $manifesto['schema_version'], $m) !== 1 || (int) $m[1] !== 1) {
+        if (! is_string($manifesto['schema_version']) || $manifesto['schema_version'] !== '1.0.0') {
             throw new DiagnosticoLegadoException('Versão de schema do manifesto não suportada.', 'MANIFESTO_INVALIDO');
         }
         if (! is_string($manifesto['pacote_id']) || preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/', $manifesto['pacote_id']) !== 1 || ! is_string($manifesto['execucao_id']) || $manifesto['execucao_id'] === '' || ! is_string($manifesto['operador_ref']) || $manifesto['operador_ref'] === '') {
@@ -435,55 +449,122 @@ class RegistroDiagnostico
      */
     public function registrarNegativa(string $dirAncora, string $pacoteId, array $evento): void
     {
-        try {
-            $ancora = GuardaCaminhos::criarRaizPrivada($dirAncora, 'âncora');
-            $trava = @fopen($ancora.'/.lock-negativas', 'c+');
-            if ($trava === false) {
-                return;
-            }
-            @chmod($ancora.'/.lock-negativas', 0600);
-            if (! flock($trava, LOCK_EX)) {
-                fclose($trava);
+        $this->anexarAuditoria($dirAncora, 'negativas.jsonl', '.lock-negativas', $evento);
+    }
 
-                return;
+    /**
+     * Evidência durável de leitura antes do acesso; falha aqui nega a leitura.
+     *
+     * @param  array<string, mixed>  $evento
+     */
+    public function registrarLeituraDuravel(string $dirAncora, string $pacoteId, array $evento): void
+    {
+        $this->anexarAuditoria($dirAncora, 'auditoria.jsonl', '.lock-auditoria', $evento);
+    }
+
+    /**
+     * @param  array<string, mixed>  $evento
+     */
+    private function anexarAuditoria(string $dirAncora, string $arquivo, string $lock, array $evento): void
+    {
+        $ancora = GuardaCaminhos::criarRaizPrivada($dirAncora, 'âncora');
+        $trava = $this->abrirTrava($ancora.'/'.$lock);
+        try {
+            $alvo = $ancora.'/'.$arquivo;
+            if (is_link($alvo)) {
+                throw new DiagnosticoLegadoException('Registro de auditoria inseguro.', 'CAMINHO_INSEGURO');
             }
-            try {
-                $linha = JsonCanonico::codificar(Redator::valor($evento))."\n";
-                $alvo = $ancora.'/negativas.jsonl';
-                if (is_link($alvo)) {
-                    return;
+            if (file_exists($alvo)) {
+                $stat = @lstat($alvo);
+                if ($stat === false || ! is_file($alvo) || (int) $stat['nlink'] !== 1) {
+                    throw new DiagnosticoLegadoException('Registro de auditoria inseguro.', 'CAMINHO_INSEGURO');
                 }
                 $fp = @fopen($alvo, 'ab');
-                if ($fp === false) {
-                    return;
+            } else {
+                $fp = @fopen($alvo, 'xb');
+            }
+            if ($fp === false) {
+                throw new DiagnosticoLegadoException('Falha ao abrir registro de auditoria.', 'AUDITORIA_FALHA');
+            }
+            try {
+                $statFp = fstat($fp);
+                if ($statFp === false || (int) $statFp['nlink'] !== 1 || (($statFp['mode'] & 0170000) !== 0100000)) {
+                    throw new DiagnosticoLegadoException('Registro de auditoria inseguro.', 'CAMINHO_INSEGURO');
                 }
                 @chmod($alvo, 0600);
-                fwrite($fp, $linha);
-                fflush($fp);
-                fclose($fp);
+                $linha = JsonCanonico::codificar(Redator::valor($evento))."\n";
+                $escrito = fwrite($fp, $linha);
+                if ($escrito === false || $escrito !== strlen($linha) || ! fflush($fp)) {
+                    throw new DiagnosticoLegadoException('Falha ao persistir registro de auditoria.', 'AUDITORIA_FALHA');
+                }
             } finally {
-                flock($trava, LOCK_UN);
-                fclose($trava);
+                fclose($fp);
             }
-        } catch (Throwable) {
-            // Registro de negativa é melhor esforço e nunca expõe conteúdo.
+        } finally {
+            flock($trava, LOCK_UN);
+            fclose($trava);
         }
+    }
+
+    /**
+     * @return resource
+     */
+    private function abrirTrava(string $caminho)
+    {
+        if (is_link($caminho)) {
+            throw new DiagnosticoLegadoException('Trava de custódia insegura.', 'CAMINHO_INSEGURO');
+        }
+        if (file_exists($caminho)) {
+            $statTrava = @lstat($caminho);
+            if ($statTrava === false || (int) $statTrava['nlink'] !== 1) {
+                throw new DiagnosticoLegadoException('Trava de custódia insegura.', 'CAMINHO_INSEGURO');
+            }
+        }
+        $fp = @fopen($caminho, 'c+');
+        if ($fp === false) {
+            throw new DiagnosticoLegadoException('Não foi possível travar a custódia do pacote.', 'CUSTODIA_FALHA');
+        }
+        $statFp = fstat($fp);
+        if ($statFp === false || (int) $statFp['nlink'] !== 1) {
+            fclose($fp);
+            throw new DiagnosticoLegadoException('Trava de custódia insegura.', 'CAMINHO_INSEGURO');
+        }
+        @chmod($caminho, 0600);
+        if (! flock($fp, LOCK_EX)) {
+            fclose($fp);
+            throw new DiagnosticoLegadoException('Não foi possível travar a custódia do pacote.', 'CUSTODIA_FALHA');
+        }
+
+        return $fp;
+    }
+
+    private function fixarPacoteDaSaida(string $saida, string $pacoteId): void
+    {
+        $arquivo = $saida.'/.pacote';
+        if (is_link($arquivo)) {
+            throw new DiagnosticoLegadoException('Pacote da saída inseguro.', 'CAMINHO_INSEGURO');
+        }
+        if (file_exists($arquivo)) {
+            $stat = @lstat($arquivo);
+            if ($stat === false || ! is_file($arquivo) || (int) $stat['nlink'] !== 1) {
+                throw new DiagnosticoLegadoException('Pacote da saída inseguro.', 'CAMINHO_INSEGURO');
+            }
+            if (trim((string) file_get_contents($arquivo)) !== $pacoteId) {
+                throw new DiagnosticoLegadoException('Saída pertence a outro pacote.', 'PACOTE_DIVERGENTE');
+            }
+
+            return;
+        }
+        GuardaCaminhos::escreverExclusivo($arquivo, $pacoteId."\n");
     }
 
     /**
      * @param  array<string, mixed>  $manifesto
      */
-    private function validarPendenciasDeclaradas(array $manifesto, string $dir, string $geracao): void
+    private function validarPendenciasConteudo(array $manifesto, string $conteudo): void
     {
-        $conteudo = [];
-        foreach ($manifesto['artefatos'] as $artefato) {
-            if ($artefato['id'] === 'pendencias') {
-                $caminho = $dir.'/'.basename((string) $artefato['localizador_relativo']);
-                $conteudo = $this->lerJsonl($caminho);
-            }
-        }
         $ids = [];
-        foreach ($conteudo as $linha) {
+        foreach ($this->lerJsonlConteudo($conteudo) as $linha) {
             if (! is_string($linha['pendencia_id'] ?? null)) {
                 throw new DiagnosticoLegadoException('Pendência sem identificador.', 'MANIFESTO_INVALIDO');
             }
@@ -499,17 +580,11 @@ class RegistroDiagnostico
 
     /**
      * @param  array<string, mixed>  $manifesto
+     * @return array<string, string>
      */
-    private function validarPendenciasArtefato(array $manifesto, string $dirConteudo, string $geracao): void
+    private function conferirArtefatosNoDir(array $manifesto, string $dirConteudo, string $geracao): array
     {
-        $this->validarPendenciasDeclaradas($manifesto, $dirConteudo, $geracao);
-    }
-
-    /**
-     * @param  array<string, mixed>  $manifesto
-     */
-    private function conferirArtefatosNoDir(array $manifesto, string $dirConteudo, string $geracao): void
-    {
+        $conteudos = [];
         foreach ($manifesto['artefatos'] as $artefato) {
             $loc = (string) $artefato['localizador_relativo'];
             $nome = basename($loc);
@@ -517,17 +592,18 @@ class RegistroDiagnostico
                 throw new DiagnosticoLegadoException('Localizador de artefato inválido.', 'MANIFESTO_INVALIDO');
             }
             $caminho = GuardaCaminhos::resolverRelativoSeguro($dirConteudo, $nome, true);
-            if (! is_file($caminho) || is_link($caminho)) {
-                throw new DiagnosticoLegadoException('Artefato de diagnóstico ausente.', 'MANIFESTO_INVALIDO');
+            $stat = @lstat($caminho);
+            if ($stat === false || ! is_file($caminho) || is_link($caminho) || (int) $stat['nlink'] !== 1) {
+                throw new DiagnosticoLegadoException('Artefato de diagnóstico inseguro ou ausente.', 'MANIFESTO_INVALIDO');
             }
-            $sha = hash_file('sha256', $caminho);
-            $bytes = filesize($caminho);
-            if ($sha === false || $bytes === false || ! hash_equals((string) $artefato['sha256'], $sha) || (int) $artefato['bytes'] !== $bytes) {
-                throw new DiagnosticoLegadoException('Artefato de diagnóstico diverge do manifesto.', 'MANIFESTO_INVALIDO');
-            }
-            $conteudo = file_get_contents($caminho);
-            if ($conteudo === false) {
+            try {
+                $leitura = GuardaCaminhos::lerArquivoEstavel($caminho);
+            } catch (DiagnosticoLegadoException) {
                 throw new DiagnosticoLegadoException('Artefato de diagnóstico ilegível.', 'LEITURA_FALHA');
+            }
+            $conteudo = $leitura['conteudo'];
+            if (! hash_equals((string) $artefato['sha256'], $leitura['sha256']) || (int) $artefato['bytes'] !== $leitura['bytes']) {
+                throw new DiagnosticoLegadoException('Artefato de diagnóstico diverge do manifesto.', 'MANIFESTO_INVALIDO');
             }
             $registros = $this->contarRegistros($conteudo, (string) $artefato['tipo']);
             if ((int) $artefato['registros'] !== $registros) {
@@ -536,7 +612,10 @@ class RegistroDiagnostico
             if ($artefato['id'] === 'trilha') {
                 (new TrilhaDiagnostico)->validarJsonl($conteudo);
             }
+            $conteudos[(string) $artefato['id']] = $conteudo;
         }
+
+        return $conteudos;
     }
 
     private function contarRegistros(string $conteudo, string $tipo): int
@@ -558,21 +637,23 @@ class RegistroDiagnostico
     /**
      * @return list<array<string, mixed>>
      */
-    private function lerJsonl(string $caminho): array
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function lerJsonlConteudo(string $conteudo): array
     {
-        $linhas = file($caminho, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-        if ($linhas === false) {
-            throw new DiagnosticoLegadoException('Pendências ilegíveis.', 'LEITURA_FALHA');
-        }
         $saida = [];
-        foreach ($linhas as $linha) {
+        foreach (preg_split('/\r\n|\r|\n/', $conteudo) ?: [] as $linha) {
+            if ($linha === '') {
+                continue;
+            }
             try {
                 $item = json_decode($linha, true, 8, JSON_THROW_ON_ERROR);
             } catch (JsonException) {
-                throw new DiagnosticoLegadoException('Pendências inválidas.', 'MANIFESTO_INVALIDO');
+                throw new DiagnosticoLegadoException('Artefato JSONL inválido.', 'MANIFESTO_INVALIDO');
             }
             if (! is_array($item)) {
-                throw new DiagnosticoLegadoException('Pendências inválidas.', 'MANIFESTO_INVALIDO');
+                throw new DiagnosticoLegadoException('Artefato JSONL inválido.', 'MANIFESTO_INVALIDO');
             }
             $saida[] = $item;
         }

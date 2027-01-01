@@ -8,13 +8,13 @@ return [
      */
     'schema_version' => '1.0.0',
     'finalidade' => 'diagnostico_legado',
-    'producao_habilitada' => (bool) env('LEGADO_PRODUCAO_HABILITADA', false),
+    'producao_habilitada' => filter_var(env('LEGADO_PRODUCAO_HABILITADA', false), FILTER_VALIDATE_BOOLEAN) === true,
     // Chave de verificação da prova externa de autorização (E3-A). Sem ela, negar tudo.
     'chave_verificacao' => env('LEGADO_AUTORIZACAO_CHAVE'),
     // Emissores institucionais confiáveis da prova (lista positiva, sem padrão implícito).
     'emissores_autorizados' => array_values(array_filter(array_map('trim', explode(',', (string) env('LEGADO_EMISSORES_AUTORIZADOS', ''))), fn ($v) => $v !== '')),
     'limites' => [
-        'bytes_arquivo' => 2 * 1024 * 1024,
+        'bytes_arquivo' => 512 * 1024,
         'linhas' => 10000,
         'bytes_linha' => 65536,
         'bytes_celula' => 8192,

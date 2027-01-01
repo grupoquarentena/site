@@ -46,7 +46,7 @@ final class LegadoSintetico
     {
         $arquivo = $id.'.'.$formato;
         $dialeto = $formato === 'csv' ? ['delimitador' => ',', 'aspas' => '"', 'escape' => '"', 'cabecalho' => true] : null;
-        $metaArquivo = ['caminho_relativo' => $arquivo, 'formato' => $formato];
+        $metaArquivo = ['caminho_relativo' => $arquivo, 'formato' => $formato, 'encoding' => 'UTF-8'];
         if ($dialeto !== null) {
             $metaArquivo['dialeto_csv'] = $dialeto;
         }
@@ -94,6 +94,15 @@ final class LegadoSintetico
         $ids = array_column($autorizacoes, 'autorizacao_id');
         if ($incluirMetadados && ! in_array('AUT-META', $ids, true)) {
             array_unshift($autorizacoes, self::autorizacao('fontes.json', 'metadados', $this->operador, 'catalogar', '2027-01-01T00:00:00Z', '2027-01-02T00:00:00Z', null, 'AUT-META'));
+        }
+        $hashMetadados = is_file($this->entrada.'/fontes.json') ? hash_file('sha256', $this->entrada.'/fontes.json') : false;
+        if (is_string($hashMetadados)) {
+            foreach ($autorizacoes as &$autorizacao) {
+                if (! isset($autorizacao['metadados_sha256'])) {
+                    $autorizacao['metadados_sha256'] = $hashMetadados;
+                }
+            }
+            unset($autorizacao);
         }
         $registro = [
             'versao' => '1.0.0',

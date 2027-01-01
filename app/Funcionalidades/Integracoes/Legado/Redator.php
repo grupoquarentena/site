@@ -20,6 +20,8 @@ final class Redator
         '/\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b/',
         '/(?<!\d)(?:\+?55\s*)?\(?\d{2}\)?\s*9?\d{4}[\s-]?\d{4}(?!\d)/u',
         '/\b\d{5}-\d{3}\b/',
+        '/(?<!\d)\d{11}(?!\d)/',
+        '/(?<!\d)\d{14}(?!\d)/',
     ];
 
     public static function texto(string $valor): string
@@ -54,13 +56,20 @@ final class Redator
         if (is_array($valor)) {
             $saida = [];
             foreach ($valor as $k => $v) {
-                $saida[$k] = self::valor($v, is_string($k) ? $k : null);
+                $chave = is_string($k) ? self::texto($k) : $k;
+                $saida[$chave] = self::valor($v, is_string($k) ? $k : null);
             }
 
             return $saida;
         }
         if (is_string($valor)) {
             return self::texto($valor);
+        }
+        if (is_int($valor) || is_float($valor)) {
+            $texto = (string) $valor;
+            $redigido = self::texto($texto);
+
+            return $redigido !== $texto ? $redigido : $valor;
         }
 
         return $valor;

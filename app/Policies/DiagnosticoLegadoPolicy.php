@@ -6,6 +6,7 @@ use App\Funcionalidades\Integracoes\Legado\AutorizacaoLegadoException;
 use App\Funcionalidades\Integracoes\Legado\DiagnosticoLegadoException;
 use App\Funcionalidades\Integracoes\Legado\GuardaCaminhos;
 use App\Funcionalidades\Integracoes\Legado\JsonCanonico;
+use App\Funcionalidades\Integracoes\Legado\Redator;
 use Carbon\CarbonImmutable;
 use Throwable;
 
@@ -27,6 +28,7 @@ class DiagnosticoLegadoPolicy
         string $caminhoAutorizacoes,
         array $raizesProibidas = [],
         ?CarbonImmutable $agora = null,
+        ?string $metadadosSha256 = null,
     ): array {
         $agora ??= CarbonImmutable::now('UTC');
         try {
@@ -69,7 +71,9 @@ class DiagnosticoLegadoPolicy
                 throw new AutorizacaoLegadoException('Registro de autorizações inválido.', 'AUTORIZACAO_INVALIDA');
             }
             $classeValida = is_string($autorizacao['classe_acesso'] ?? null) && in_array($autorizacao['classe_acesso'], (array) config('legado.classes', []), true);
-            if (! is_string($autorizacao['autorizacao_id'] ?? null) || ! is_string($autorizacao['operador_ref'] ?? null)
+            $idProva = $autorizacao['autorizacao_id'] ?? null;
+            $idProvaValido = is_string($idProva) && preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/', $idProva) === 1 && preg_match('/[A-Za-z]/', $idProva) === 1 && Redator::texto($idProva) === $idProva;
+            if (! $idProvaValido || ! is_string($autorizacao['operador_ref'] ?? null)
                 || ! is_string($autorizacao['aprovador_ref'] ?? null) || ! is_string($autorizacao['finalidade'] ?? null)
                 || ! is_string($autorizacao['fonte_id'] ?? null) || ! $classeValida
                 || ! is_array($autorizacao['acoes'] ?? null) || ! is_string($autorizacao['valida_de'] ?? null)
@@ -108,6 +112,14 @@ class DiagnosticoLegadoPolicy
 
                 continue;
             }
+            if ($metadadosSha256 !== null) {
+                $vinculo = $autorizacao['metadados_sha256'] ?? null;
+                if (! is_string($vinculo) || preg_match('/^[0-9a-f]{64}$/', $vinculo) !== 1 || ! hash_equals($vinculo, $metadadosSha256)) {
+                    $motivoVigencia = 'AUTORIZACAO_METADADOS_DIVERGENTES';
+
+                    continue;
+                }
+            }
 
             return [
                 'autorizacao_id' => $autorizacao['autorizacao_id'],
@@ -120,7 +132,8 @@ class DiagnosticoLegadoPolicy
             ];
         }
         if ($motivoVigencia !== null) {
-            throw new AutorizacaoLegadoException($motivoVigencia === 'AUTORIZACAO_REVOGADA' ? 'Autorização revogada.' : 'Autorização vencida ou fora da vigência.', $motivoVigencia);
+            $mensagens = ['AUTORIZACAO_REVOGADA' => 'Autorização revogada.', 'AUTORIZACAO_VENCIDA' => 'Autorização vencida ou fora da vigência.', 'AUTORIZACAO_METADADOS_DIVERGENTES' => 'Prova de autorização não vincula o inventário de fontes atual.'];
+            throw new AutorizacaoLegadoException($mensagens[$motivoVigencia], $motivoVigencia);
         }
 
         throw new AutorizacaoLegadoException(

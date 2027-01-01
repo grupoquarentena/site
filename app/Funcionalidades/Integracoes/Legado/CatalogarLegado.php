@@ -30,7 +30,7 @@ class CatalogarLegado
         if (config('legado.producao_habilitada', false) !== true) {
             throw new DiagnosticoLegadoException('Gates E3-A/F/P/T abertos: catalogação real bloqueada; use ensaio sintético homologado.', 'GATES_ABERTOS');
         }
-        if (trim($operador) === '' || preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/', $operador) !== 1) {
+        if (trim($operador) === '' || preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/', $operador) !== 1 || preg_match('/[A-Za-z]/', $operador) !== 1 || Redator::texto($operador) !== $operador) {
             throw new DiagnosticoLegadoException('Referência de operador inválida.', 'OPERADOR_INVALIDO');
         }
         $entradaReal = GuardaCaminhos::raizExistente($entrada, 'entrada');
@@ -52,7 +52,7 @@ class CatalogarLegado
         $pacoteId = $pacote !== null && trim($pacote) !== ''
             ? $pacote
             : 'legado-'.substr(hash('sha256', $saidaCanonica), 0, 16);
-        if (preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/', $pacoteId) !== 1) {
+        if (preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/', $pacoteId) !== 1 || preg_match('/[A-Za-z]/', $pacoteId) !== 1 || Redator::texto($pacoteId) !== $pacoteId) {
             throw new DiagnosticoLegadoException('Identificador de pacote inválido.', 'PACOTE_INVALIDO');
         }
         $fontes = array_values(array_filter(array_map(static fn (mixed $f): string => trim((string) $f), $fontes), static fn (string $f): bool => $f !== ''));
@@ -68,6 +68,7 @@ class CatalogarLegado
                 $pacoteId,
                 $fontes,
                 $trilha,
+                $ancoraValida,
             );
         } catch (AutorizacaoLegadoException $e) {
             $this->registro->registrarNegativa($ancoraValida, $pacoteId, [
@@ -81,43 +82,15 @@ class CatalogarLegado
             throw $e;
         }
 
-        if (is_file($ancoraValida.'/'.$pacoteId.'.json')) {
-            $anterior = $this->registro->abrir($saidaValida, $ancoraValida, $pacoteId);
-            $anteriores = [];
-            foreach ((array) ($anterior['artefatos']['inventario'] ?? []) as $itemAnterior) {
-                if (is_string($itemAnterior['item_id'] ?? null)) {
-                    $anteriores[$itemAnterior['item_id']] = $itemAnterior;
-                }
-            }
-            foreach ($inventario['artefatos'] as $artefato) {
-                if ($artefato['id'] !== 'inventario') {
-                    continue;
-                }
-                foreach (explode("\n", trim($artefato['conteudo'])) as $linha) {
-                    if ($linha === '') {
-                        continue;
-                    }
-                    $novo = json_decode($linha, true);
-                    if (! is_array($novo) || ! is_string($novo['item_id'] ?? null)) {
-                        continue;
-                    }
-                    $antigo = $anteriores[$novo['item_id']] ?? null;
-                    if ($antigo !== null && is_string($novo['snapshot_sha256'] ?? null) && is_string($antigo['snapshot_sha256'] ?? null)
-                        && $novo['snapshot_sha256'] !== $antigo['snapshot_sha256']
-                        && ($novo['versao_origem'] ?? null) === ($antigo['versao_origem'] ?? null)) {
-                        throw new DiagnosticoLegadoException('Snapshot alterado após a catalogação para a mesma versão de origem.', 'SNAPSHOT_ALTERADO');
-                    }
-                }
-            }
-        }
-
         $revalidacao = $inventario['revalidacao'];
         $metadadosSha = $inventario['metadados_sha256'];
-        $revalidar = function () use ($revalidacao, $operador, $autorizacoes, $entradaReal, $saidaCanonica, $ancoraCanonica, $metadadosSha): void {
+        $integridadeArquivos = $inventario['integridade_arquivos'];
+        $arquivosEntrada = $inventario['arquivos_entrada'];
+        $revalidar = function () use ($revalidacao, $operador, $autorizacoes, $entradaReal, $saidaValida, $ancoraValida, $saidaCanonica, $ancoraCanonica, $metadadosSha, $integridadeArquivos, $arquivosEntrada, $inventario, $pacoteId): void {
             $agora = CarbonImmutable::now('UTC');
             $raizes = [$entradaReal, $saidaCanonica, $ancoraCanonica];
             foreach ($revalidacao as $item) {
-                $auth = $this->policy->autorizar($operador, $item['acao'], $item['fonte_id'], $item['classe_acesso'], $autorizacoes, $raizes, $agora);
+                $auth = $this->policy->autorizar($operador, $item['acao'], $item['fonte_id'], $item['classe_acesso'], $autorizacoes, $raizes, $agora, $metadadosSha);
                 if ($auth['autorizacao_id'] !== $item['autorizacao_id'] || $auth['prova_hash'] !== $item['prova_hash']) {
                     throw new AutorizacaoLegadoException('Autorização divergente na gravação.', 'AUTORIZACAO_ESCOPO');
                 }
@@ -129,6 +102,69 @@ class CatalogarLegado
             }
             if (! hash_equals($metadadosSha, $atual['sha256'])) {
                 throw new DiagnosticoLegadoException('Inventário de fontes alterado antes do commit.', 'ARQUIVO_ALTERADO');
+            }
+            $limite = (int) (config('legado.limites.bytes_arquivo') ?? 2097152);
+            try {
+                $atuais = GuardaCaminhos::listarArquivos($entradaReal, (int) (config('legado.limites.arquivos') ?? 64));
+            } catch (DiagnosticoLegadoException $e) {
+                throw new DiagnosticoLegadoException('Composição da entrada alterada antes do commit.', $e->codigo());
+            }
+            if ($atuais !== $arquivosEntrada) {
+                throw new DiagnosticoLegadoException('Composição da entrada alterada antes do commit.', 'ARQUIVO_ALTERADO');
+            }
+            foreach ($integridadeArquivos as $relativo => $estado) {
+                try {
+                    $caminho = GuardaCaminhos::resolverRelativoSeguro($entradaReal, $relativo, true);
+                } catch (DiagnosticoLegadoException $e) {
+                    if (! $estado['presente'] && $e->codigo() === 'ARQUIVO_AUSENTE') {
+                        continue;
+                    }
+                    throw new DiagnosticoLegadoException('Arquivo de entrada alterado antes do commit.', 'ARQUIVO_ALTERADO');
+                }
+                if (! $estado['presente']) {
+                    throw new DiagnosticoLegadoException('Arquivo de entrada alterado antes do commit.', 'ARQUIVO_ALTERADO');
+                }
+                try {
+                    $leitura = GuardaCaminhos::lerArquivoEstavel($caminho, $limite);
+                } catch (DiagnosticoLegadoException) {
+                    throw new DiagnosticoLegadoException('Arquivo de entrada alterado antes do commit.', 'ARQUIVO_ALTERADO');
+                }
+                if ($estado['sha256'] !== null) {
+                    if (! hash_equals($estado['sha256'], $leitura['sha256'])) {
+                        throw new DiagnosticoLegadoException('Arquivo de entrada alterado antes do commit.', 'ARQUIVO_ALTERADO');
+                    }
+                } elseif ($estado['bytes'] !== null && $estado['bytes'] !== $leitura['bytes']) {
+                    throw new DiagnosticoLegadoException('Arquivo de entrada alterado antes do commit.', 'ARQUIVO_ALTERADO');
+                }
+            }
+            if (is_file($ancoraValida.'/'.$pacoteId.'.json')) {
+                $anterior = $this->registro->abrir($saidaValida, $ancoraValida, $pacoteId);
+                $anteriores = [];
+                foreach ((array) ($anterior['artefatos']['inventario'] ?? []) as $itemAnterior) {
+                    if (is_string($itemAnterior['item_id'] ?? null)) {
+                        $anteriores[$itemAnterior['item_id']] = $itemAnterior;
+                    }
+                }
+                foreach ($inventario['artefatos'] as $artefato) {
+                    if ($artefato['id'] !== 'inventario') {
+                        continue;
+                    }
+                    foreach (explode("\n", trim($artefato['conteudo'])) as $linha) {
+                        if ($linha === '') {
+                            continue;
+                        }
+                        $novo = json_decode($linha, true);
+                        if (! is_array($novo) || ! is_string($novo['item_id'] ?? null)) {
+                            continue;
+                        }
+                        $antigo = $anteriores[$novo['item_id']] ?? null;
+                        if ($antigo !== null && is_string($novo['snapshot_sha256'] ?? null) && is_string($antigo['snapshot_sha256'] ?? null)
+                            && $novo['snapshot_sha256'] !== $antigo['snapshot_sha256']
+                            && ($novo['versao_origem'] ?? null) === ($antigo['versao_origem'] ?? null)) {
+                            throw new DiagnosticoLegadoException('Snapshot alterado após a catalogação para a mesma versão de origem.', 'SNAPSHOT_ALTERADO');
+                        }
+                    }
+                }
             }
         };
 

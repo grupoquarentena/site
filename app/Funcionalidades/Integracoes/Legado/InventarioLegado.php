@@ -12,11 +12,12 @@ class InventarioLegado
     public function __construct(
         private readonly DiagnosticoLegadoPolicy $policy,
         private readonly LeitorSnapshot $leitor,
+        private readonly RegistroDiagnostico $registro,
     ) {}
 
     /**
      * @param  list<string>  $fontesSelecionadas
-     * @return array{manifesto_base: array<string, mixed>, artefatos: list<array{id: string, tipo: string, arquivo: string, conteudo: string, registros: int}>, fontes: int, itens: int, pendencias: int, inventario_completo: bool, estado: string, revalidacao: list<array{fonte_id: string, classe_acesso: string, acao: string, autorizacao_id: string, prova_hash: string}>, metadados_sha256: string}
+     * @return array{manifesto_base: array<string, mixed>, artefatos: list<array{id: string, tipo: string, arquivo: string, conteudo: string, registros: int}>, fontes: int, itens: int, pendencias: int, inventario_completo: bool, estado: string, revalidacao: list<array{fonte_id: string, classe_acesso: string, acao: string, autorizacao_id: string, prova_hash: string}>, metadados_sha256: string, integridade_arquivos: array<string, array{presente: bool, sha256: string|null, bytes: int|null}>, arquivos_entrada: list<string>}
      */
     public function construir(
         string $entrada,
@@ -26,6 +27,7 @@ class InventarioLegado
         string $pacoteId,
         array $fontesSelecionadas,
         TrilhaDiagnostico $trilha,
+        string $dirAncora,
     ): array {
         $limites = (array) config('legado.limites', []);
         $agora = CarbonImmutable::now('UTC');
@@ -43,6 +45,12 @@ class InventarioLegado
         ];
         $trilha->registrar($operadorRef, 'autorizacao.verificada', 'cli', 'fontes.json', $execucaoId, 'Autorização institucional conferida para abrir o inventário.', 'confirmado', $agora);
         $metadados = $this->lerMetadados($entrada, $limites);
+        $hashMetadados = $metadados['hash_original'];
+        $authMetadadosVinculada = $this->policy->autorizar($operadorRef, 'catalogar', 'fontes.json', 'metadados', $caminhoAutorizacoes, $raizesProibidas, $agora, $hashMetadados);
+        if ($authMetadadosVinculada['autorizacao_id'] !== $authMetadados['autorizacao_id']) {
+            throw new AutorizacaoLegadoException('Autorização de inventário divergente.', 'AUTORIZACAO_ESCOPO');
+        }
+        $revalidacao['fontes.json|metadados']['prova_hash'] = $authMetadadosVinculada['prova_hash'];
         $fontes = $metadados['fontes'];
         $rotinas = $metadados['rotinas'];
         $todosArquivosDeclarados = $metadados['todos_arquivos'];
@@ -64,7 +72,7 @@ class InventarioLegado
         foreach ($fontes as $fonte) {
             $fonteId = (string) $fonte['fonte_id'];
             $classe = (string) $fonte['classe_acesso'];
-            $auth = $this->policy->autorizar($operadorRef, 'catalogar', $fonteId, $classe, $caminhoAutorizacoes, $raizesProibidas, $agora);
+            $auth = $this->policy->autorizar($operadorRef, 'catalogar', $fonteId, $classe, $caminhoAutorizacoes, $raizesProibidas, $agora, $hashMetadados);
             if (isset($fonte['autorizacao_ref']) && is_string($fonte['autorizacao_ref']) && $fonte['autorizacao_ref'] !== '' && $fonte['autorizacao_ref'] !== $auth['autorizacao_id']) {
                 throw new AutorizacaoLegadoException('Referência de autorização divergente da prova verificada.', 'AUTORIZACAO_ESCOPO');
             }
@@ -74,6 +82,41 @@ class InventarioLegado
             $trilha->registrar($operadorRef, 'autorizacao.verificada', 'cli', $fonteId, $execucaoId, 'Autorização institucional conferida para catalogar.', 'confirmado', $agora);
         }
 
+        /** @var array<int, array{auth: array<string, mixed>, classe: string, fonte: array<string, mixed>}> $preAuthRotinas */
+        $preAuthRotinas = [];
+        foreach ($rotinas as $indiceRotina => $rotina) {
+            if (! is_array($rotina)) {
+                throw new DiagnosticoLegadoException('Rotina declarada em formato inválido.', 'METADADOS_INVALIDOS');
+            }
+            $rotinaIdPre = $rotina['rotina_id'] ?? null;
+            $fonteIdPre = $rotina['fonte_id'] ?? null;
+            if (! is_string($rotinaIdPre) || preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/', $rotinaIdPre) !== 1 || preg_match('/[A-Za-z]/', $rotinaIdPre) !== 1 || Redator::texto($rotinaIdPre) !== $rotinaIdPre || ! is_string($fonteIdPre)) {
+                throw new DiagnosticoLegadoException('Rotina sem identificação válida.', 'METADADOS_INVALIDOS');
+            }
+            if (! isset($porFonte[$fonteIdPre])) {
+                continue;
+            }
+            $fontePre = null;
+            foreach ($fontes as $f) {
+                if ($f['fonte_id'] === $fonteIdPre) {
+                    $fontePre = $f;
+                    break;
+                }
+            }
+            if (! is_array($fontePre)) {
+                throw new DiagnosticoLegadoException('Rotina referencia fonte não declarada.', 'METADADOS_INVALIDOS');
+            }
+            $classePre = is_string($rotina['classe_acesso'] ?? null) ? $rotina['classe_acesso'] : (string) $fontePre['classe_acesso'];
+            $authPre = $this->policy->autorizar($operadorRef, 'catalogar', $fonteIdPre, $classePre, $caminhoAutorizacoes, $raizesProibidas, $agora, $hashMetadados);
+            if (isset($rotina['autorizacao_ref']) && is_string($rotina['autorizacao_ref']) && $rotina['autorizacao_ref'] !== '' && $rotina['autorizacao_ref'] !== $authPre['autorizacao_id']) {
+                throw new AutorizacaoLegadoException('Referência de autorização da rotina divergente.', 'AUTORIZACAO_ESCOPO');
+            }
+            $autorizacaoRefs[$authPre['autorizacao_id']] = true;
+            $revalidacao[$fonteIdPre.'|'.$classePre] = ['fonte_id' => $fonteIdPre, 'classe_acesso' => $classePre, 'acao' => 'catalogar', 'autorizacao_id' => $authPre['autorizacao_id'], 'prova_hash' => $authPre['prova_hash']];
+            $preAuthRotinas[$indiceRotina] = ['auth' => $authPre, 'classe' => $classePre, 'fonte' => $fontePre];
+        }
+
+        $integridadeArquivos = [];
         $itens = [];
         $pendencias = [];
         $contagens = [];
@@ -85,6 +128,7 @@ class InventarioLegado
             if (! isset($pendencias[$id])) {
                 $pendencias[$id] = [
                     'pendencia_id' => $id,
+                    'codigo' => $codigo,
                     'item_refs' => array_values($itensRef),
                     'motivo' => Redator::texto($motivo),
                     'escopo_bloqueado' => $escopo,
@@ -192,6 +236,9 @@ class InventarioLegado
             $itens[$fonteItem['item_id']] = $fonteItem;
             $itensPorFonte[$fonteId][] = $fonteItem['item_id'];
 
+            if (! array_key_exists('arquivos', $fonte)) {
+                $addPendencia($fonteId, [$fonteId.':fonte'], 'EXPORTACAO_NAO_DECLARADA', 'Fonte sem lista de arquivos de exportação declarada.', $fonteId);
+            }
             $arquivos = $fonte['arquivos'] ?? null;
             if ($arquivos !== null && ! is_array($arquivos)) {
                 throw new DiagnosticoLegadoException('Lista de arquivos da fonte inválida.', 'METADADOS_INVALIDOS');
@@ -225,6 +272,7 @@ class InventarioLegado
                     $caminhoReal = GuardaCaminhos::resolverRelativoSeguro($entrada, $relativo, true);
                 } catch (DiagnosticoLegadoException $e) {
                     if ($e->codigo() === 'ARQUIVO_AUSENTE') {
+                        $integridadeArquivos[$relativo] = ['presente' => false, 'sha256' => null, 'bytes' => null];
                         $addPendencia($fonteId, [$itemArquivoId], 'EXPORTACAO_AUSENTE', 'Arquivo de exportação declarado ausente.', $fonteId);
                         $itens[$itemArquivoId] = array_merge($fonteItem, [
                             'item_id' => $itemArquivoId,
@@ -242,6 +290,16 @@ class InventarioLegado
                     throw $e;
                 }
 
+                $this->registro->registrarLeituraDuravel($dirAncora, $pacoteId, [
+                    'ocorrido_em' => $agora->format('Y-m-d\TH:i:s\Z'),
+                    'pacote_id' => $pacoteId,
+                    'execucao_id' => $execucaoId,
+                    'operador_ref' => $operadorRef,
+                    'acao' => in_array($classe, ['kit', 'tesouraria', 'zoom'], true) ? 'leitura_sensivel' : 'leitura',
+                    'classe_acesso' => $classe,
+                    'entidade_ref' => $itemArquivoId,
+                    'resultado' => 'iniciada',
+                ]);
                 $trilha->registrar(
                     $operadorRef,
                     in_array($classe, ['kit', 'tesouraria', 'zoom'], true) ? 'leitura_sensivel' : 'leitura',
@@ -253,6 +311,11 @@ class InventarioLegado
                     $agora,
                 );
                 $leitura = $this->leitor->lerArquivo($caminhoReal, $relativo, $arquivoMeta, $limites, $itemArquivoId);
+                $integridadeArquivos[$relativo] = [
+                    'presente' => true,
+                    'sha256' => is_string($leitura['snapshot_sha256']) ? $leitura['snapshot_sha256'] : null,
+                    'bytes' => is_int($leitura['bytes']) ? $leitura['bytes'] : null,
+                ];
                 $snapshotArquivo = is_string($leitura['snapshot_sha256']) ? $leitura['snapshot_sha256'] : $snapshotFonte;
                 $snapshotArquivos[] = $snapshotArquivo;
                 $contagemInicial[$fonteId]['linhas_lidas'] += (int) $leitura['linhas_lidas'];
@@ -413,9 +476,6 @@ class InventarioLegado
         }
 
         foreach ($rotinas as $indiceRotina => $rotina) {
-            if (! is_array($rotina)) {
-                throw new DiagnosticoLegadoException('Rotina declarada em formato inválido.', 'METADADOS_INVALIDOS');
-            }
             $rotinaId = $rotina['rotina_id'] ?? null;
             $fonteId = $rotina['fonte_id'] ?? null;
             if (! is_string($rotinaId) || preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/', $rotinaId) !== 1 || ! is_string($fonteId)) {
@@ -448,30 +508,42 @@ class InventarioLegado
 
                 continue;
             }
-            $fonte = null;
-            foreach ($fontes as $f) {
-                if ($f['fonte_id'] === $fonteId) {
-                    $fonte = $f;
-                    break;
-                }
+            if (! isset($preAuthRotinas[$indiceRotina])) {
+                throw new AutorizacaoLegadoException('Rotina sem autorização prévia.', 'AUTORIZACAO_AUSENTE');
             }
-            if (! is_array($fonte)) {
-                throw new DiagnosticoLegadoException('Rotina referencia fonte não declarada.', 'METADADOS_INVALIDOS');
-            }
-            $classeFonte = (string) $fonte['classe_acesso'];
-            $classeRotina = is_string($rotina['classe_acesso'] ?? null) ? $rotina['classe_acesso'] : $classeFonte;
-            $authRotina = $this->policy->autorizar($operadorRef, 'catalogar', $fonteId, $classeRotina, $caminhoAutorizacoes, $raizesProibidas, $agora);
-            $autorizacaoRefs[$authRotina['autorizacao_id']] = true;
-            $revalidacao[$fonteId.'|'.$classeRotina] = ['fonte_id' => $fonteId, 'classe_acesso' => $classeRotina, 'acao' => 'catalogar', 'autorizacao_id' => $authRotina['autorizacao_id'], 'prova_hash' => $authRotina['prova_hash']];
-            if (isset($rotina['autorizacao_ref']) && is_string($rotina['autorizacao_ref']) && $rotina['autorizacao_ref'] !== '' && $rotina['autorizacao_ref'] !== $authRotina['autorizacao_id']) {
-                throw new AutorizacaoLegadoException('Referência de autorização da rotina divergente.', 'AUTORIZACAO_ESCOPO');
-            }
+            $pre = $preAuthRotinas[$indiceRotina];
+            $fonte = $pre['fonte'];
+            $classeRotina = $pre['classe'];
+            $authRotina = $pre['auth'];
             $itemRotinaId = $fonteId.':rotina:'.$rotinaId;
-            $camposObrigatorios = ['gatilho', 'entradas_schema', 'saidas_destinos_refs', 'dependencias_refs', 'credencial_refs', 'criterio_equivalencia', 'criterio_aceite'];
-            foreach ($camposObrigatorios as $campo) {
-                if (! array_key_exists($campo, $rotina) || $rotina[$campo] === null || $rotina[$campo] === '' || (is_array($rotina[$campo]) && $rotina[$campo] === [] && in_array($campo, ['entradas_schema', 'saidas_destinos_refs'], true) === false)) {
-                    $addPendencia($fonteId, [$itemRotinaId], 'ROTINA_CAMPO_AUSENTE', "Rotina sem campo obrigatório: {$campo}.", $fonteId);
-                }
+            $gatilho = is_string($rotina['gatilho'] ?? null) && trim($rotina['gatilho']) !== '' ? Redator::texto($rotina['gatilho']) : null;
+            $entradas = $rotina['entradas_schema'] ?? null;
+            $entradasValidas = is_array($entradas) && $entradas !== [];
+            $destinosValidos = is_array($rotina['saidas_destinos_refs'] ?? null) && array_is_list($rotina['saidas_destinos_refs']) && $rotina['saidas_destinos_refs'] !== [] && count(array_filter($rotina['saidas_destinos_refs'], 'is_string')) === count($rotina['saidas_destinos_refs']);
+            $dependenciasValidas = is_array($rotina['dependencias_refs'] ?? null) && array_is_list($rotina['dependencias_refs']) && count(array_filter($rotina['dependencias_refs'], 'is_string')) === count($rotina['dependencias_refs']);
+            $credenciaisValidas = is_array($rotina['credencial_refs'] ?? null) && array_is_list($rotina['credencial_refs']) && count(array_filter($rotina['credencial_refs'], 'is_string')) === count($rotina['credencial_refs']);
+            $eq = is_string($rotina['criterio_equivalencia'] ?? null) && trim($rotina['criterio_equivalencia']) !== '' ? Redator::texto($rotina['criterio_equivalencia']) : null;
+            $aceite = is_string($rotina['criterio_aceite'] ?? null) && trim($rotina['criterio_aceite']) !== '' ? Redator::texto($rotina['criterio_aceite']) : null;
+            if ($gatilho === null) {
+                $addPendencia($fonteId, [$itemRotinaId], 'ROTINA_CAMPO_AUSENTE', 'Rotina sem campo obrigatório: gatilho.', $fonteId);
+            }
+            if (! $entradasValidas) {
+                $addPendencia($fonteId, [$itemRotinaId], 'ROTINA_CAMPO_INVALIDO', 'Rotina sem campo obrigatório válido: entradas_schema.', $fonteId);
+            }
+            if (! $destinosValidos) {
+                $addPendencia($fonteId, [$itemRotinaId], 'ROTINA_CAMPO_INVALIDO', 'Rotina sem campo obrigatório válido: saidas_destinos_refs.', $fonteId);
+            }
+            if (! $dependenciasValidas) {
+                $addPendencia($fonteId, [$itemRotinaId], 'ROTINA_CAMPO_INVALIDO', 'Rotina sem campo obrigatório válido: dependencias_refs.', $fonteId);
+            }
+            if (! $credenciaisValidas) {
+                $addPendencia($fonteId, [$itemRotinaId], 'ROTINA_CAMPO_INVALIDO', 'Rotina sem campo obrigatório válido: credencial_refs.', $fonteId);
+            }
+            if ($eq === null) {
+                $addPendencia($fonteId, [$itemRotinaId], 'ROTINA_CAMPO_AUSENTE', 'Rotina sem campo obrigatório: criterio_equivalencia.', $fonteId);
+            }
+            if ($aceite === null) {
+                $addPendencia($fonteId, [$itemRotinaId], 'ROTINA_CAMPO_AUSENTE', 'Rotina sem campo obrigatório: criterio_aceite.', $fonteId);
             }
             $responsavelRotina = is_string($rotina['responsavel_ref'] ?? null) && trim($rotina['responsavel_ref']) !== '' ? Redator::texto($rotina['responsavel_ref']) : (is_string($fonte['responsavel_ref'] ?? null) ? Redator::texto($fonte['responsavel_ref']) : null);
             if ($responsavelRotina === null) {
@@ -499,18 +571,19 @@ class InventarioLegado
                 'evidencia_ref' => $atividadeRotina['evidencia_ref'],
                 'responsavel_ref' => $atividadeRotina['responsavel_ref'] ?? $responsavelRotina,
                 'autorizacao_ref' => $authRotina['autorizacao_id'],
-                'gatilho' => Redator::valor($rotina['gatilho'] ?? null),
-                'entradas_schema' => Redator::valor($rotina['entradas_schema'] ?? null),
-                'saidas_destinos_refs' => array_values(array_map(static fn (mixed $v): string => Redator::texto((string) $v), is_array($rotina['saidas_destinos_refs'] ?? null) ? $rotina['saidas_destinos_refs'] : [])),
-                'dependencias_refs' => array_values(array_map(static fn (mixed $v): string => Redator::texto((string) $v), is_array($rotina['dependencias_refs'] ?? null) ? $rotina['dependencias_refs'] : [])),
-                'credencial_refs' => array_values(array_map(static fn (mixed $v): string => Redator::texto((string) $v), is_array($rotina['credencial_refs'] ?? null) ? $rotina['credencial_refs'] : [])),
-                'criterio_equivalencia' => is_string($rotina['criterio_equivalencia'] ?? null) ? Redator::texto($rotina['criterio_equivalencia']) : null,
-                'criterio_aceite' => is_string($rotina['criterio_aceite'] ?? null) ? Redator::texto($rotina['criterio_aceite']) : null,
+                'gatilho' => $gatilho,
+                'entradas_schema' => $entradasValidas ? Redator::valor($entradas) : null,
+                'saidas_destinos_refs' => $destinosValidos ? array_map(static fn (mixed $v): string => Redator::texto((string) $v), $rotina['saidas_destinos_refs']) : [],
+                'dependencias_refs' => $dependenciasValidas ? array_map(static fn (mixed $v): string => Redator::texto((string) $v), $rotina['dependencias_refs']) : [],
+                'credencial_refs' => $credenciaisValidas ? array_map(static fn (mixed $v): string => Redator::texto((string) $v), $rotina['credencial_refs']) : [],
+                'criterio_equivalencia' => $eq,
+                'criterio_aceite' => $aceite,
             ];
             $itensPorFonte[$fonteId][] = $itemRotinaId;
         }
 
-        foreach (GuardaCaminhos::listarArquivos($entrada, (int) ($limites['arquivos'] ?? 64)) as $relativo) {
+        $arquivosEntrada = GuardaCaminhos::listarArquivos($entrada, (int) ($limites['arquivos'] ?? 64));
+        foreach ($arquivosEntrada as $relativo) {
             if ($relativo === 'fontes.json') {
                 continue;
             }
@@ -598,6 +671,8 @@ class InventarioLegado
             'estado' => $estado,
             'revalidacao' => array_values($revalidacao),
             'metadados_sha256' => $metadados['hash_original'],
+            'integridade_arquivos' => $integridadeArquivos,
+            'arquivos_entrada' => $arquivosEntrada,
         ];
     }
 
@@ -640,7 +715,7 @@ class InventarioLegado
                 throw new DiagnosticoLegadoException('Fonte do inventário inválida.', 'METADADOS_INVALIDOS');
             }
             $fonteId = $fonte['fonte_id'] ?? null;
-            if (! is_string($fonteId) || preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/', $fonteId) !== 1 || isset($vistos[$fonteId])) {
+            if (! is_string($fonteId) || preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/', $fonteId) !== 1 || preg_match('/[A-Za-z]/', $fonteId) !== 1 || Redator::texto($fonteId) !== $fonteId || isset($vistos[$fonteId])) {
                 throw new DiagnosticoLegadoException('Identificação de fonte inválida ou duplicada.', 'METADADOS_INVALIDOS');
             }
             if (! is_string($fonte['classe_acesso'] ?? null) || $fonte['classe_acesso'] === '') {
