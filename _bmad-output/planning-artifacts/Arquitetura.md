@@ -293,6 +293,8 @@ Não criar root compartilhado, papel comercial, ID humano privilegiado fixo ou b
 
 **Registro de implementação — Story 4.1 (02/01/2027):** conectividade de saída em `integracoes` (colisão com `configuracoes` de textos institucionais reconciliada) e `credenciais_integracao` com segredo cifrado/hidden e confirmação por versão; `ValidarIntegracao` com allowlist https, `ResolverEnderecos` (bloqueio SSRF/loopback/metadados/privado não autorizado, IPs privados explicitamente listados e pinning `CURLOPT_RESOLVE` sem re-resolução), teste `Http` sem redirect, timeout por integração e resposta classificada; `IntegracaoPolicy` por `gestao_configuracao`; rota `/admin/integracoes` + `/admin/integracoes/{salvar|rotacionar|testar}`, view no-store e trilha redigida.
 
+**Registro de implementação — Story 4.2 (02/01/2027):** outbox de mensagens em `grupos_mensagem`, `mensagens_saida`, `rotinas_programadas` e `execucoes_rotinas`; serviço `EnviarMensagem` com intenção+trilha transacional, modelo fixo `teste_institucional_v1`, job por ID após commit, revalidação no worker, rate limit/circuit breaker/backoff e estados `pendente/processando/aceito_tecnico/falha/desconhecido/suspenso`; adaptador `Evolution` autenticado/pinned sem log de payload; `MensagemSaidaPolicy` por `gestao_comunicacao`; `/admin/mensagens` no-store.
+
 ## 5. Estratégia de PostgreSQL e modelagem
 
 

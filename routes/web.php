@@ -14,6 +14,7 @@ use App\Http\Controllers\GerirContaController;
 use App\Http\Controllers\IntegracaoController;
 use App\Http\Controllers\ManterEncargoController;
 use App\Http\Controllers\ManterPessoaController;
+use App\Http\Controllers\MensagemSaidaController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\RecepcaoController;
 use App\Http\Controllers\RecuperacaoEmailController;
@@ -100,6 +101,9 @@ Route::middleware(['auth', 'usuario.ativo'])->group(function (): void {
     Route::post('/admin/pedidos/{solicitacao}/responder', [TriagemController::class, 'responder'])->whereNumber('solicitacao')->name('admin.pedidos.responder');
     Route::get('/admin/atendimento/recepcao', [RecepcaoController::class, 'adminIndex'])->name('admin.recepcao.index');
     Route::put('/admin/atendimento/recepcao', [RecepcaoController::class, 'adminUpdate'])->name('admin.recepcao.update');
+    Route::get('/admin/mensagens', [MensagemSaidaController::class, 'index'])->name('admin.mensagens.index');
+    Route::post('/admin/mensagens/{acao}', [MensagemSaidaController::class, 'executar'])->whereIn('acao', ['grupo', 'teste', 'reprocessar'])->name('admin.mensagens.executar');
+
     Route::get('/admin/integracoes', [IntegracaoController::class, 'index'])->name('admin.integracoes.index');
     Route::post('/admin/integracoes/{acao}', [IntegracaoController::class, 'executar'])->whereIn('acao', ['salvar', 'rotacionar', 'testar'])->name('admin.integracoes.executar');
 

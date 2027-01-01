@@ -90,6 +90,11 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 
 ## Implementation Notes
 
+- Migration `2027_01_02_000026_criar_mensagens`: `grupos_mensagem` (identificador cifrado/hidden + hash HMAC), `mensagens_saida` (outbox com chave idempotente única, estados CHECK, contexto cifrado, vínculo opcional a rotina/evento/papel), `rotinas_programadas` e `execucoes_rotinas`; timestamps UTC com `UtcDatetime`.
+- `EnviarMensagem`: autoriza destino (sem expor identificador), registra intenção + trilha na mesma transação com modelo fixo `teste_institucional_v1`, sem texto/destino livre na rota; job `App\Jobs\EnviarMensagem` carrega só ID e é enfileirado após commit; claim atômico, revalidação de flag/integração/credencial/destino/modelo/autoridade do remetente ou rotina, rate limit por minuto, circuit breaker, backoff configurável, estados `pendente/processando/aceito_tecnico/falha/desconhecido/suspenso`; timeout/queda após possível aceite vira `desconhecido` sem retry cego; reinício antigo em `processando` vira `desconhecido`; reprocessamento só de `falha`, reaproveitando a mesma intenção/chave.
+- `Evolution`: adaptador autenticado com endpoint validado/pinning, sem log de payload/contato, contrato JSON e ID externo mínimo; aceite técnico não afirma entrega humana. `MensagemSaidaPolicy` usa `gestao_comunicacao` (CG/SG; nova capacidade na matriz) separada de `gestao_configuracao`; controller/view no-store com allowlist positiva de old input e negativa auditada com 503 em falha de trilha.
+- Testes `MensagemSaidaTest` (6/58) e `MensagemSaidaPostgresTest` (constraints de status/origem/papel/idempotência).
+
 ## Spec Change Log
 
 - 01/01/2027 — Hotfix BMAD (Issue #90): a Story 4.2 permanece transporte Evolution API/WhatsApp; o e-mail transacional SMTP Gmail é serviço compartilhado D3/D7 (segredo em variável de ambiente), consumido pela Story 4.8 para os avisos de RF-ATENDIMENTO-001.
@@ -97,6 +102,9 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 ## Review Triage Log
 
 ## Verification
+
+- `./scripts/testar.sh` e `./scripts/testar.sh --postgres` (direct + snapshot) verdes; Pint/PHPStan OK; snapshot atualizado.
+- Acessibilidade visual manual 360–1440 px/zoom 200% pendente de validação humana (UI segue padrão CL-04).
 
 **Commands:**
 

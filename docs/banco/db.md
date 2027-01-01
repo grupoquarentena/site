@@ -134,6 +134,17 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | eventos_outbox | estado | character varying | NO |
 | eventos_outbox | created_at | timestamp with time zone | YES |
 | eventos_outbox | updated_at | timestamp with time zone | YES |
+| execucoes_rotinas | id | bigint | NO |
+| execucoes_rotinas | rotina_id | bigint | YES |
+| execucoes_rotinas | rotina_chave | character varying | NO |
+| execucoes_rotinas | iniciada_em | timestamp with time zone | NO |
+| execucoes_rotinas | terminada_em | timestamp with time zone | YES |
+| execucoes_rotinas | status | character varying | NO |
+| execucoes_rotinas | correlacao | character varying | NO |
+| execucoes_rotinas | erro_redigido | character varying | YES |
+| execucoes_rotinas | heartbeat_em | timestamp with time zone | YES |
+| execucoes_rotinas | created_at | timestamp with time zone | YES |
+| execucoes_rotinas | updated_at | timestamp with time zone | YES |
 | failed_jobs | id | bigint | NO |
 | failed_jobs | uuid | character varying | NO |
 | failed_jobs | connection | text | NO |
@@ -141,6 +152,16 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | failed_jobs | payload | text | NO |
 | failed_jobs | exception | text | NO |
 | failed_jobs | failed_at | timestamp with time zone | NO |
+| grupos_mensagem | id | bigint | NO |
+| grupos_mensagem | nome | character varying | NO |
+| grupos_mensagem | identificador_cipher | text | NO |
+| grupos_mensagem | identificador_hash | character varying | NO |
+| grupos_mensagem | finalidade | character varying | NO |
+| grupos_mensagem | ativo | boolean | NO |
+| grupos_mensagem | autorizado_por | bigint | YES |
+| grupos_mensagem | autorizado_em | timestamp with time zone | YES |
+| grupos_mensagem | created_at | timestamp with time zone | YES |
+| grupos_mensagem | updated_at | timestamp with time zone | YES |
 | horarios_reuniao | id | bigint | NO |
 | horarios_reuniao | reuniao_id | bigint | NO |
 | horarios_reuniao | encargo_id | bigint | NO |
@@ -196,6 +217,30 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | jobs | reserved_at | integer | YES |
 | jobs | available_at | integer | NO |
 | jobs | created_at | integer | NO |
+| mensagens_saida | id | bigint | NO |
+| mensagens_saida | grupo_id | bigint | YES |
+| mensagens_saida | destinatario_cipher | text | YES |
+| mensagens_saida | modelo_chave | character varying | NO |
+| mensagens_saida | modelo_versao | bigint | NO |
+| mensagens_saida | dono_modulo | character varying | NO |
+| mensagens_saida | origem | character varying | NO |
+| mensagens_saida | correlacao | character varying | NO |
+| mensagens_saida | status | character varying | NO |
+| mensagens_saida | chave_idempotencia | character varying | NO |
+| mensagens_saida | externo_id | character varying | YES |
+| mensagens_saida | tentativas | integer | NO |
+| mensagens_saida | agendada_em | timestamp with time zone | YES |
+| mensagens_saida | proxima_tentativa_em | timestamp with time zone | YES |
+| mensagens_saida | atualizado_em | timestamp with time zone | NO |
+| mensagens_saida | rotina_id | bigint | YES |
+| mensagens_saida | origem_versao | bigint | YES |
+| mensagens_saida | evento_id | bigint | YES |
+| mensagens_saida | papel | character varying | YES |
+| mensagens_saida | erro_redigido | character varying | YES |
+| mensagens_saida | contexto_cifrado | text | YES |
+| mensagens_saida | criado_por | bigint | YES |
+| mensagens_saida | created_at | timestamp with time zone | YES |
+| mensagens_saida | updated_at | timestamp with time zone | YES |
 | migrations | id | integer | NO |
 | migrations | migration | character varying | NO |
 | migrations | batch | integer | NO |
@@ -279,6 +324,18 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | reunioes | versao | bigint | NO |
 | reunioes | created_at | timestamp with time zone | YES |
 | reunioes | updated_at | timestamp with time zone | YES |
+| rotinas_programadas | id | bigint | NO |
+| rotinas_programadas | chave | character varying | NO |
+| rotinas_programadas | nome | character varying | NO |
+| rotinas_programadas | ativo | boolean | NO |
+| rotinas_programadas | agenda | jsonb | YES |
+| rotinas_programadas | dono_modulo | character varying | NO |
+| rotinas_programadas | proxima_execucao | timestamp with time zone | YES |
+| rotinas_programadas | versao | bigint | NO |
+| rotinas_programadas | modelo_chave | character varying | YES |
+| rotinas_programadas | destino_ref_cipher | text | YES |
+| rotinas_programadas | created_at | timestamp with time zone | YES |
+| rotinas_programadas | updated_at | timestamp with time zone | YES |
 | sessions | id | character varying | NO |
 | sessions | user_id | bigint | YES |
 | sessions | ip_address | character varying | YES |

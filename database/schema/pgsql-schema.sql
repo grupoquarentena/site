@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict FRMyXHCWwtz87YXEYThdeGEYFfZbZATxNZfkPvDGRhk10PZ47p5YDu3z8G3uIJ9
+\restrict QbHe08YiHNtiTEiju0MrjFmpod3jzZdgbzN8o2yuvakc9W8DDD6n5qRqoPnL0nV
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -534,6 +534,45 @@ ALTER SEQUENCE public.eventos_outbox_id_seq OWNED BY public.eventos_outbox.id;
 
 
 --
+-- Name: execucoes_rotinas; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.execucoes_rotinas (
+    id bigint NOT NULL,
+    rotina_id bigint,
+    rotina_chave character varying(80) NOT NULL,
+    iniciada_em timestamp(0) with time zone NOT NULL,
+    terminada_em timestamp(0) with time zone,
+    status character varying(30) NOT NULL,
+    correlacao character varying(64) NOT NULL,
+    erro_redigido character varying(500),
+    heartbeat_em timestamp(0) with time zone,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone,
+    CONSTRAINT execucoes_rotinas_status_check CHECK (((status)::text = ANY ((ARRAY['em_execucao'::character varying, 'sucesso'::character varying, 'falha'::character varying, 'parcial'::character varying])::text[])))
+);
+
+
+--
+-- Name: execucoes_rotinas_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.execucoes_rotinas_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: execucoes_rotinas_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.execucoes_rotinas_id_seq OWNED BY public.execucoes_rotinas.id;
+
+
+--
 -- Name: failed_jobs; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -565,6 +604,45 @@ CREATE SEQUENCE public.failed_jobs_id_seq
 --
 
 ALTER SEQUENCE public.failed_jobs_id_seq OWNED BY public.failed_jobs.id;
+
+
+--
+-- Name: grupos_mensagem; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.grupos_mensagem (
+    id bigint NOT NULL,
+    nome character varying(120) NOT NULL,
+    identificador_cipher text NOT NULL,
+    identificador_hash character varying(64) NOT NULL,
+    finalidade character varying(60) NOT NULL,
+    ativo boolean DEFAULT true NOT NULL,
+    autorizado_por bigint,
+    autorizado_em timestamp(0) with time zone,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone,
+    CONSTRAINT grupos_mensagem_finalidade_check CHECK (((finalidade)::text <> ''::text)),
+    CONSTRAINT grupos_mensagem_nome_check CHECK (((nome)::text <> ''::text))
+);
+
+
+--
+-- Name: grupos_mensagem_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.grupos_mensagem_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: grupos_mensagem_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.grupos_mensagem_id_seq OWNED BY public.grupos_mensagem.id;
 
 
 --
@@ -745,6 +823,62 @@ CREATE SEQUENCE public.jobs_id_seq
 --
 
 ALTER SEQUENCE public.jobs_id_seq OWNED BY public.jobs.id;
+
+
+--
+-- Name: mensagens_saida; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.mensagens_saida (
+    id bigint NOT NULL,
+    grupo_id bigint,
+    destinatario_cipher text,
+    modelo_chave character varying(80) NOT NULL,
+    modelo_versao bigint DEFAULT '1'::bigint NOT NULL,
+    dono_modulo character varying(60) DEFAULT 'comunicacao'::character varying NOT NULL,
+    origem character varying(30) NOT NULL,
+    correlacao character varying(64) NOT NULL,
+    status character varying(30) DEFAULT 'pendente'::character varying NOT NULL,
+    chave_idempotencia character varying(128) NOT NULL,
+    externo_id character varying(120),
+    tentativas integer DEFAULT 0 NOT NULL,
+    agendada_em timestamp(0) with time zone,
+    proxima_tentativa_em timestamp(0) with time zone,
+    atualizado_em timestamp(0) with time zone NOT NULL,
+    rotina_id bigint,
+    origem_versao bigint,
+    evento_id bigint,
+    papel character varying(10),
+    erro_redigido character varying(500),
+    contexto_cifrado text,
+    criado_por bigint,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone,
+    CONSTRAINT mensagens_saida_modelo_versao_check CHECK ((modelo_versao >= 1)),
+    CONSTRAINT mensagens_saida_origem_check CHECK (((origem)::text = ANY ((ARRAY['web'::character varying, 'rotina'::character varying, 'evento'::character varying])::text[]))),
+    CONSTRAINT mensagens_saida_papel_check CHECK (((papel IS NULL) OR ((papel)::text = ANY ((ARRAY['CG'::character varying, 'SG'::character varying])::text[])))),
+    CONSTRAINT mensagens_saida_status_check CHECK (((status)::text = ANY ((ARRAY['pendente'::character varying, 'processando'::character varying, 'aceito_tecnico'::character varying, 'falha'::character varying, 'desconhecido'::character varying, 'suspenso'::character varying])::text[]))),
+    CONSTRAINT mensagens_saida_tentativas_check CHECK ((tentativas >= 0))
+);
+
+
+--
+-- Name: mensagens_saida_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.mensagens_saida_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: mensagens_saida_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.mensagens_saida_id_seq OWNED BY public.mensagens_saida.id;
 
 
 --
@@ -1071,6 +1205,47 @@ ALTER SEQUENCE public.reunioes_id_seq OWNED BY public.reunioes.id;
 
 
 --
+-- Name: rotinas_programadas; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.rotinas_programadas (
+    id bigint NOT NULL,
+    chave character varying(80) NOT NULL,
+    nome character varying(120) NOT NULL,
+    ativo boolean DEFAULT false NOT NULL,
+    agenda jsonb,
+    dono_modulo character varying(60) DEFAULT 'comunicacao'::character varying NOT NULL,
+    proxima_execucao timestamp(0) with time zone,
+    versao bigint DEFAULT '1'::bigint NOT NULL,
+    modelo_chave character varying(80),
+    destino_ref_cipher text,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone,
+    CONSTRAINT rotinas_programadas_chave_check CHECK (((chave)::text <> ''::text)),
+    CONSTRAINT rotinas_programadas_versao_check CHECK ((versao >= 1))
+);
+
+
+--
+-- Name: rotinas_programadas_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.rotinas_programadas_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: rotinas_programadas_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.rotinas_programadas_id_seq OWNED BY public.rotinas_programadas.id;
+
+
+--
 -- Name: sessions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1380,10 +1555,24 @@ ALTER TABLE ONLY public.eventos_outbox ALTER COLUMN id SET DEFAULT nextval('publ
 
 
 --
+-- Name: execucoes_rotinas id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.execucoes_rotinas ALTER COLUMN id SET DEFAULT nextval('public.execucoes_rotinas_id_seq'::regclass);
+
+
+--
 -- Name: failed_jobs id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.failed_jobs ALTER COLUMN id SET DEFAULT nextval('public.failed_jobs_id_seq'::regclass);
+
+
+--
+-- Name: grupos_mensagem id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.grupos_mensagem ALTER COLUMN id SET DEFAULT nextval('public.grupos_mensagem_id_seq'::regclass);
 
 
 --
@@ -1412,6 +1601,13 @@ ALTER TABLE ONLY public.integracoes ALTER COLUMN id SET DEFAULT nextval('public.
 --
 
 ALTER TABLE ONLY public.jobs ALTER COLUMN id SET DEFAULT nextval('public.jobs_id_seq'::regclass);
+
+
+--
+-- Name: mensagens_saida id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mensagens_saida ALTER COLUMN id SET DEFAULT nextval('public.mensagens_saida_id_seq'::regclass);
 
 
 --
@@ -1468,6 +1664,13 @@ ALTER TABLE ONLY public.regras_servico ALTER COLUMN id SET DEFAULT nextval('publ
 --
 
 ALTER TABLE ONLY public.reunioes ALTER COLUMN id SET DEFAULT nextval('public.reunioes_id_seq'::regclass);
+
+
+--
+-- Name: rotinas_programadas id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.rotinas_programadas ALTER COLUMN id SET DEFAULT nextval('public.rotinas_programadas_id_seq'::regclass);
 
 
 --
@@ -1642,6 +1845,14 @@ ALTER TABLE ONLY public.eventos_outbox
 
 
 --
+-- Name: execucoes_rotinas execucoes_rotinas_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.execucoes_rotinas
+    ADD CONSTRAINT execucoes_rotinas_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: failed_jobs failed_jobs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1655,6 +1866,22 @@ ALTER TABLE ONLY public.failed_jobs
 
 ALTER TABLE ONLY public.failed_jobs
     ADD CONSTRAINT failed_jobs_uuid_unique UNIQUE (uuid);
+
+
+--
+-- Name: grupos_mensagem grupos_mensagem_identificador_hash_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.grupos_mensagem
+    ADD CONSTRAINT grupos_mensagem_identificador_hash_unique UNIQUE (identificador_hash);
+
+
+--
+-- Name: grupos_mensagem grupos_mensagem_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.grupos_mensagem
+    ADD CONSTRAINT grupos_mensagem_pkey PRIMARY KEY (id);
 
 
 --
@@ -1735,6 +1962,22 @@ ALTER TABLE ONLY public.job_batches
 
 ALTER TABLE ONLY public.jobs
     ADD CONSTRAINT jobs_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: mensagens_saida mensagens_saida_chave_idempotencia_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mensagens_saida
+    ADD CONSTRAINT mensagens_saida_chave_idempotencia_unique UNIQUE (chave_idempotencia);
+
+
+--
+-- Name: mensagens_saida mensagens_saida_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mensagens_saida
+    ADD CONSTRAINT mensagens_saida_pkey PRIMARY KEY (id);
 
 
 --
@@ -1831,6 +2074,22 @@ ALTER TABLE ONLY public.regras_servico
 
 ALTER TABLE ONLY public.reunioes
     ADD CONSTRAINT reunioes_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: rotinas_programadas rotinas_programadas_chave_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.rotinas_programadas
+    ADD CONSTRAINT rotinas_programadas_chave_unique UNIQUE (chave);
+
+
+--
+-- Name: rotinas_programadas rotinas_programadas_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.rotinas_programadas
+    ADD CONSTRAINT rotinas_programadas_pkey PRIMARY KEY (id);
 
 
 --
@@ -2302,6 +2561,22 @@ ALTER TABLE ONLY public.eventos_outbox
 
 
 --
+-- Name: execucoes_rotinas execucoes_rotinas_rotina_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.execucoes_rotinas
+    ADD CONSTRAINT execucoes_rotinas_rotina_id_foreign FOREIGN KEY (rotina_id) REFERENCES public.rotinas_programadas(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: grupos_mensagem grupos_mensagem_autorizado_por_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.grupos_mensagem
+    ADD CONSTRAINT grupos_mensagem_autorizado_por_foreign FOREIGN KEY (autorizado_por) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: horarios_reuniao horarios_reuniao_encargo_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2355,6 +2630,38 @@ ALTER TABLE ONLY public.inicializacoes
 
 ALTER TABLE ONLY public.integracoes
     ADD CONSTRAINT integracoes_modificado_por_foreign FOREIGN KEY (modificado_por) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: mensagens_saida mensagens_saida_criado_por_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mensagens_saida
+    ADD CONSTRAINT mensagens_saida_criado_por_foreign FOREIGN KEY (criado_por) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: mensagens_saida mensagens_saida_evento_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mensagens_saida
+    ADD CONSTRAINT mensagens_saida_evento_id_foreign FOREIGN KEY (evento_id) REFERENCES public.eventos_outbox(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: mensagens_saida mensagens_saida_grupo_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mensagens_saida
+    ADD CONSTRAINT mensagens_saida_grupo_id_foreign FOREIGN KEY (grupo_id) REFERENCES public.grupos_mensagem(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: mensagens_saida mensagens_saida_rotina_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mensagens_saida
+    ADD CONSTRAINT mensagens_saida_rotina_id_foreign FOREIGN KEY (rotina_id) REFERENCES public.rotinas_programadas(id) ON DELETE RESTRICT;
 
 
 --
@@ -2481,13 +2788,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict FRMyXHCWwtz87YXEYThdeGEYFfZbZATxNZfkPvDGRhk10PZ47p5YDu3z8G3uIJ9
+\unrestrict QbHe08YiHNtiTEiju0MrjFmpod3jzZdgbzN8o2yuvakc9W8DDD6n5qRqoPnL0nV
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict JCeRFAtmBrGYa6SIXAl0EdMv5dbKOYZ73euxNowzYStRoqhmJZlKtWgwBUbJAlU
+\restrict k3hZ5z6svT43vDLW3dq7mQCRB121GPze5nHHTxhatSefesmKo4wXAh6hjQTJnU3
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -2537,6 +2844,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 26	2026_12_31_000023_evidencia_resposta	24
 27	2027_01_01_000024_implementar_d3_d7	25
 28	2027_01_02_000025_criar_integracoes	26
+29	2027_01_02_000026_criar_mensagens	27
 \.
 
 
@@ -2544,11 +2852,11 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 28, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 29, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict JCeRFAtmBrGYa6SIXAl0EdMv5dbKOYZ73euxNowzYStRoqhmJZlKtWgwBUbJAlU
+\unrestrict k3hZ5z6svT43vDLW3dq7mQCRB121GPze5nHHTxhatSefesmKo4wXAh6hjQTJnU3

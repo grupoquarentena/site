@@ -14,4 +14,21 @@ return [
         'verify_path' => (string) env('QUARENTENA_INTEGRACOES_VERIFY_PATH', '/instance/fetchInstances'),
         'timeout_segundos' => (int) env('QUARENTENA_INTEGRACOES_TIMEOUT', 5),
     ],
+
+    'mensagens' => [
+        /* Gate operacional do transporte: desligado até homologação de contrato/canal/worker/parâmetros 03/08/13. */
+        'habilitada' => (bool) env('QUARENTENA_MENSAGENS_HABILITADA', false),
+        'evolution_instance' => (string) env('QUARENTENA_EVOLUTION_INSTANCE', 'quarentena'),
+        'modelos' => [
+            'teste_institucional_v1' => [
+                'versao' => 1,
+                'conteudo' => 'Mensagem de teste institucional sanitizada do Grupo QuarenteNA. Nenhum dado pessoal, contato ou conteúdo privado.',
+            ],
+        ],
+        'max_tentativas' => (int) env('QUARENTENA_MENSAGENS_MAX_TENTATIVAS', 3),
+        'backoff_segundos' => [30, 120, 600],
+        'rate_limit_por_minuto' => (int) env('QUARENTENA_MENSAGENS_RATE_MIN', 20),
+        'circuit_breaker_falhas' => (int) env('QUARENTENA_MENSAGENS_CIRCUITO_FALHAS', 5),
+        'circuit_breaker_segundos' => (int) env('QUARENTENA_MENSAGENS_CIRCUITO_SEGUNDOS', 300),
+    ],
 ];
