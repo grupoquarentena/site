@@ -22,7 +22,7 @@ context: []
 
 **Never:** Correios continua no serviço próprio `cirinho/rastreio-correios` (Python/FastAPI, stack `rastreio-correios`) separado; Laravel usa REST privado autenticado (`Authorization: Bearer`), não inclui scraping PHP. Não inferir identidade pelo Zoom, unir homônimos ou expor PII em grupo, navegador persistente, logs, cache, analytics ou export comum.
 
-**Dependências diretas/capacidades:** 6.4/6.5; serviço próprio `cirinho/rastreio-correios` (stack `rastreio-correios`, porta privada 18000 no nó hermes) via REST privado com `API_TOKEN`/Bearer (`GET /v1/rastreio/{codigo}`, `POST /v1/rastreio` para 2–20 códigos). **RF principais:** `RF-KIT-009`, `RF-KIT-010`, `RF-KIT-015`, `RF-KIT-016`, `RF-AUTOMACOES-006`.
+**Dependências diretas/capacidades:** 6.4/6.5; serviço próprio `cirinho/rastreio-correios` (stack `rastreio-correios`, porta 18000 no nó hermes (escuta em 0.0.0.0; exigir firewall/ACL)) via REST privado com `API_TOKEN`/Bearer (`GET /v1/rastreio/{codigo}`, `POST /v1/rastreio` para 2–20 códigos). **RF principais:** `RF-KIT-009`, `RF-KIT-010`, `RF-KIT-015`, `RF-KIT-016`, `RF-AUTOMACOES-006`.
 
 **Matriz de cobertura:** RF-KIT-009 AC-01–04, RF-KIT-010 AC-01–04, RF-KIT-015 AC-01–04, RF-KIT-016 AC-01–04, RF-AUTOMACOES-006 AC-01–04, RF-KIT-017 AC-01–04.
 
@@ -38,7 +38,7 @@ Gate: parâmetros 03/06/13 pertinentes e recuperação isolada E14-recuperacao �
 
 Gate D7: **decidida em 01/01/2027** — CG/SG responsáveis pela Mesa; recuperação de senha/acesso por e-mail; TTL/limites/revogação/rotação/expiração devem ser configurados e testados antes da habilitação operacional (pendente); CLI de contingência e elevação permanecem desabilitadas por padrão até homologação (não habilitar por esta Story).
 
-Gate: homologação do `rastreio-correios` (token obrigatório, rede privada, allowlist, limites 8/10 min e lote 2–20, termos, estabilidade do scraper, expurgo auxiliar e fallback manual) — permanece aberto para operação real, não para documentar a integração; nunca usar dados reais sem homologação.
+Gate: homologação do `rastreio-correios` (token obrigatório, acesso restrito por firewall/ACL (porta 18000 escuta em 0.0.0.0), allowlist, limites 8/10 min e lote 2–20, termos, estabilidade do scraper, expurgo auxiliar e fallback manual) — permanece aberto para operação real, não para documentar a integração; nunca usar dados reais sem homologação.
 
 ## I/O & Edge-Case Matrix
 
@@ -66,7 +66,7 @@ Gate: homologação do `rastreio-correios` (token obrigatório, rede privada, al
 - [ ] `database/schema/pgsql-schema.sql` -- Executar `./scripts/banco-atualizar.sh` e conferir snapshot -- validar DDL real.
 - [ ] `docs/banco/db.md` -- Atualizar catálogo e harmonizar `_bmad-output/planning-artifacts/Arquitetura.md` se a decisão alterar o modelo -- documentar restrições e classificação.
 - [ ] `app/Funcionalidades/KitIngresso/RegistrarRastreio.php` -- [novo] Normalizar tempo e identidade antes de inserir. Revalidar remessa aberta e autoridade antes da consulta e da gravação. Tratar timeout, HTTP inválido, CAPTCHA/Turnstile e rejeição com backoff, jitter, limites e circuit breaker. Auditar atualização manual -- cumprir a matriz sem efeitos duplicados.
-- [ ] `app/Funcionalidades/Integracoes/Correios.php` -- [novo] chamar `cirinho/rastreio-correios` via REST privada com `Authorization: Bearer` (`API_TOKEN` em env/segredo), usando `GET /v1/rastreio/{codigo}` ou `POST /v1/rastreio` (2–20 códigos), validar contrato/erros e bloquear acesso pelo navegador -- isolar a integração da operação principal.
+- [ ] `app/Funcionalidades/Integracoes/Correios.php` -- [novo] chamar `cirinho/rastreio-correios` via REST com acesso restrito por firewall/ACL e `Authorization: Bearer` (`API_TOKEN` em env/segredo), usando `GET /v1/rastreio/{codigo}` ou `POST /v1/rastreio` (2–20 códigos), validar contrato/erros e bloquear acesso pelo navegador -- isolar a integração da operação principal.
 - [ ] `app/Jobs/ConsultarCorreios.php` -- [novo] Processar remessas abertas pela agenda e reconsulta autorizada -- controlar concorrência e falhas.
 - [ ] `routes/console.php` -- Agendar job nos limites homologados -- evitar consulta de remessa finalizada.
 - [ ] `app/Policies/KitIngressoPolicy.php` -- Aplicar reconsultar e registrarEvento por recurso, inclusive chamadas diretas -- impedir acesso por herança.
@@ -80,7 +80,7 @@ Gate: homologação do `rastreio-correios` (token obrigatório, rede privada, al
 - **AC-01.** **Given** remessa não finalizada, token privado configurado e job agendado; **When** consultar REST autenticada de rastreio; **Then** validar resposta/timeout, normalizar eventos e gravar cada identidade de evento uma vez no PostgreSQL.
 - **AC-02.** **Given** resposta repetida, execução paralela ou ordem externa invertida; **When** processar eventos equivalentes; **Then** deduplicar por chave estável da remessa/evento, preservar cronologia e impedir regressão indevida de estado.
 - **AC-03.** **Given** serviço fora, CAPTCHA/Turnstile, HTTP inválido ou credencial rejeitada; **When** tentar consultar por agenda ou reconsulta manual autorizada; **Then** manter último evento e próximo retry com timeout, backoff/jitter, limites e circuit breaker básico; oferecer atualização manual auditada sem simular sucesso. Revalidar remessa não finalizada e mandato/autoridade da ação antes do efeito; diagnóstico comum não revela código, contato ou endereço.
-- **AC-04.** **Given** browser ou ator sem direito tenta acessar serviço privado/código; **When** acessar consulta diretamente; **Then** impedir acesso direto e ocultar credenciais, contato e código de saída pública; teste de segurança da rede privada.
+- **AC-04.** **Given** browser ou ator sem direito tenta acessar serviço restrito/código; **When** acessar consulta diretamente; **Then** impedir acesso direto e ocultar credenciais, contato e código de saída pública; teste de segurança da rede privada.
 
 ## Implementation Notes
 

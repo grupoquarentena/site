@@ -43,7 +43,7 @@ revision: "Issue #35: 15 Epics e 101 Stories aprovados como planejamento condici
 **Checkout de continuidade (#35):** o responsável escolheu `C:\backup\Documentos\repositorios\Sites\quarentena`, equivalente a `/mnt/c/backup/Documentos/repositorios/Sites/quarentena` no WSL, e removeu o checkout Linux anterior. Validar caminhos Docker/MCP, mounts, permissões, arquivos ignorados e preservação dos recursos locais antes da futura implementação; não presumir que a homologação no checkout anterior comprova o runtime neste caminho. Essa verificação não bloqueia a elaboração de `epics.md` nem autoriza recriar o clone removido ou reinstalar dependências.
 
 
-**Confirmado no rastreador escolhido:** o serviço próprio `cirinho/rastreio-correios` é Python/FastAPI, disponibiliza REST privada (`GET /v1/rastreio/{codigo}`, `POST /v1/rastreio` para 2–20 códigos e `/health`), autenticação `Authorization: Bearer` por `API_TOKEN`/`API_TOKEN_FILE`, cache de 60/30 min e fila com pacing de 8 consultas/10 min. A stack Portainer `rastreio-correios` roda no nó `hermes`, em rede host privada na porta 18000, com Chrome headless/Xvfb e volume próprio; o antigo `correios_rastreamento` (scraping externo) parou de funcionar e não é mais a fonte planejada. PostgreSQL continua sendo a fonte oficial do histórico institucional.
+**Confirmado no rastreador escolhido:** o serviço próprio `cirinho/rastreio-correios` é Python/FastAPI, disponibiliza REST (`GET /v1/rastreio/{codigo}`, `POST /v1/rastreio` para 2–20 códigos e `/health`), autenticação `Authorization: Bearer` por `API_TOKEN`/`API_TOKEN_FILE`, cache de 60/30 min e fila com pacing de 8 consultas/10 min. A stack Portainer `rastreio-correios` roda no nó `hermes`, em rede host na porta 18000 (escuta em `0.0.0.0`: o acesso deve ser restrito por firewall/ACL, requisito operacional a verificar antes do uso real), com Chrome headless/Xvfb e volume próprio; o antigo `correios_rastreamento` (scraping externo) parou de funcionar e não é mais a fonte planejada. PostgreSQL continua sendo a fonte oficial do histórico institucional.
 
 
 Referências: [fundação Laravel de inspiração](https://github.com/cirinho/template-laravel-bmad), [documentação Laravel](https://laravel.com/docs), [código e README do rastreio-correios](https://github.com/cirinho/rastreio-correios) e a stack `rastreio-correios` no Portainer. O contrato efetivo é o código adaptado neste repositório, não o estado remoto do template.
@@ -83,7 +83,7 @@ flowchart TB
   SCHED[Laravel scheduler] --> Q
   WORK --> PG
   SCHED --> PG
-  WORK <--> COR[Serviço Python rastreio-correios REST - rede privada]
+  WORK <--> COR[Serviço rastreio-correios REST - acesso restrito por firewall/ACL]
   WORK <--> APIs[ASAAS / Zoom / Evolution API]
   PHP --> ST[Storage documentos / anexos]
   PG --> BACK[pg_dump + restore exercitado]
@@ -1183,21 +1183,20 @@ erDiagram
 ### 8.1. Rastreio Correios: serviço próprio `rastreio-correios` para o Kit Ingresso
 
 
-**Fonte selecionada pelo projeto:** [`cirinho/rastreio-correios`](https://github.com/cirinho/rastreio-correios), solução própria em **Python/FastAPI** implantada na stack Portainer **`rastreio-correios`** (nó `hermes`, rede host privada na porta 18000, Chrome headless/Xvfb e volume próprio). O antigo serviço `correios_rastreamento` (`opastorello/correios-rastreamento`) deixou de funcionar e **não** é mais dependência planejada. O serviço não é biblioteca nativa Laravel; deve ser integrado por HTTP autenticado **apenas na rede privada**.
+**Fonte selecionada pelo projeto:** [`cirinho/rastreio-correios`](https://github.com/cirinho/rastreio-correios), solução própria em **Python/FastAPI** implantada na stack Portainer **`rastreio-correios`** (nó `hermes`, rede host, porta 18000; escuta em `0.0.0.0` e exige firewall/ACL para restringir acesso — requisito operacional a verificar antes do uso real; Chrome headless/Xvfb e volume próprio). O antigo serviço `correios_rastreamento` (`opastorello/correios-rastreamento`) deixou de funcionar e **não** é mais dependência planejada. O serviço não é biblioteca nativa Laravel; deve ser integrado por HTTP autenticado **apenas na rede privada**.
 
 | Contrato | Valor/diretriz do `cirinho/rastreio-correios` | Regra QuarenteNA |
 |---|---|---|
 | Objeto único | `GET /v1/rastreio/{codigo}`; código SRO (`AA123456789BR`) | Laravel chama com código da remessa permitida; valida contrato e códigos de erro |
 | Múltiplos | `POST /v1/rastreio` com `{"codigos":[...]}` para 2–20 códigos únicos; um token Turnstile por lote | Worker agrupa consultas permitidas, sem misturar autorização entre kits; preserva ordem/erros por item |
 | Health | `GET /health` | Observabilidade técnica; falha não remove dados existentes |
-| Segurança | `API_TOKEN`/`API_TOKEN_FILE`; com token definido, exige `Authorization: Bearer <token>` (401 `nao_autorizado` antes do cache) | Token **obrigatório em produção**, em variável de ambiente/segredo fora do Git + rede privada; nunca expor no navegador |
+| Segurança | `API_TOKEN`/`API_TOKEN_FILE`; com token definido, exige `Authorization: Bearer <token>` (401 `nao_autorizado` antes do cache) | Token **obrigatório em produção**, em variável de ambiente/segredo fora do Git + acesso restrito por firewall/ACL/rede (verificar, pois a porta 18000 escuta em 0.0.0.0); nunca expor no navegador |
 | Resposta | `codigo`, `tipo`, `categoria`, `situacao`, `atrasado`, `previsao_entrega`, `consultado_em`, `cache` e `eventos[]` normalizados (`data`, `hora`, `codigo`, `tipo`, `descricao`, `detalhe`, `local`, `uf`, `unidade`) | Normalizar para `eventos_rastreio`; `consultado_em` em America/Bahia convertido a UTC; `hash_evento` único por remessa/ocorrência |
 | Cache/fila | Cache positivo 60 min (30 min se último evento "saiu para entrega") e negativo 15 min; fila FIFO com 1 consulta por vez e pacing de 8 consultas/10 min | Aplicar backoff, jitter, circuit breaker e limite inferior; não confiar no cache como fonte histórica |
-| Erros | `401 nao_autorizado`, `404 periodo_invalido` (GET fora dos 180 dias), `422 codigo_invalido`, `429 rate_limit`, `502 portal_indisponivel`, `503 desafio_falhou`; lote pode retornar erro por item | Classificar falha transitória/permanente/resultado incerto; timeout, retry limitado e reconsulta manual auditada; nunca simular sucesso |
-| Histórico auxiliar | Histórico interno do serviço é auxiliar | Não usar como fonte oficial; histórico institucional fica em `eventos_rastreio` no PostgreSQL |
-| Retenção auxiliar | Volume/profile do Chrome e retenção configurável no serviço | Isolar/limitar persistência auxiliar; política final de PII a aprovar operacionalmente |
+| Erros | `401 nao_autorizado`, `404 periodo_invalido` (GET fora dos 180 dias), `422 codigo_invalido`, `429 rate_limit`, `502 portal_indisponivel`, `503 desafio_falhou` ou `503 portal_indisponivel` (Chrome/CDP indisponível); lote pode retornar erro por item | Classificar falha transitória/permanente/resultado incerto; timeout, retry limitado e reconsulta manual auditada; nunca simular sucesso |
+| Persistência auxiliar | Cache em memória e volume do perfil Chrome (diretório configurado na stack) | Não usar como fonte oficial; não presumir histórico/retenção configurável não comprovados pelo serviço; histórico institucional fica em `eventos_rastreio` no PostgreSQL; política de PII/expurgo a homologar operacionalmente |
 | Tecnologia | Scraping do portal dos Correios com Chrome headless/Xvfb e resolução de desafio Turnstile | Dependência frágil frente a mudanças externas; oferecer reconsulta manual e alerta; Laravel não inclui scraping PHP |
-| Interface/MCP | API REST com `/docs`/`/openapi.json` no serviço; consumo pelo QuarenteNA somente pela rede privada | Não publicar as rotas do serviço na Internet para uso do QuarenteNA; bloquear acesso externo e usar REST interno |
+| Interface/MCP | API REST com `/docs`/`/openapi.json` no serviço; consumo pelo QuarenteNA via rede restrita por firewall/ACL | Não publicar as rotas do serviço na Internet para uso do QuarenteNA; bloquear acesso externo e usar REST interno |
 
 #### Sequência idempotente de rastreamento
 
@@ -1397,7 +1396,7 @@ As fórmulas concretas do Looker exigem comparação com os relatórios originai
 | Scheduler | Compose profile `scheduler` | Coordenar instância responsável | Lock/sem repetição de tarefas |
 | Redis | Opcional | Opcional conforme métricas | Não é fonte de negócio |
 | NotebookLM-py REST/CLI/MCP | Adaptador de desenvolvimento e testes | Serviço privado no Swarm, perfil autenticado protegido, versionado | Credenciais/perfil em volume e segredo separados |
-| rastreio-correios | Stack Portainer separada em rede privada (nó hermes, porta 18000) | Serviço próprio `cirinho/rastreio-correios` com API_TOKEN/Bearer e health check | Histórico auxiliar descartável/controlado; PostgreSQL é oficial |
+| rastreio-correios | Stack Portainer separada em rede host no nó hermes, porta 18000 escutando em 0.0.0.0 (exige firewall/ACL) | Serviço próprio `cirinho/rastreio-correios` com API_TOKEN/Bearer e health check | Persistência auxiliar controlada; PostgreSQL é a fonte oficial |
 | **Cloudflare Tunnel (`cloudflared`)** | Opcional em dev | **Entrada pública obrigatória da produção**, serviço sem portas ingress publicadas, token via Docker Secret | Token não entra na imagem/Stack em claro |
 | Proxy / TLS | Proxy local opcional | HTTPS termina na borda Cloudflare; salto interno Tunnel → Laravel/proxy pela rede privada, com TLS interno opcional validado | Cabeçalhos confiáveis configurados |
 | Arquivos privados | Volume local protegido | Armazenamento persistente privado | Backup e controle de acesso |
