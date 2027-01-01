@@ -1312,7 +1312,7 @@ O **Google Drive é a integração documental principal** para atas de serviço,
 | Item | Regra |
 |---|---|
 | Provedor | SMTP Gmail com senha de aplicativo (app password) gerada para a conta institucional; credenciais apenas em variáveis de ambiente/segredo fora do Git (`MAIL_MAILER=smtp`, `MAIL_HOST=smtp.gmail.com`, `MAIL_PORT=587`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION=tls`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`) |
-| Referência de configuração | Modelo da stack `chatwoot_v4` (SMTP Gmail/porta 587/TLS); segredos nunca no YAML versionado nem em logs |
+| Referência de configuração | Modelo da stack `chatwoot_v4` (SMTP Gmail/porta 587/STARTTLS), que usa variáveis `SMTP_ADDRESS`, `SMTP_PORT`, `SMTP_AUTHENTICATION`, `SMTP_DOMAIN`, `SMTP_ENABLE_STARTTLS_AUTO`, `SMTP_USERNAME` e `SMTP_PASSWORD`; no Laravel, mapear para `MAIL_*` ou manter as `SMTP_*` equivalentes, sempre com valores do Grupo QuarenteNA e segredos fora do YAML/Git/logs |
 | Envio transacional | Serviço Laravel comum com outbox/fila, idempotência por efeito, tentativas/backoff e registro de estado (pendente/aceito/falha/incerto); nenhum envio dentro da transação de negócio |
 | Criação de conta (D3) | Gestor informa e-mail pessoal válido; sistema gera senha aleatória dentro da política (12+ caracteres/≤72 bytes) e envia à caixa pessoal; senha não aparece em tela, lista, log, trilha ou resposta; falha de envio deixa a conta em estado pendente autorizado, sem simular sucesso |
 | Recuperação (D7) | Token de uso único com TTL curto, limites de tentativas, revogação, rotação, expiração e auditoria; CG/SG responsáveis pela Mesa; não substitui MFA/root; manter contingência/elevação desabilitadas por padrão até homologação |
