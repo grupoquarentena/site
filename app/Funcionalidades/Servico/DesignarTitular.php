@@ -102,6 +102,7 @@ class DesignarTitular
                 }
             }
             $this->garantirSemSobreposicao((int) $encargo->getKey(), $inicio, $termino, null);
+            $this->garantirSemAcumuloMesa((int) $pessoa->getKey(), $encargo, $inicio, $termino, null);
 
             $designacao = new DesignacaoServico;
             $designacao->pessoa_id = $pessoa->getKey();
@@ -155,8 +156,9 @@ class DesignarTitular
             if (! $original instanceof DesignacaoServico) {
                 throw new \InvalidArgumentException('Designação inexistente.');
             }
-            // Ordem global de bloqueio: autoridade (usuário→pessoa→designações do ator) → encargo → designação alvo.
-            Encargo::query()->lockForUpdate()->find($original->encargo_id);
+            // Ordem global de bloqueio: autoridade (usuário→pessoa→designações do ator) → pessoa alvo → encargo → designação alvo.
+            Pessoa::query()->lockForUpdate()->find($original->pessoa_id);
+            $encargo = Encargo::query()->lockForUpdate()->find($original->encargo_id);
             $designacao = DesignacaoServico::query()->lockForUpdate()->find($designacaoId);
             if (! $designacao instanceof DesignacaoServico) {
                 throw new \InvalidArgumentException('Designação inexistente.');
@@ -167,8 +169,9 @@ class DesignarTitular
             if ($status !== $designacao->status) {
                 throw new \InvalidArgumentException('Transição de estado usa o fluxo de encerramento (concluido/entregue/destituido).');
             }
-            if ($status === 'ativo') {
+            if ($status === 'ativo' && $encargo instanceof Encargo) {
                 $this->garantirSemSobreposicao((int) $designacao->encargo_id, $inicio, $termino, (int) $designacao->getKey());
+                $this->garantirSemAcumuloMesa((int) $designacao->pessoa_id, $encargo, $inicio, $termino, (int) $designacao->getKey());
             }
 
             $antes = $this->redigir($designacao);
@@ -223,7 +226,27 @@ class DesignarTitular
             $consulta->where('id', '!=', $ignorarId);
         }
         if ($consulta->exists()) {
-            throw new ConflitoDesignacaoException('Já existe designação ativa em período sobreposto para este encargo (D4: conflitos incertos são negados).');
+            throw new ConflitoDesignacaoException('Já existe designação ativa em período sobreposto para este encargo.');
+        }
+    }
+
+    /** D4 (01/01/2027): não acumular dois encargos da Mesa; Mesa + moderação e vários dias/mandatos de moderação são permitidos. */
+    private function garantirSemAcumuloMesa(int $pessoaId, Encargo $encargo, CarbonInterface $inicio, CarbonInterface $termino, ?int $ignorarId): void
+    {
+        if ($encargo->tipo !== 'mesa') {
+            return;
+        }
+        $consulta = DesignacaoServico::query()
+            ->where('pessoa_id', $pessoaId)
+            ->where('status', 'ativo')
+            ->where('inicio', '<', $termino)
+            ->where('termino', '>', $inicio)
+            ->whereHas('encargo', fn ($q) => $q->where('tipo', 'mesa'));
+        if ($ignorarId !== null) {
+            $consulta->where('id', '!=', $ignorarId);
+        }
+        if ($consulta->exists()) {
+            throw new ConflitoDesignacaoException('D4: não é permitido acumular dois encargos da Mesa no mesmo período; é permitido acumular um encargo da Mesa com moderação das reuniões.');
         }
     }
 

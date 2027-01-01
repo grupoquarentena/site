@@ -40,13 +40,8 @@ class EncerrarMandato
         if (! $confirmouCiencia) {
             throw new \InvalidArgumentException('Confirme ciência das consequências do encerramento (revogação imediata das capacidades do mandato).');
         }
-        if ($estadoFinal === 'destituido') {
-            if (! config('identidade.destituicao_habilitada', false)) {
-                throw new EncerramentoIndisponivelException('Destituição manual indisponível até a decisão institucional D5 (autoridade confirmadora, prova mínima e guarda do fundamento).');
-            }
-            if (trim((string) $fundamentoRef) === '') {
-                throw new \InvalidArgumentException('Informe o fundamento/referência institucional restrita da destituição.');
-            }
+        if ($estadoFinal === 'destituido' && trim((string) $fundamentoRef) === '') {
+            throw new \InvalidArgumentException('Informe o fundamento/referência institucional restrita da destituição.');
         }
 
         return DB::transaction(function () use ($designacaoId, $estadoFinal, $motivo, $fundamentoRef, $revisaoEsperada, $ator): DesignacaoServico {

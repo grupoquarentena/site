@@ -23,9 +23,7 @@
             <li><strong>destituido</strong> — exige fundamento/referência institucional restrita; revoga imediatamente.</li>
         </ul>
 
-        @if (! $destituicaoHabilitada)
-            <p role="status"><strong>D5 pendente:</strong> a destituição manual permanece indisponível até a decisão institucional (autoridade confirmadora, prova mínima e guarda do fundamento).</p>
-        @endif
+        <p role="status"><strong>D5:</strong> o Coordenador Geral e o Secretário Geral vigentes podem lançar conclusão, entrega ou destituição; a conclusão por término do período também é automática.</p>
 
         <form method="POST" action="{{ route('admin.encerramentos.store', $designacao) }}">
             @csrf
@@ -34,7 +32,7 @@
                 <option value="">Selecione</option>
                 <option value="concluido" @selected(old('estado_final') === 'concluido')>concluido</option>
                 <option value="entregue" @selected(old('estado_final') === 'entregue')>entregue</option>
-                @if ($destituicaoHabilitada)<option value="destituido" @selected(old('estado_final') === 'destituido')>destituido</option>@endif
+                <option value="destituido" @selected(old('estado_final') === 'destituido')>destituido</option>
             </select></label></p>
             <p><label>Motivo <input name="motivo" value="{{ old('motivo') }}" maxlength="500" required></label></p>
             <p><label>Fundamento/referência restrita (obrigatório para destituição) <input name="fundamento_ref" value="{{ old('fundamento_ref') }}" maxlength="200"></label></p>

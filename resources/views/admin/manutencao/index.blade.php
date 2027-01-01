@@ -42,7 +42,7 @@
     </table>
 
     <h2>Confirmações institucionais (D5)</h2>
-    <p>A autoridade confirmadora (D5) deve ser distinta do operador registrador e constar da lista homologada; sem prova homologada a confirmação é negada. Dados de saúde/frequência não são cadastrados aqui — apenas referência mínima restrita e correlação.</p>
+    <p>D5: o Coordenador Geral e o Secretário Geral vigentes têm autoridade para lançar a confirmação; não é exigido segundo aprovador distinto do registrador. Dados de saúde/frequência não são cadastrados aqui — apenas referência mínima restrita e correlação.</p>
     <table>
         <thead><tr><th>#</th><th>Designação</th><th>Regra/versão</th><th>Confirmador (D5)</th><th>Referência restrita</th><th>Estado</th><th>Rev.</th><th>Processado em</th><th>Ações</th></tr></thead>
         <tbody>
@@ -87,7 +87,7 @@
             <option value="">Selecione</option>
             @foreach ($regras as $regra)<option value="{{ $regra->id }}" @selected(old('regra_id') == $regra->id)>{{ $regra->chave }} ({{ $regra->habilitada ? 'habilitada' : 'desabilitada' }})</option>@endforeach
         </select></label></p>
-        <p><label>Autoridade confirmadora (D5) <input name="confirmador_ref" value="{{ old('confirmador_ref') }}" maxlength="200" required></label></p>
+        <p><label>Autoridade confirmadora (D5) <select name="confirmador_ref" required><option value="">Selecione</option><option value="CG" @selected(old('confirmador_ref') === 'CG')>CG — Coordenador Geral</option><option value="SG" @selected(old('confirmador_ref') === 'SG')>SG — Secretário Geral</option></select></label></p>
         <p><label>Referência verificável mínima restrita <input name="referencia" value="{{ old('referencia') }}" maxlength="200" required></label></p>
         <p><label>Motivo <input name="motivo" value="{{ old('motivo') }}" maxlength="500" required></label></p>
         <button type="submit">Registrar confirmação</button>

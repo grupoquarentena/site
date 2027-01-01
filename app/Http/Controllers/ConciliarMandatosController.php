@@ -73,7 +73,7 @@ class ConciliarMandatosController extends Controller
             $chave = match (true) {
                 str_contains($texto, 'motivo') => 'motivo',
                 str_contains($texto, 'referência') => 'referencia',
-                str_contains($texto, 'autoconfirmação') || str_contains($texto, 'confirmadora') => 'confirmador_ref',
+                str_contains($texto, 'confirmadora') || str_contains($texto, 'autoridade confirmadora') => 'confirmador_ref',
                 default => 'designacao_id',
             };
 

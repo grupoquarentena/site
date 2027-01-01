@@ -13,6 +13,7 @@ use App\Models\Pessoa;
 use App\Models\Usuario;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Tests\Support\ExigePostgres;
 use Tests\TestCase;
 
@@ -23,6 +24,7 @@ class GerirContaPostgresTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Mail::fake();
         config(['identidade.contas_habilitadas' => true]);
     }
 
@@ -65,10 +67,10 @@ class GerirContaPostgresTest extends TestCase
         }
         [$gestor, $alvo] = $this->cenario();
         $servico = app(GerirConta::class);
-        $servico->criar($alvo->id, 'unico@example.invalid', 'uma-senha-inicial-boa', $gestor);
+        $servico->criar($alvo->id, 'unico@example.invalid', $gestor);
 
         try {
-            $servico->criar($alvo->id, 'outro@example.invalid', 'uma-senha-inicial-boa', $gestor);
+            $servico->criar($alvo->id, 'outro@example.invalid', $gestor);
             $this->fail('Duplicação por vínculo deveria ser recusada.');
         } catch (ContaConflitanteException) {
             $this->addToAssertionCount(1);
@@ -81,7 +83,7 @@ class GerirContaPostgresTest extends TestCase
         $outra->save();
 
         try {
-            $servico->criar($outra->id, 'UNICO@example.invalid', 'uma-senha-inicial-boa', $gestor);
+            $servico->criar($outra->id, 'UNICO@example.invalid', $gestor);
             $this->fail('E-mail repetido (caixa diferente) deveria ser recusado.');
         } catch (ContaConflitanteException) {
             $this->addToAssertionCount(1);
@@ -98,7 +100,7 @@ class GerirContaPostgresTest extends TestCase
             return;
         }
         [$gestor, $alvo] = $this->cenario();
-        $conta = app(GerirConta::class)->criar($alvo->id, 'disputa@example.invalid', 'uma-senha-inicial-boa', $gestor);
+        $conta = app(GerirConta::class)->criar($alvo->id, 'disputa@example.invalid', $gestor);
 
         app(GerirConta::class)->alterarAtividade($conta->id, false, 1, 'Motivo A', $gestor);
 
@@ -120,7 +122,7 @@ class GerirContaPostgresTest extends TestCase
             return;
         }
         [$gestor, $alvo] = $this->cenario();
-        $conta = app(GerirConta::class)->criar($alvo->id, 'trilha@example.invalid', 'uma-senha-inicial-boa', $gestor);
+        $conta = app(GerirConta::class)->criar($alvo->id, 'trilha@example.invalid', $gestor);
 
         $this->app->bind(RegistrarAuditoria::class, fn () => new class extends RegistrarAuditoria
         {
@@ -141,7 +143,7 @@ class GerirContaPostgresTest extends TestCase
         $outra->save();
 
         try {
-            app(GerirConta::class)->criar($outra->id, 'falha@example.invalid', 'uma-senha-inicial-boa', $gestor);
+            app(GerirConta::class)->criar($outra->id, 'falha@example.invalid', $gestor);
             $this->fail('Falha de trilha deveria reverter a criação.');
         } catch (\RuntimeException) {
             $this->addToAssertionCount(1);
@@ -166,7 +168,7 @@ class GerirContaPostgresTest extends TestCase
             return;
         }
         [$gestor, $alvo] = $this->cenario();
-        app(GerirConta::class)->criar($alvo->id, 'case@example.invalid', 'uma-senha-inicial-boa', $gestor);
+        app(GerirConta::class)->criar($alvo->id, 'case@example.invalid', $gestor);
 
         $outra = new Pessoa;
         $outra->nome_exibicao = 'Outra Case';

@@ -79,7 +79,6 @@ class ConciliarMandatosPostgresTest extends TestCase
             return;
         }
         $gestor = $this->gestor();
-        config(['identidade.confirmadores_d5' => ['Conselho Fiscal NA']]);
         $servico = app(ConciliarMandatos::class);
         $regra = RegraServico::query()->where('chave', 'destituicao_duas_faltas_recaida')->firstOrFail();
         $servico->habilitarRegra($regra->id, true, 'DELIB-PG-1', true, $gestor);
@@ -87,7 +86,7 @@ class ConciliarMandatosPostgresTest extends TestCase
 
         // 1) Encerramento manual vence antes: confirmação obsoleta é cancelada sem efeito.
         $d1 = $this->designacaoAtiva($this->pessoa('Titular PG Disputa 1'), 'TR');
-        $c1 = $servico->criarConfirmacao($d1->id, $regra->id, 'Conselho Fiscal NA', 'ATA-PG-1', 'Fato confirmado', $gestor);
+        $c1 = $servico->criarConfirmacao($d1->id, $regra->id, 'CG', 'ATA-PG-1', 'Fato confirmado', $gestor);
         app(EncerrarMandato::class)->encerrar($d1->id, 'entregue', 'Renúncia', null, true, 1, $gestor);
         $this->assertNull($servico->processarConfirmacao($c1->id));
         $this->assertSame('entregue', $d1->fresh()->status);
@@ -96,7 +95,7 @@ class ConciliarMandatosPostgresTest extends TestCase
 
         // 2) Confirmação vence antes: encerramento manual posterior não transita de novo.
         $d2 = $this->designacaoAtiva($this->pessoa('Titular PG Disputa 2'), 'CKI');
-        $c2 = $servico->criarConfirmacao($d2->id, $regra->id, 'Conselho Fiscal NA', 'ATA-PG-2', 'Fato confirmado', $gestor);
+        $c2 = $servico->criarConfirmacao($d2->id, $regra->id, 'CG', 'ATA-PG-2', 'Fato confirmado', $gestor);
         $this->assertNotNull($servico->processarConfirmacao($c2->id));
         $this->assertSame('destituido', $d2->fresh()->status);
         $this->assertNull($servico->processarConfirmacao($c2->id));
@@ -109,7 +108,7 @@ class ConciliarMandatosPostgresTest extends TestCase
             'designacao_id' => $d3->id,
             'regra_id' => $regra->id,
             'versao_regra' => (int) $regra->revisao,
-            'confirmador_ref' => 'Conselho Fiscal NA',
+            'confirmador_ref' => 'CG',
             'registrado_por_usuario_id' => $gestor->id,
             'motivo' => 'Teste',
             'referencia' => 'ATA-PG-3',
@@ -135,14 +134,13 @@ class ConciliarMandatosPostgresTest extends TestCase
             return;
         }
         $gestor = $this->gestor();
-        config(['identidade.confirmadores_d5' => ['Conselho Fiscal NA']]);
         $servico = app(ConciliarMandatos::class);
         $regra = RegraServico::query()->where('chave', 'destituicao_duas_faltas_recaida')->firstOrFail();
         $servico->habilitarRegra($regra->id, true, 'DELIB-PG-2', true, $gestor);
         $regra->refresh();
 
         $d = $this->designacaoAtiva($this->pessoa('Titular PG Rollback'), 'TR');
-        $c = $servico->criarConfirmacao($d->id, $regra->id, 'Conselho Fiscal NA', 'ATA-PG-4', 'Fato confirmado', $gestor);
+        $c = $servico->criarConfirmacao($d->id, $regra->id, 'CG', 'ATA-PG-4', 'Fato confirmado', $gestor);
 
         $original = app(RegistrarAuditoria::class);
         $this->app->bind(RegistrarAuditoria::class, fn () => new class extends RegistrarAuditoria

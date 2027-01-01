@@ -84,20 +84,20 @@ Matriz principal — RF-ACESSO-001 AC-01/05/06 · RF-ACESSO-002 AC-05 · RF-ACES
 ## Implementation Notes
 
 - `UsuarioPolicy` (CG/SG vigente) registrada no `AppServiceProvider`; `GerirConta` valida autoridade e atividade sob lock (`travarEConfirmarVigencia` com `FOR UPDATE` nas designações) em criação e alteração de atividade.
-- `GerirConta::criar`: gate D3 também no serviço (`ContaIndisponivelException`; controller responde 503), valida e-mail válido e senha (12+ caracteres, máximo 72 bytes UTF-8), bloqueia pessoa inexistente/inativa, pessoa com conta e e-mail já usado (case-insensitive), traduz colisão de unicidade concorrente em `ContaConflitanteException`; cria conta ativa sem poderes e audita `conta.criada` sem senha/hash/e-mail (implementação anterior à decisão D3; ajuste para conta pendente/entrega por SMTP pendente).
+- `GerirConta::criar`: gate D3 também no serviço (`ContaIndisponivelException`; controller responde 503), valida e-mail válido e gera senha aleatória de 24 caracteres (máximo 72 bytes UTF-8), sem aceitar senha do formulário, bloqueia pessoa inexistente/inativa, pessoa com conta e e-mail já usado (case-insensitive), traduz colisão de unicidade concorrente em `ContaConflitanteException`; cria conta pendente de ativação (`ativo=false`, `pendente_ativacao=true`) sem poderes, envia credencial por SMTP e ativa somente após entrega; falha SMTP mantém pendente com reenvio; audita `conta.criada`/`conta.email.falhou`/`conta.credencial_entregue` sem senha/hash/e-mail (Hotfix #92).
 - `GerirConta::alterarAtividade`: revisão otimista sob lock, motivo obrigatório na desativação, confirmação de perda para a própria conta/última autoridade CG/SG, bloqueia reativação com pessoa inativa, incrementa `versao_autenticacao`/limpa `remember_token` via `InvalidarAutenticacao` em desativação e reativação, audita `conta.desativada`/`conta.reativada` (motivo truncado em 200).
-- Rotas `/admin/contas` (GET/POST/PATCH `/{usuario}/atividade`) com CSRF, validação, `papel`/`poderes`/`notas` proibidos; negativa sanitizada `conta.acesso.negado`; view `admin/contas/index.blade.php` com menu por Policy, criação/atividade, e-mail mascarado (`p***@dominio`) e aviso de D3 pendente; link em `admin/inicio`.
+- Rotas `/admin/contas` (GET/POST/PATCH `/{usuario}/atividade`) com CSRF, validação, `papel`/`poderes`/`notas` proibidos; negativa sanitizada `conta.acesso.negado`; view `admin/contas/index.blade.php` com menu por Policy, criação/atividade, e-mail mascarado (`p***@dominio`) e aviso de pendência de ativação; link em `admin/inicio`.
 - Sem migration (reuso `usuarios(pessoa_id, email, password, ativo, revisao, versao_autenticacao)`).
 
 ## Spec Change Log
 
-- 01/01/2027 — Hotfix BMAD (Issue #90): D3 (01/01/2027): cadastro com e-mail obrigatório, senha inicial aleatória e envio por SMTP Gmail; entrega por e-mail e capacidade compartilhada de e-mail; ajuste de implementação pendente.
+- 01/01/2027 — Hotfix BMAD (Issue #90/#92): D3 (01/01/2027): cadastro com e-mail obrigatório, senha inicial aleatória e envio por SMTP Gmail; entrega por e-mail e capacidade compartilhada de e-mail; Hotfix #92 implementou conta pendente/reenvio.
 
-- Decisão D3 (01/01/2027): o fluxo positivo exige ajuste para entrega por SMTP Gmail; enquanto o ajuste/homologação não ocorrer, permanece **indisponível por padrão** (`identidade.contas_habilitadas` = env `QUARENTENA_CONTAS_HABILITADAS`, default false), com aviso na tela e 503 no POST/serviço.
+- Decisão D3 (01/01/2027): o fluxo positivo foi implementado no Hotfix #92 com entrega por SMTP Gmail (senha aleatória, conta pendente/reenvio em falha); `identidade.contas_habilitadas` = env `QUARENTENA_CONTAS_HABILITADAS`, default true desde o Hotfix #92, configurável (false → aviso na tela e 503 no POST/serviço). Resta apenas homologação operacional do SMTP.
 
 ## Review Triage Log
 
-- QA independente (carbon/neon/hydrogen — FAIL): D3 aberto com fluxo positivo habilitado → **corrigido**: gate `contas_habilitadas` default false na tela, controller e serviço (503); nova autoridade revalidada com `FOR UPDATE` nas designações → **corrigido** (`Capacidades::travarEConfirmarVigencia`); e-mail mascarado na lista → **corrigido**. Pendências assumidas: concorrência real entre duas conexões PostgreSQL, duas sessões persistentes independentes e acessibilidade (mesmas de 1.2).
+- QA independente (carbon/neon/hydrogen — FAIL): D3 aberto com fluxo positivo habilitado → **corrigido**: gate `contas_habilitadas` default true desde o Hotfix #92 na tela, controller e serviço (503); nova autoridade revalidada com `FOR UPDATE` nas designações → **corrigido** (`Capacidades::travarEConfirmarVigencia`); e-mail mascarado na lista → **corrigido**. Pendências assumidas: concorrência real entre duas conexões PostgreSQL, duas sessões persistentes independentes e acessibilidade (mesmas de 1.2).
 - Revisão independente (16 modelos gemini-web2api-go: 12 CONCERNS, 2 FAIL, 2 sem resposta por timeout; herdr GPT-6.3-Astra low: CONCERNS) → **corrigidos**: máscara Blade (`@{{` escapava a interpolação), gate D3 no serviço e CHANGELOG/Arquitetura. Pendência assumida: anônimo redirecionado pelo middleware (sem evento de negativa) e validação de versão autenticada do operador fica coberta pelo middleware `auth_versao`.
 
 ## Verification
@@ -108,5 +108,5 @@ Matriz principal — RF-ACESSO-001 AC-01/05/06 · RF-ACESSO-002 AC-05 · RF-ACES
 
 ## Retrospectiva (Story 1.3)
 
-- **Funcionou:** gate D3 explícito no serviço/controller/tela (default indisponível, 503); revalidação de autoridade com `FOR UPDATE` nas designações; invalidação de sessões reutilizando `versao_autenticacao` de 1.2; e-mail mascarado e proibição de campos de papel/poderes.
+- **Funcionou:** gate D3 explícito no serviço/controller/tela (habilitado por padrão desde o Hotfix #92, configurável, 503 se desligado); revalidação de autoridade com `FOR UPDATE` nas designações; invalidação de sessões reutilizando `versao_autenticacao` de 1.2; e-mail mascarado e proibição de campos de papel/poderes.
 - **A melhorar:** rodar a suíte PostgreSQL também após mudanças de config/gate (o QA/revisão pegou o `GerirContaPostgresTest` sem habilitar D3); criar ensaio real de concorrência (duas conexões) e de duas sessões persistentes; levar `auth_versao`/negativa de anônimo para middleware.

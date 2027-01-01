@@ -12,5 +12,6 @@
         @error('email')<p class="erro" role="alert">{{ $message }}</p>@enderror
         <button type="submit">Entrar</button>
     </form>
+    <p><a href="{{ route('recuperar-senha.form') }}">Esqueci minha senha / recuperar por e-mail</a></p>
 </section>
 @endsection

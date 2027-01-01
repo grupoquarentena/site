@@ -136,11 +136,10 @@ class ConciliarMandatosTest extends TestCase
         Queue::assertPushed(ConciliarMandatosJob::class, 0);
     }
 
-    public function test_confirmacao_exige_regra_habilitada_autoridade_distinta_e_aplica_uma_vez(): void
+    public function test_confirmacao_exige_regra_habilitada_autoridade_cg_ou_sg_e_aplica_uma_vez(): void
     {
         $gestor = $this->gestor();
         Queue::fake();
-        config(['identidade.confirmadores_d5' => ['Conselho Fiscal NA']]);
         $titular = $this->pessoa('Titular Confirmacao');
         $designacao = $this->designacaoAtiva($titular, 'TR');
         $regra = RegraServico::query()->where('chave', 'destituicao_duas_faltas_recaida')->firstOrFail();
@@ -149,7 +148,7 @@ class ConciliarMandatosTest extends TestCase
         $this->actingAs($gestor)->post('/admin/manutencao/confirmacoes', [
             'designacao_id' => $designacao->id,
             'regra_id' => $regra->id,
-            'confirmador_ref' => 'Conselho Fiscal NA',
+            'confirmador_ref' => 'CG',
             'referencia' => 'ATA-2026-010',
             'motivo' => 'Duas faltas injustificadas confirmadas',
         ])->assertSessionHasErrors('designacao_id');
@@ -166,7 +165,7 @@ class ConciliarMandatosTest extends TestCase
         $this->assertSame(2, $regra->revisao);
         $this->assertDatabaseHas('auditorias', ['acao' => 'regra.actualizada', 'entidade_id' => (string) $regra->id]);
 
-        // Autoconfirmação (autoridade = próprio operador) negada.
+        // Confirmador fora de CG/SG é negado (mesmo sendo o próprio operador).
         $this->actingAs($gestor)->post('/admin/manutencao/confirmacoes', [
             'designacao_id' => $designacao->id,
             'regra_id' => $regra->id,
@@ -175,7 +174,7 @@ class ConciliarMandatosTest extends TestCase
             'motivo' => 'Tentativa de autoconfirmação',
         ])->assertSessionHasErrors('confirmador_ref');
 
-        // Autoridade não homologada negada.
+        // Confirmador fora de CG/SG negado.
         $this->actingAs($gestor)->post('/admin/manutencao/confirmacoes', [
             'designacao_id' => $designacao->id,
             'regra_id' => $regra->id,
@@ -185,11 +184,11 @@ class ConciliarMandatosTest extends TestCase
         ])->assertSessionHasErrors('confirmador_ref');
         $this->assertSame(0, ConfirmacaoServico::query()->count());
 
-        // Confirmação válida emitida por autoridade distinta do registrador.
+        // Confirmação válida: CG vigente pode lançar (D5), sem segundo aprovador distinto.
         $this->actingAs($gestor)->post('/admin/manutencao/confirmacoes', [
             'designacao_id' => $designacao->id,
             'regra_id' => $regra->id,
-            'confirmador_ref' => 'Conselho Fiscal NA',
+            'confirmador_ref' => 'CG',
             'referencia' => 'ATA-2026-010',
             'motivo' => 'Duas faltas injustificadas confirmadas',
         ])->assertRedirect(route('admin.manutencao.index'));
@@ -199,7 +198,7 @@ class ConciliarMandatosTest extends TestCase
         $this->assertSame('pendente', $confirmacao->estado);
         $this->assertSame(2, $confirmacao->versao_regra);
         $this->assertSame($gestor->id, $confirmacao->registrado_por_usuario_id);
-        $this->assertSame('Conselho Fiscal NA', $confirmacao->confirmador_ref);
+        $this->assertSame('CG', $confirmacao->confirmador_ref);
         $this->assertDatabaseHas('auditorias', ['acao' => 'confirmacao.registrada', 'entidade_id' => (string) $confirmacao->id]);
 
         // Aplicação idempotente por job/serviço.
@@ -232,14 +231,13 @@ class ConciliarMandatosTest extends TestCase
     {
         $gestor = $this->gestor();
         Queue::fake();
-        config(['identidade.confirmadores_d5' => ['Conselho Fiscal NA']]);
         $regra = RegraServico::query()->where('chave', 'destituicao_duas_faltas_recaida')->firstOrFail();
         $servico = app(ConciliarMandatos::class);
         $servico->habilitarRegra($regra->id, true, 'DELIB-REG-002', true, $gestor);
         $regra->refresh();
 
         $d1 = $this->designacaoAtiva($this->pessoa('Titular Cancelado'), 'TR');
-        $c1 = $servico->criarConfirmacao($d1->id, $regra->id, 'Conselho Fiscal NA', 'ATA-1', 'Fato confirmado', $gestor);
+        $c1 = $servico->criarConfirmacao($d1->id, $regra->id, 'CG', 'ATA-1', 'Fato confirmado', $gestor);
         $this->actingAs($gestor)->post('/admin/manutencao/'.$c1->id.'/cancelar', ['motivo' => 'Registro equivocado'])
             ->assertRedirect(route('admin.manutencao.index'));
         $this->assertSame('cancelada', $c1->fresh()->estado);
@@ -248,7 +246,7 @@ class ConciliarMandatosTest extends TestCase
         $this->assertSame(0, Auditoria::query()->where('acao', 'mandato.encerrado')->count());
 
         $d2 = $this->designacaoAtiva($this->pessoa('Titular Versao'), 'CKI');
-        $c2 = $servico->criarConfirmacao($d2->id, $regra->id, 'Conselho Fiscal NA', 'ATA-2', 'Fato confirmado', $gestor);
+        $c2 = $servico->criarConfirmacao($d2->id, $regra->id, 'CG', 'ATA-2', 'Fato confirmado', $gestor);
         // Nova revisão da regra supera a versão da confirmação pendente.
         $servico->habilitarRegra($regra->id, true, 'DELIB-REG-003', true, $gestor);
         $this->assertNull($servico->processarConfirmacao($c2->id));
@@ -265,12 +263,11 @@ class ConciliarMandatosTest extends TestCase
     {
         $gestor = $this->gestor();
         Queue::fake();
-        config(['identidade.confirmadores_d5' => ['Conselho Fiscal NA']]);
         $regra = RegraServico::query()->where('chave', 'destituicao_duas_faltas_recaida')->firstOrFail();
         $servico = app(ConciliarMandatos::class);
         $servico->habilitarRegra($regra->id, true, 'DELIB-REG-004', true, $gestor);
         $d = $this->designacaoAtiva($this->pessoa('Titular Recuperado'), 'TR');
-        $c = $servico->criarConfirmacao($d->id, $regra->id, 'Conselho Fiscal NA', 'ATA-3', 'Fato confirmado', $gestor);
+        $c = $servico->criarConfirmacao($d->id, $regra->id, 'CG', 'ATA-3', 'Fato confirmado', $gestor);
         $vencida = $this->designacaoAtiva($this->pessoa('Titular Recuperado Vencido'), 'CKI', now()->subDays(20)->utc(), now()->subHour()->utc());
         Queue::assertPushed(ConciliarMandatosJob::class, 0);
 
@@ -286,30 +283,30 @@ class ConciliarMandatosTest extends TestCase
     {
         $gestor = $this->gestor();
         Queue::fake();
-        config(['identidade.confirmadores_d5' => ['Conselho Fiscal NA']]);
         $regra = RegraServico::query()->where('chave', 'destituicao_duas_faltas_recaida')->firstOrFail();
         $servico = app(ConciliarMandatos::class);
         $servico->habilitarRegra($regra->id, true, 'DELIB-REG-005', true, $gestor);
         $regra->refresh();
 
         $d = $this->designacaoAtiva($this->pessoa('Titular D5 Revalidado'), 'TR');
-        $c = $servico->criarConfirmacao($d->id, $regra->id, 'Conselho Fiscal NA', 'ATA-SECRETA-1', 'Fato confirmado', $gestor);
+        $c = $servico->criarConfirmacao($d->id, $regra->id, 'CG', 'ATA-SECRETA-1', 'Fato confirmado', $gestor);
         $this->assertSame('pendente', $c->estado);
 
         // A trilha não guarda o conteúdo da referência restrita.
         $auditoriaRegistro = Auditoria::query()->where('acao', 'confirmacao.registrada')->firstOrFail();
         $this->assertStringNotContainsString('ATA-SECRETA-1', json_encode($auditoriaRegistro->depois_redigido));
 
-        // Homologação removida antes da aplicação: efeito negado e confirmação cancelada.
-        config(['identidade.confirmadores_d5' => []]);
+        // Autoridade CG encerrada antes da aplicação: efeito negado e confirmação cancelada.
+        $cg = DesignacaoServico::query()->where('pessoa_id', $gestor->pessoa_id)->firstOrFail();
+        $cg->update(['status' => 'entregue']);
         $this->assertNull($servico->processarConfirmacao($c->id));
         $this->assertSame('cancelada', $c->fresh()->estado);
         $this->assertSame('ativo', $d->fresh()->status);
         $this->assertDatabaseHas('auditorias', ['acao' => 'confirmacao.obsoleta', 'entidade_id' => (string) $c->id]);
 
-        // Homologação restaurada: nova confirmação é aceita; a leitura da tela é auditada sem conteúdo.
-        config(['identidade.confirmadores_d5' => ['Conselho Fiscal NA']]);
-        $c2 = $servico->criarConfirmacao($d->id, $regra->id, 'Conselho Fiscal NA', 'ATA-SECRETA-2', 'Fato confirmado', $gestor);
+        // Mandato CG restaurado no cenário: nova confirmação é aceita; a leitura da tela é auditada sem conteúdo.
+        $cg->update(['status' => 'ativo']);
+        $c2 = $servico->criarConfirmacao($d->id, $regra->id, 'CG', 'ATA-SECRETA-2', 'Fato confirmado', $gestor);
         $this->actingAs($gestor)->get('/admin/manutencao')->assertOk();
         $this->assertDatabaseHas('auditorias', ['acao' => 'manutencao.leitura_sensivel', 'usuario_id' => $gestor->id]);
         $auditoriaLeitura = Auditoria::query()->where('acao', 'manutencao.leitura_sensivel')->firstOrFail();
@@ -336,7 +333,7 @@ class ConciliarMandatosTest extends TestCase
         $this->actingAs($gestor)->post('/admin/manutencao/confirmacoes', [
             'designacao_id' => $d->id,
             'regra_id' => $regra->id,
-            'confirmador_ref' => 'Conselho Fiscal NA',
+            'confirmador_ref' => 'CG',
             'referencia' => 'ATA-9',
             'motivo' => 'Teste',
             'papel' => 'CG',

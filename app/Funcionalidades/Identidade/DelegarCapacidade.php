@@ -18,6 +18,7 @@ class DelegarCapacidade
     public function __construct(
         private readonly RegistrarAuditoria $auditoria,
         private readonly Capacidades $capacidades,
+        private readonly CatalogoPermissoes $catalogo,
     ) {}
 
     /** @return Collection<int, PermissaoUsuario> */
@@ -38,6 +39,7 @@ class DelegarCapacidade
     /** @return list<string> */
     public function capacidadesPermitidas(): array
     {
+        $this->catalogo->garantir();
         $permitidas = config('identidade.delegacoes_permitidas_d6', []);
         if (! is_array($permitidas) || ! $this->habilitada()) {
             return [];
@@ -51,6 +53,8 @@ class DelegarCapacidade
     /** @return Collection<int, Permissao> */
     public function permissoesDisponiveis(): Collection
     {
+        $this->catalogo->garantir();
+
         return Permissao::query()->whereIn('chave', $this->capacidadesPermitidas())->orderBy('id')->get();
     }
 
@@ -77,7 +81,7 @@ class DelegarCapacidade
         Usuario $ator,
     ): PermissaoUsuario {
         if (! $this->habilitada()) {
-            throw new DelegacaoIndisponivelException('Delegação excepcional indisponível até a decisão institucional D6 (allowlist, concedente, revogador e prazos).');
+            throw new DelegacaoIndisponivelException('Delegação excepcional desabilitada por configuração operacional (D6).');
         }
         $permissaoChave = trim($permissaoChave);
         if (in_array($permissaoChave, Capacidades::NUNCA_DELEGAVEIS, true)) {
@@ -111,7 +115,7 @@ class DelegarCapacidade
         return DB::transaction(function () use ($usuarioId, $permissaoChave, $inicioUtc, $validadeUtc, $escopo, $motivo, $ator): PermissaoUsuario {
             $ator = $this->exigirAutoridadeVigente($ator);
             if ($usuarioId === (int) $ator->getKey()) {
-                throw new \InvalidArgumentException('Autodelegação não homologada (D6).');
+                throw new \InvalidArgumentException('Autodelegação não permitida (D6).');
             }
             if (! $this->capacidades->pode((int) $ator->pessoa_id, $permissaoChave)) {
                 throw new \InvalidArgumentException('O concessor não detém a capacidade; delegação de exclusividade de outro encargo é negada.');

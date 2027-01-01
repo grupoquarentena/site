@@ -80,16 +80,16 @@ Matriz principal — RF-ACESSO-001 AC-02 · RF-ACESSO-003 AC-01–05 · RF-ACESS
 ## Implementation Notes
 
 - `RecuperacaoPolicy` registrada via `Gate::define('redefinir-senha', ...)` (CG/SG vigente); `RecuperarSenha` revalida autoridade e atividade sob lock (`travarEConfirmarVigencia` com `FOR UPDATE` nas designações).
-- Gate D3/D7 no serviço, controller e tela (`identidade.contas_habilitadas`, default false → 503 / aviso de pendência): recuperação com nova credencial permanece desabilitada por padrão até ajuste/homologação operacional; decisão registrada em 01/01/2027.
+- Gate D3/D7 no serviço, controller e tela (`identidade.contas_habilitadas`, default true desde o Hotfix #92, configurável → false = 503 / aviso); recuperação administrativa mantida e recuperação pública por e-mail implementada no Hotfix #92.
 - `RecuperarSenha::redefinir`: valida senha (12+ caracteres, ≤72 bytes UTF-8 inclusive multibyte; rejeita reutilizar a senha atual), motivo obrigatório, destinatário confirmado, revisão otimista (`ConflitoRevisaoException`), alvo conta/pessoa ativa; na mesma transação troca o hash, incrementa `revisao`, invalida sessões/`remember_token` (`InvalidarAutenticacao::invalidarDaPessoa` → `versao_autenticacao`) e apaga `password_reset_tokens` do e-mail; audita `senha.redefinida` (sem senha/hash/e-mail; motivo truncado em 200).
 - `RecuperarSenhaController`: rotas `/admin/recuperacao/{usuario}` (GET formulário/POST), CSRF, `papel`/`poderes` proibidos, senha nunca em flash/HTML, autorredefinição encerra a sessão atual e redireciona ao login com aviso; negativa sanitizada `recuperacao.acesso.negado`; view `admin/recuperacao/index.blade.php` com conta mascarada, explicação de que não recupera root/MFA e aviso de invalidação de sessões; link em `/admin/contas`; aviso de status no login.
 - Sem migration (reuso `usuarios(password, remember_token, revisao, versao_autenticacao)` e `password_reset_tokens`).
 
 ## Spec Change Log
 
-- 01/01/2027 — Hotfix BMAD (Issue #90): D3/D7 (01/01/2027): recuperação por e-mail via SMTP Gmail compartilhado com TTL/limites/revogação/rotação/expiração, mantido o fluxo administrativo; ajuste de implementação pendente.
+- 01/01/2027 — Hotfix BMAD (Issue #90/#92): D3/D7 (01/01/2027): recuperação por e-mail via SMTP Gmail compartilhado com TTL/limites/revogação/rotação/expiração, mantido o fluxo administrativo; Hotfix #92 implementou a recuperação pública por e-mail.
 
-- Decisão D3/D7 (01/01/2027): recuperação por e-mail SMTP Gmail com TTL/limites; o fluxo positivo permanece desabilitado por padrão até ajuste/homologação operacional (mesmo gate de 1.3).
+- Decisão D3/D7 (01/01/2027): recuperação por e-mail SMTP Gmail com TTL/limites; implementado no Hotfix #92 (recuperação pública por e-mail, gate default true); resta apenas homologação operacional do SMTP (mesmo gate de 1.3).
 
 ## Review Triage Log
 

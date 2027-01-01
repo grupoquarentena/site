@@ -29,7 +29,7 @@ class RecuperarSenhaController extends Controller
 
         return view('admin.recuperacao.index', [
             'conta' => $usuario->load('pessoa'),
-            'habilitado' => (bool) config('identidade.contas_habilitadas', false),
+            'habilitado' => (bool) config('identidade.contas_habilitadas', true),
         ]);
     }
 

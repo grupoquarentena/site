@@ -24,16 +24,6 @@ class DelegarCapacidadeTest extends TestCase
         parent::setUp();
         CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-15 12:00:00', 'America/Bahia'));
         app(CatalogoEncargos::class)->garantir();
-        foreach ([
-            ['chave' => 'gestao_pessoas', 'descricao' => 'Gestão de pessoas', 'dominio' => 'identidade'],
-            ['chave' => 'gestao_contas', 'descricao' => 'Gestão de contas', 'dominio' => 'identidade'],
-            ['chave' => 'gestao_encargos', 'descricao' => 'Gestão do catálogo de encargos', 'dominio' => 'servico'],
-            ['chave' => 'gestao_designacoes', 'descricao' => 'Gestão de designações', 'dominio' => 'servico'],
-        ] as $p) {
-            if (Permissao::query()->where('chave', $p['chave'])->doesntExist()) {
-                Permissao::query()->create($p);
-            }
-        }
     }
 
     private function pessoa(string $nome, bool $ativo = true): Pessoa
@@ -105,7 +95,7 @@ class DelegarCapacidadeTest extends TestCase
         $destinatario = $this->conta($this->pessoa('Pessoa Destino'), 'destino-d6@example.invalid');
         config(['identidade.delegacoes_habilitadas' => false, 'identidade.delegacoes_permitidas_d6' => []]);
 
-        $this->actingAs($gestor)->get('/admin/delegacoes')->assertOk()->assertSee('D6 pendente');
+        $this->actingAs($gestor)->get('/admin/delegacoes')->assertOk()->assertSee('Delegação desabilitada por configuração operacional')->assertSee('D6');
         $this->actingAs($gestor)->post('/admin/delegacoes', $this->payload($destinatario))->assertStatus(503);
 
         $this->assertSame(0, PermissaoUsuario::query()->count());
@@ -286,5 +276,19 @@ class DelegarCapacidadeTest extends TestCase
     {
         CarbonImmutable::setTestNow();
         parent::tearDown();
+    }
+
+    public function test_d6_padrao_habilitado_permite_delegacao_de_gestao(): void
+    {
+        $gestor = $this->gestor();
+        $destinatario = $this->conta($this->pessoa('Pessoa Padrão D6'), 'padrao-d6@example.invalid');
+        $this->assertTrue((bool) config('identidade.delegacoes_habilitadas'));
+        $this->assertContains('gestao_pessoas', config('identidade.delegacoes_permitidas_d6'));
+        $this->actingAs($gestor)->post('/admin/delegacoes', $this->payload($destinatario))->assertRedirect();
+        $delegacao = PermissaoUsuario::query()->firstOrFail();
+        $this->assertNull($delegacao->revogada_em);
+        $this->assertTrue(app(Capacidades::class)->pode($destinatario->pessoa_id, 'gestao_pessoas', null, 'leitura'));
+        $this->assertDatabaseHas('permissoes', ['chave' => 'gestao_atendimento']);
+        $this->assertGreaterThanOrEqual(9, Permissao::query()->count());
     }
 }

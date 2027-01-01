@@ -35,6 +35,7 @@ class AutenticacaoController extends Controller
             'email' => fn (Builder $query) => $query->whereRaw('lower(email) = ?', [mb_strtolower(trim($credenciais['email']))]),
             'password' => $credenciais['password'],
             'ativo' => true,
+            'pendente_ativacao' => false,
         ])) {
             $this->registrarRecusa($request, $correlacao, 'autenticacao.login.recusado');
 

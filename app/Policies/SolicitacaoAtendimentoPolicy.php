@@ -64,7 +64,7 @@ class SolicitacaoAtendimentoPolicy
             return false;
         }
 
-        return $this->capacidades->pode((int) $usuario->pessoa_id, 'gestao_atendimento');
+        return $this->capacidades->pode((int) $usuario->pessoa_id, 'gestao_atendimento', null, 'gestao_completa');
     }
 
     /** Conferente pessoal legitimado: lista homologada, Coordenador do Kit vigente (CKI) ou elevação excepcional ativa. */

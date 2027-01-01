@@ -25,8 +25,8 @@ class RecuperarSenha
         int $revisaoEsperada,
         Usuario $ator,
     ): Usuario {
-        if (! config('identidade.contas_habilitadas', false)) {
-            throw new ContaIndisponivelException('Recuperação de senha indisponível até a decisão institucional D3 (entrega e ativação de credenciais).');
+        if (! config('identidade.contas_habilitadas', true)) {
+            throw new ContaIndisponivelException('Recuperação administrativa de senha indisponível por configuração operacional (D3).');
         }
         if (mb_strlen($novaSenha) < 12) {
             throw new \InvalidArgumentException('A nova senha deve ter no mínimo 12 caracteres.');

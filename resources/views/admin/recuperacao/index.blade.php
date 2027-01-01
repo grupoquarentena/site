@@ -15,7 +15,7 @@
     <p>Esta ação redefine somente a <strong>conta pessoal</strong>. Não recupera credencial institucional root/MFA e invalida todas as sessões anteriores (inclusive a sua, em caso de autorredefinição). Entregue a nova senha somente à pessoa titular, por canal institucional autorizado, após confirmar a identidade.</p>
 
     @if (! $habilitado)
-        <p role="status"><strong>D3 pendente:</strong> a recuperação com nova credencial permanece indisponível até a decisão institucional sobre entrega/ativação de credenciais.</p>
+        <p role="status"><strong>Recuperação administrativa desabilitada por configuração operacional (D3).</strong></p>
     @else
         <form method="POST" action="{{ route('admin.recuperacao.store', $conta) }}">
             @csrf

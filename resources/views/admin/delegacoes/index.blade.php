@@ -9,10 +9,10 @@
     <p>Delegação é exceção temporária vinculada à <strong>conta pessoal</strong> (usuário) do destinatário, com escopo, prazo civil (D2, America/Bahia), motivo e origem identificável. Nunca cobre Kit, escrita financeira, root ou exclusividade de outro encargo; não há subdelegação nem herança por pessoa.</p>
 
     @if (! $habilitada)
-        <p role="status"><strong>D6 pendente:</strong> concessões excepcionais permanecem desabilitadas até a decisão institucional (lista positiva, escopos, concedente, revogador, autodelegação, inativação e término da origem).</p>
+        <p role="status"><strong>Delegação desabilitada por configuração operacional (D6).</strong></p>
     @else
         @if (count($permitidas) === 0)
-            <p role="status"><strong>D6 pendente:</strong> nenhuma capacidade foi homologada na lista positiva.</p>
+            <p role="status"><strong>D6:</strong> nenhuma capacidade está configurada na lista positiva.</p>
         @endif
 
         <h2>Conceder delegação</h2>

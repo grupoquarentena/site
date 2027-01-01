@@ -98,7 +98,7 @@ D1 (prova independente e identidade da instalação) — decidido em 30/12/2026 
 
 ## Spec Change Log
 
-- 01/01/2027 — Hotfix BMAD (Issue #90): D4 (01/01/2027): acúmulo Mesa+moderação permitido e mais de um dia moderando; dois encargos da Mesa não; delegação via CG/SG; ajustar cobertura/regras conforme decisão.
+- 01/01/2027 — Hotfix BMAD (Issue #90/#92): D4 (01/01/2027): Hotfix #92 implementou bloqueio de dois encargos da Mesa e permitiu Mesa+moderação/múltiplos dias; delegação via CG/SG.
 
 - Gate **aptidão** (Mesa/CG/SG/moderação) permanece aberto: aceita-se `aptidao_ref` declarada pelo gestor (referência mínima), sem validador de prova humana nem presença/Zoom/IA.
 - Decisão D4 (01/01/2027): não acumular dois encargos da Mesa; permitido Mesa+moderação e mais de um dia moderando; delegação via CG/SG. Parâmetros 01/02 e aptidão seguem pendentes; janela de alternância adotada conservadoramente (30 min antes do início até o fim, configurável), designação precisa cobrir todo o período, substituição exige mesma função/encargo; ajuste de acumulação/sobreposição conforme D4 pendente.

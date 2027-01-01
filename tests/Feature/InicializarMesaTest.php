@@ -18,6 +18,7 @@ use App\Models\Inicializacao;
 use App\Models\Pessoa;
 use App\Models\Usuario;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Tests\Support\ProvaSintetica;
 use Tests\TestCase;
@@ -35,6 +36,7 @@ class InicializarMesaTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Mail::fake();
         $this->dir = storage_path('framework/testing/estado-'.Str::random(8));
         ProvaSintetica::configurar($this->dir);
         ProvaSintetica::prepararEstado($this->dir);
@@ -331,7 +333,6 @@ class InicializarMesaTest extends TestCase
         app(InicializarMesa::class)->executar($this->entrada());
 
         $this->artisan('usuario:criar', ['email' => 'novo@example.invalid', '--nome' => 'Pessoa Nova'])
-            ->expectsQuestion('Senha de acesso (mínimo 12 caracteres)', 'uma-senha-exemplo')
             ->assertExitCode(1);
 
         $pessoaSemConta = Pessoa::query()->create(['nome_exibicao' => 'Pessoa Sem Conta', 'ativo' => true]);
@@ -339,7 +340,6 @@ class InicializarMesaTest extends TestCase
             'email' => 'novo2@example.invalid',
             '--pessoa' => (string) $pessoaSemConta->id,
         ])
-            ->expectsQuestion('Senha de acesso (mínimo 12 caracteres)', 'uma-senha-exemplo')
             ->assertExitCode(1);
 
         $this->assertDatabaseMissing('usuarios', ['email' => 'novo@example.invalid']);

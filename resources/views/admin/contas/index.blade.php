@@ -4,6 +4,7 @@
 <section class="painel">
     <h1>Contas pessoais</h1>
     @if (session('status'))<p role="status">{{ session('status') }}</p>@endif
+    @if (session('aviso'))<p role="alert">{{ session('aviso') }}</p>@endif
     @if ($errors->any())<ul role="alert">@foreach ($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>@endif
 
     <form method="GET" action="{{ route('admin.contas.index') }}">
@@ -13,20 +14,17 @@
     </form>
 
     @if (! $contasHabilitadas)
-        <p role="status"><strong>D3 pendente:</strong> a criação de conta com senha inicial permanece indisponível até a decisão institucional sobre entrega/ativação de credenciais.</p>
+        <p role="status"><strong>Criação de conta desabilitada por configuração operacional (D3).</strong></p>
     @endif
 
     @if ($criarPessoa && $contasHabilitadas)
         <h2>Criar conta para {{ $criarPessoa->nome_exibicao }} (#{{ $criarPessoa->id }})</h2>
-        <p>A conta nasce sem poderes: capacidades vêm somente de designação vigente (CG/SG, Mesa).</p>
+        <p>A conta nasce sem poderes: capacidades vêm somente de designação vigente (CG/SG, Mesa). O sistema gera uma senha inicial aleatória e a envia ao e-mail pessoal; a senha nunca é exibida na tela.</p>
         <form method="POST" action="{{ route('admin.contas.store') }}">
             @csrf
             <input type="hidden" name="pessoa_id" value="{{ $criarPessoa->id }}">
             <p><label for="email">E-mail pessoal</label><input id="email" name="email" type="email" value="{{ old('email') }}" maxlength="254" required></p>
-            <p><label for="password">Senha inicial (12+ caracteres, máx. 72 bytes)</label><input id="password" name="password" type="password" minlength="12" maxlength="72" required autocomplete="new-password"></p>
-            <p><label for="password_confirmation">Confirmar senha inicial</label><input id="password_confirmation" name="password_confirmation" type="password" minlength="12" maxlength="72" required autocomplete="new-password"></p>
-            <p>Entregue a senha inicial somente à pessoa titular por canal institucional autorizado, confirmando a identidade antes.</p>
-            <button type="submit">Criar conta</button>
+            <button type="submit">Criar conta e enviar credencial</button>
         </form>
     @endif
 
@@ -42,7 +40,15 @@
                     @if ($pessoa->usuario)
                         @php($conta = $pessoa->usuario)
                         @php($partesEmail = explode('@', (string) $conta->email, 2))
-                        — conta: {{ substr($partesEmail[0], 0, 1).'***@'.($partesEmail[1] ?? '') }} — {{ $conta->ativo ? 'ativa' : 'desativada' }} (revisão {{ $conta->revisao }})
+                        — conta: {{ substr($partesEmail[0], 0, 1).'***@'.($partesEmail[1] ?? '') }} — {{ $conta->pendente_ativacao ? 'pendente de ativação' : ($conta->ativo ? 'ativa' : 'desativada') }} (revisão {{ $conta->revisao }})
+                        @if ($conta->pendente_ativacao)
+                            @can('create', App\Models\Usuario::class)
+                            <form method="POST" action="{{ route('admin.contas.reenviar', $conta) }}">
+                                @csrf
+                                <button type="submit">Reenviar credencial por e-mail</button>
+                            </form>
+                            @endcan
+                        @endif
                         @can('alterarAtividade', $conta)
                         <form method="POST" action="{{ route('admin.contas.atividade', $conta) }}">
                             @csrf @method('PATCH')

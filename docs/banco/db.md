@@ -191,6 +191,9 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | password_reset_tokens | email | character varying | NO |
 | password_reset_tokens | token | character varying | NO |
 | password_reset_tokens | created_at | timestamp with time zone | YES |
+| password_reset_tokens | tentativas | smallint | NO |
+| password_reset_tokens | expira_em | timestamp with time zone | YES |
+| password_reset_tokens | usado_em | timestamp with time zone | YES |
 | permissoes | id | bigint | NO |
 | permissoes | chave | character varying | NO |
 | permissoes | descricao | character varying | NO |
@@ -335,3 +338,4 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | usuarios | updated_at | timestamp with time zone | YES |
 | usuarios | versao_autenticacao | bigint | NO |
 | usuarios | revisao | bigint | NO |
+| usuarios | pendente_ativacao | boolean | NO |

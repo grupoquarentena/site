@@ -30,7 +30,6 @@ class EncerrarMandatoController extends Controller
 
         return view('admin.encerramentos.index', [
             'designacao' => $designacao,
-            'destituicaoHabilitada' => (bool) config('identidade.destituicao_habilitada', false),
         ]);
     }
 

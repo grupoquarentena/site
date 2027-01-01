@@ -2,6 +2,8 @@
 
 namespace App\Funcionalidades\Identidade;
 
+use App\Funcionalidades\Comunicacao\EnviarEmail;
+use App\Mail\CredencialInicialMail;
 use App\Models\DesignacaoServico;
 use App\Models\Pessoa;
 use App\Models\Usuario;
@@ -9,6 +11,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class GerirConta
@@ -17,26 +20,25 @@ class GerirConta
         private readonly RegistrarAuditoria $auditoria,
         private readonly InvalidarAutenticacao $invalidacao,
         private readonly Capacidades $capacidades,
+        private readonly EnviarEmail $email,
     ) {}
 
-    public function criar(int $pessoaId, string $email, string $senha, Usuario $ator): Usuario
+    public function criar(int $pessoaId, string $email, Usuario $ator): Usuario
     {
-        if (! config('identidade.contas_habilitadas', false)) {
-            throw new ContaIndisponivelException('Criação de conta indisponível até a decisão institucional D3 (entrega e ativação de credenciais).');
+        if (! config('identidade.contas_habilitadas', true)) {
+            throw new ContaIndisponivelException('Criação de conta indisponível por configuração operacional (D3).');
         }
         $email = mb_strtolower(trim($email));
         if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || mb_strlen($email) > 254) {
             throw new \InvalidArgumentException('Informe um e-mail pessoal válido.');
         }
-        if (mb_strlen($senha) < 12) {
-            throw new \InvalidArgumentException('A senha inicial deve ter no mínimo 12 caracteres.');
-        }
-        if (strlen($senha) > 72) {
-            throw new \InvalidArgumentException('A senha inicial deve ter no máximo 72 bytes UTF-8.');
+        $senhaInicial = Str::password(24, true, true, false, false);
+        if (mb_strlen($senhaInicial) < 12 || strlen($senhaInicial) > 72) {
+            throw new \RuntimeException('Não foi possível gerar senha inicial dentro da política.');
         }
 
         try {
-            return DB::transaction(function () use ($pessoaId, $email, $senha, $ator): Usuario {
+            $conta = DB::transaction(function () use ($pessoaId, $email, $senhaInicial, $ator): Usuario {
                 $ator = $this->exigirAutoridadeVigente($ator);
                 $pessoa = Pessoa::query()->lockForUpdate()->find($pessoaId);
                 if (! $pessoa instanceof Pessoa || ! $pessoa->ativo) {
@@ -52,8 +54,9 @@ class GerirConta
                 $conta = Usuario::query()->create([
                     'pessoa_id' => $pessoa->getKey(),
                     'email' => $email,
-                    'password' => $senha,
-                    'ativo' => true,
+                    'password' => $senhaInicial,
+                    'ativo' => false,
+                    'pendente_ativacao' => true,
                 ]);
                 $conta->forceFill(['versao_autenticacao' => 1, 'revisao' => 1])->save();
 
@@ -66,7 +69,7 @@ class GerirConta
                     'acao' => 'conta.criada',
                     'entidade' => 'usuarios',
                     'entidade_id' => (string) $conta->getKey(),
-                    'depois' => ['pessoa_id' => $pessoa->getKey(), 'ativo' => true, 'revisao' => 1],
+                    'depois' => ['pessoa_id' => $pessoa->getKey(), 'ativo' => false, 'pendente_ativacao' => true, 'revisao' => 1],
                 ]);
 
                 return $conta;
@@ -78,6 +81,100 @@ class GerirConta
 
             throw $e;
         }
+
+        return $this->entregarCredencial($conta->refresh(), $ator, $senhaInicial, 1);
+    }
+
+    public function reenviarCredencial(int $usuarioId, Usuario $ator): Usuario
+    {
+        if (! config('identidade.contas_habilitadas', true)) {
+            throw new ContaIndisponivelException('Reenvio de credencial indisponível por configuração operacional (D3).');
+        }
+        $senhaInicial = Str::password(24, true, true, false, false);
+        if (mb_strlen($senhaInicial) < 12 || strlen($senhaInicial) > 72) {
+            throw new \RuntimeException('Não foi possível gerar senha inicial dentro da política.');
+        }
+
+        // O lock da conta permanece até o envio/ativação: reenvios concorrentes são serializados.
+        return DB::transaction(function () use ($usuarioId, $senhaInicial, $ator): Usuario {
+            $ator = $this->exigirAutoridadeVigente($ator);
+            $conta = Usuario::query()->lockForUpdate()->find($usuarioId);
+            if (! $conta instanceof Usuario || ! $conta->pendente_ativacao || $conta->ativo) {
+                throw new \InvalidArgumentException('Somente conta pendente de ativação pode ter a credencial reenviada.');
+            }
+            $pessoa = Pessoa::query()->lockForUpdate()->find($conta->pessoa_id);
+            if (! $pessoa instanceof Pessoa || ! $pessoa->ativo) {
+                throw new \InvalidArgumentException('Pessoa inativa não pode receber credencial.');
+            }
+            $antes = ['revisao' => (int) $conta->revisao, 'pendente_ativacao' => true];
+            $conta->forceFill(['password' => $senhaInicial, 'revisao' => (int) $conta->revisao + 1])->save();
+            $this->auditoria->registrar([
+                'usuario_id' => $ator->getKey(),
+                'ator_tipo' => 'usuario',
+                'correlacao_id' => (string) Str::uuid(),
+                'origem' => 'web',
+                'modulo' => 'identidade',
+                'acao' => 'conta.credencial_reenviada',
+                'entidade' => 'usuarios',
+                'entidade_id' => (string) $conta->getKey(),
+                'antes' => $antes,
+                'depois' => ['revisao' => (int) $conta->revisao, 'pendente_ativacao' => true],
+            ]);
+
+            return $this->entregarCredencial($conta->refresh(), $ator, $senhaInicial, (int) $conta->revisao);
+        });
+    }
+
+    private function entregarCredencial(Usuario $conta, Usuario $ator, string $senhaInicial, int $revisaoEsperada): Usuario
+    {
+        $email = (string) $conta->getAttribute('email');
+        $nome = (string) ($conta->pessoa()->value('nome_exibicao') ?? '');
+        try {
+            $this->email->enviar(
+                $email,
+                new CredencialInicialMail($nome, $email, $senhaInicial),
+            );
+        } catch (\Throwable $e) {
+            $this->auditoria->registrar([
+                'usuario_id' => $ator->getKey(),
+                'ator_tipo' => 'usuario',
+                'correlacao_id' => (string) Str::uuid(),
+                'origem' => 'web',
+                'modulo' => 'identidade',
+                'acao' => 'conta.email.falhou',
+                'entidade' => 'usuarios',
+                'entidade_id' => (string) $conta->getKey(),
+                'depois' => ['conta_id' => (int) $conta->getKey(), 'erro' => $e::class],
+            ]);
+
+            return $conta->refresh();
+        }
+
+        return DB::transaction(function () use ($conta, $ator, $senhaInicial, $revisaoEsperada): Usuario {
+            $atual = Usuario::query()->lockForUpdate()->find($conta->getKey());
+            if (! $atual instanceof Usuario
+                || ! $atual->pendente_ativacao
+                || (int) $atual->revisao !== $revisaoEsperada
+                || ! Hash::check($senhaInicial, (string) $atual->getRawOriginal('password'))) {
+                return $atual instanceof Usuario ? $atual->refresh() : $conta;
+            }
+            $antes = ['ativo' => (bool) $atual->ativo, 'pendente_ativacao' => (bool) $atual->pendente_ativacao, 'revisao' => (int) $atual->revisao];
+            $atual->forceFill(['ativo' => true, 'pendente_ativacao' => false])->save();
+            $this->auditoria->registrar([
+                'usuario_id' => $ator->getKey(),
+                'ator_tipo' => 'usuario',
+                'correlacao_id' => (string) Str::uuid(),
+                'origem' => 'web',
+                'modulo' => 'identidade',
+                'acao' => 'conta.credencial_entregue',
+                'entidade' => 'usuarios',
+                'entidade_id' => (string) $atual->getKey(),
+                'antes' => $antes,
+                'depois' => ['ativo' => true, 'pendente_ativacao' => false, 'revisao' => (int) $atual->revisao],
+            ]);
+
+            return $atual->refresh();
+        });
     }
 
     public function alterarAtividade(int $usuarioId, bool $ativo, int $revisaoEsperada, ?string $motivo, Usuario $ator, bool $confirmouPerda = false): Usuario
@@ -103,6 +200,9 @@ class GerirConta
                 }
             }
             if ($reativando) {
+                if ($conta->pendente_ativacao) {
+                    throw new \InvalidArgumentException('Conta pendente de ativação só pode ser ativada pelo envio/reenvio da credencial por e-mail.');
+                }
                 $pessoa = Pessoa::query()->lockForUpdate()->find($conta->pessoa_id);
                 if (! $pessoa instanceof Pessoa || ! $pessoa->ativo) {
                     throw new \InvalidArgumentException('Pessoa inativa não pode ter a conta ativada.');

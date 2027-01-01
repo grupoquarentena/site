@@ -15,6 +15,7 @@ use App\Http\Controllers\ManterEncargoController;
 use App\Http\Controllers\ManterPessoaController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\RecepcaoController;
+use App\Http\Controllers\RecuperacaoEmailController;
 use App\Http\Controllers\RecuperarSenhaController;
 use App\Http\Controllers\TriagemController;
 use Illuminate\Support\Facades\Route;
@@ -28,7 +29,14 @@ Route::middleware('guest')->group(function (): void {
     Route::get('/entrar', [AutenticacaoController::class, 'form'])->name('entrar.form');
     Route::post('/entrar', [AutenticacaoController::class, 'entrar'])
         ->middleware('throttle:6,1')->name('entrar.enviar');
+    Route::get('/recuperar-senha', [RecuperacaoEmailController::class, 'form'])->name('recuperar-senha.form');
+    Route::post('/recuperar-senha', [RecuperacaoEmailController::class, 'solicitar'])
+        ->middleware('throttle:5,1')->name('recuperar-senha.solicitar');
 });
+
+Route::get('/redefinir-senha/{token}', [RecuperacaoEmailController::class, 'redefinirForm'])->name('recuperar-senha.redefinir');
+Route::post('/redefinir-senha', [RecuperacaoEmailController::class, 'redefinir'])
+    ->middleware('throttle:5,1')->name('recuperar-senha.salvar');
 
 Route::middleware(['auth', 'usuario.ativo'])->group(function (): void {
     Route::view('/admin', 'admin.inicio')->name('admin.inicio');
@@ -42,6 +50,7 @@ Route::middleware(['auth', 'usuario.ativo'])->group(function (): void {
     Route::get('/admin/contas', [GerirContaController::class, 'index'])->name('admin.contas.index');
     Route::post('/admin/contas', [GerirContaController::class, 'store'])->name('admin.contas.store');
     Route::patch('/admin/contas/{usuario}/atividade', [GerirContaController::class, 'alterarAtividade'])->name('admin.contas.atividade');
+    Route::post('/admin/contas/{usuario}/reenviar', [GerirContaController::class, 'reenviarCredencial'])->name('admin.contas.reenviar');
 
     Route::get('/admin/recuperacao/{usuario}', [RecuperarSenhaController::class, 'form'])->name('admin.recuperacao.form');
     Route::post('/admin/recuperacao/{usuario}', [RecuperarSenhaController::class, 'store'])->name('admin.recuperacao.store');

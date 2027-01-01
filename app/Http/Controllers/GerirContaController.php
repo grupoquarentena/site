@@ -46,36 +46,67 @@ class GerirContaController extends Controller
             'termo' => $termo,
             'pessoas' => $pessoas,
             'criarPessoa' => $criarPessoa,
-            'contasHabilitadas' => (bool) config('identidade.contas_habilitadas', false),
+            'contasHabilitadas' => (bool) config('identidade.contas_habilitadas', true),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
         $this->autorizar('create', Usuario::class);
-        if (! config('identidade.contas_habilitadas', false)) {
-            abort(503, 'Criação de conta indisponível até a decisão institucional D3 (entrega e ativação de credenciais).');
+        if (! config('identidade.contas_habilitadas', true)) {
+            abort(503, 'Criação de conta indisponível por configuração operacional (D3).');
         }
         $dados = $request->validate([
             'pessoa_id' => ['required', 'integer', 'min:1', 'exists:pessoas,id'],
             'email' => ['required', 'email', 'max:254'],
-            'password' => ['required', 'string', 'min:12', 'confirmed'],
+            'password' => ['prohibited'],
+            'password_confirmation' => ['prohibited'],
             'notas' => ['prohibited'],
             'poderes' => ['prohibited'],
             'papel' => ['prohibited'],
         ]);
 
         try {
-            $conta = $this->gerirConta->criar((int) $dados['pessoa_id'], $dados['email'], $dados['password'], $this->ator($request));
+            $conta = $this->gerirConta->criar((int) $dados['pessoa_id'], $dados['email'], $this->ator($request));
         } catch (ContaIndisponivelException $e) {
             abort(503, $e->getMessage());
         } catch (ContaConflitanteException|\InvalidArgumentException $e) {
-            $chave = str_contains(mb_strtolower($e->getMessage()), 'senha') ? 'password' : 'email';
-
-            return back()->withInput($request->except('password', 'password_confirmation'))->withErrors([$chave => $e->getMessage()]);
+            return back()->withInput($request->except('password', 'password_confirmation'))->withErrors(['email' => $e->getMessage()]);
         }
 
-        return redirect()->route('admin.contas.index', ['q' => $conta->pessoa->nome_exibicao ?? ''])->with('status', 'Conta pessoal criada sem poderes implícitos.');
+        if ($conta->pendente_ativacao) {
+            return redirect()->route('admin.contas.index', ['q' => $conta->pessoa->nome_exibicao ?? ''])
+                ->with('status', 'Conta criada, mas o SMTP não aceitou o e-mail da credencial; a conta está pendente de ativação e pode ser reenviada.')
+                ->with('aviso', 'Envio de credencial pendente.');
+        }
+
+        return redirect()->route('admin.contas.index', ['q' => $conta->pessoa->nome_exibicao ?? ''])
+            ->with('status', 'Conta pessoal criada; senha inicial aleatória enviada por e-mail, sem poderes implícitos.');
+    }
+
+    public function reenviarCredencial(Request $request, Usuario $usuario): RedirectResponse
+    {
+        $this->autorizar('create', Usuario::class);
+        if (! config('identidade.contas_habilitadas', true)) {
+            abort(503, 'Criação de conta indisponível por configuração operacional (D3).');
+        }
+
+        try {
+            $conta = $this->gerirConta->reenviarCredencial((int) $usuario->getKey(), $this->ator($request));
+        } catch (ContaIndisponivelException $e) {
+            abort(503, $e->getMessage());
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['email' => $e->getMessage()]);
+        }
+
+        if ($conta->pendente_ativacao) {
+            return redirect()->route('admin.contas.index', ['q' => $conta->pessoa->nome_exibicao ?? ''])
+                ->with('status', 'Nova credencial gerada, mas o SMTP não aceitou o e-mail; a conta continua pendente.')
+                ->with('aviso', 'Envio de credencial pendente.');
+        }
+
+        return redirect()->route('admin.contas.index', ['q' => $conta->pessoa->nome_exibicao ?? ''])
+            ->with('status', 'Nova credencial aleatória enviada por e-mail e conta ativada.');
     }
 
     public function alterarAtividade(Request $request, Usuario $usuario): RedirectResponse
