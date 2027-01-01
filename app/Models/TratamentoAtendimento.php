@@ -13,7 +13,7 @@ class TratamentoAtendimento extends Model
     protected $fillable = [
         'solicitacao_id', 'versao', 'autor_id', 'instante_utc', 'acao', 'estado', 'decisao', 'motivo',
         'conferencia_ref', 'projecao_sanitizada', 'efeito_ref', 'encaminhamento_ref', 'resposta_cifrada',
-        'destino_canal_cifrado', 'resultado', 'correlacao',
+        'destino_canal_cifrado', 'resultado', 'evidencia_ref', 'correlacao',
     ];
 
     protected $hidden = ['resposta_cifrada', 'destino_canal_cifrado'];

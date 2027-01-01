@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict R6EBV0kBFwTau7e0WHpu9Hurj50xNCG4IyrofvKl8CkthYthLVMvJFeTyOAMi2V
+\restrict wAleZ70fcfk2yoZKwmHMa6DZjgxTnKI1zUC2R2fs1bxd9TQlTY4aqVhKkXAcZBB
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -1108,6 +1108,7 @@ CREATE TABLE public.tratamentos_atendimento (
     correlacao character varying(64) NOT NULL,
     created_at timestamp(0) with time zone,
     updated_at timestamp(0) with time zone,
+    evidencia_ref character varying(200),
     CONSTRAINT tratamentos_acao_check CHECK (((acao)::text = ANY ((ARRAY['atribuir'::character varying, 'conferir'::character varying, 'liberar'::character varying, 'vincular'::character varying, 'decidir'::character varying, 'encaminhar'::character varying, 'executar'::character varying, 'responder'::character varying])::text[]))),
     CONSTRAINT tratamentos_estado_check CHECK (((estado)::text = ANY ((ARRAY['recebida'::character varying, 'em_analise'::character varying, 'atendida'::character varying, 'indeferida'::character varying])::text[]))),
     CONSTRAINT tratamentos_resultado_check CHECK (((resultado IS NULL) OR ((resultado)::text = ANY ((ARRAY['preparada'::character varying, 'tentativa'::character varying, 'entregue'::character varying, 'falha'::character varying, 'desconhecido'::character varying])::text[])))),
@@ -2254,13 +2255,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict R6EBV0kBFwTau7e0WHpu9Hurj50xNCG4IyrofvKl8CkthYthLVMvJFeTyOAMi2V
+\unrestrict wAleZ70fcfk2yoZKwmHMa6DZjgxTnKI1zUC2R2fs1bxd9TQlTY4aqVhKkXAcZBB
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict zYyzLqEXnDfa1COetxeb3QwauNlgLSpMFk84xR5sFPbBUJV1zw6L2Ac5aKn6wzm
+\restrict MCBnTotfKp3YulimBKmZcemIpXmosckzWpkaANLg4MFcU7UFFxr6xo1mkTZFCC4
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -2307,6 +2308,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 23	2026_12_31_000020_ator_publico_auditoria	21
 24	2026_12_31_000021_reforcar_intencoes_outbox	22
 25	2026_12_31_000022_triagem	23
+26	2026_12_31_000023_evidencia_resposta	24
 \.
 
 
@@ -2314,11 +2316,11 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 25, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 26, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict zYyzLqEXnDfa1COetxeb3QwauNlgLSpMFk84xR5sFPbBUJV1zw6L2Ac5aKn6wzm
+\unrestrict MCBnTotfKp3YulimBKmZcemIpXmosckzWpkaANLg4MFcU7UFFxr6xo1mkTZFCC4

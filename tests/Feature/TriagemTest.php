@@ -254,7 +254,7 @@ class TriagemTest extends TestCase
             'resposta' => 'Nova tentativa', 'destino_canal' => 'telefone institucional', 'resultado' => 'tentativa', 'versao' => (int) $this->pedido->fresh()->versao,
         ])->assertSessionHasErrors('atendimento');
         $this->actingAs($this->gestor)->post('/admin/pedidos/'.$this->pedido->id.'/responder', [
-            'resposta' => 'Resposta manual XYZ', 'destino_canal' => 'telefone institucional', 'resultado' => 'entregue', 'motivo' => 'Evidência conferida', 'versao' => (int) $this->pedido->fresh()->versao,
+            'resposta' => 'Resposta manual XYZ', 'destino_canal' => 'telefone institucional', 'resultado' => 'entregue', 'motivo' => 'Evidência conferida', 'evidencia_ref' => 'COMPROVANTE-ATEND-001', 'versao' => (int) $this->pedido->fresh()->versao,
         ])->assertRedirect();
         $this->assertNull($this->pedido->fresh()->pendencia);
 
@@ -309,6 +309,18 @@ class TriagemTest extends TestCase
         $this->assertSame('Efeito/encaminhamento pendente', $s2->fresh()->pendencia);
         $this->actingAs($this->gestor)->post('/admin/pedidos/'.$s2->id.'/encaminhar', [
             'encaminhamento_ref' => 'ENC-2', 'encaminhamento_resultado' => 'concluido', 'motivo' => 'Encaminhado e confirmado', 'versao' => (int) $s2->fresh()->versao,
+        ])->assertRedirect();
+        // Um encaminhamento pendente posterior prevalece sobre conclusão antiga.
+        $this->actingAs($this->gestor)->post('/admin/pedidos/'.$s2->id.'/encaminhar', [
+            'encaminhamento_ref' => 'ENC-3', 'encaminhamento_resultado' => 'pendente', 'motivo' => 'Novo encaminhamento pendente', 'versao' => (int) $s2->fresh()->versao,
+        ])->assertRedirect();
+        $this->actingAs($this->gestor)->post('/admin/pedidos/'.$s2->id.'/decidir', [
+            'decisao' => 'procedente', 'motivo' => 'Pendente mais recente', 'resposta_situacao' => 'inviavel', 'versao' => (int) $s2->fresh()->versao,
+        ])->assertRedirect();
+        $this->assertSame('em_analise', $s2->fresh()->estado);
+        $this->assertSame('Efeito/encaminhamento pendente', $s2->fresh()->pendencia);
+        $this->actingAs($this->gestor)->post('/admin/pedidos/'.$s2->id.'/encaminhar', [
+            'encaminhamento_ref' => 'ENC-4', 'encaminhamento_resultado' => 'concluido', 'motivo' => 'Confirmado novamente', 'versao' => (int) $s2->fresh()->versao,
         ])->assertRedirect();
         $this->actingAs($this->gestor)->post('/admin/pedidos/'.$s2->id.'/decidir', [
             'decisao' => 'procedente', 'motivo' => 'Encaminhado', 'resposta_situacao' => 'inviavel', 'versao' => (int) $s2->fresh()->versao,
@@ -424,6 +436,68 @@ class TriagemTest extends TestCase
             'responsavel_id' => $this->gestor2->id, 'motivo' => 'Reatribuição após vacância', 'versao' => (int) $this->pedido->fresh()->versao,
         ])->assertRedirect();
         $this->assertSame($this->gestor2->id, $this->pedido->fresh()->responsavel_id);
+    }
+
+    public function test_pii_em_campos_livres_e_evidencia_comprovavel_sao_exigidas(): void
+    {
+        // Motivo com contato/endereço/documento é recusado sem persistir tratamento/trilha.
+        foreach (['E-mail lia@example.invalid', 'Telefone 71 99999-0000', 'Endereço Rua Kit 123', 'CPF 123.456.789-00'] as $motivo) {
+            $this->actingAs($this->gestor)->post('/admin/pedidos/'.$this->pedido->id.'/atribuir', [
+                'responsavel_id' => $this->gestor->id, 'motivo' => $motivo,
+                'versao' => (int) $this->pedido->fresh()->versao,
+            ])->assertSessionHasErrors('atendimento');
+        }
+        $this->assertSame(1, (int) $this->pedido->fresh()->versao);
+        $this->assertSame(0, TratamentoAtendimento::query()->where('solicitacao_id', $this->pedido->id)->count());
+
+        // PII em projeção/referência de conferência e de encaminhamento é recusada.
+        $this->actingAs($this->conferente)->post('/admin/pedidos/'.$this->pedido->id.'/conferir', [
+            'conferencia_ref' => 'CONF-1', 'projecao_sanitizada' => 'Contato do solicitante: lia@example.invalid, Rua Kit 123', 'versao' => 1,
+        ])->assertSessionHasErrors('atendimento');
+        $this->actingAs($this->conferente)->post('/admin/pedidos/'.$this->pedido->id.'/conferir', [
+            'conferencia_ref' => 'Rua Kit 123', 'projecao_sanitizada' => 'Dúvida geral sobre reuniões.', 'versao' => 1,
+        ])->assertSessionHasErrors('atendimento');
+        $this->conferirELiberar(true);
+        $v = (int) $this->pedido->fresh()->versao;
+        $this->actingAs($this->gestor)->post('/admin/pedidos/'.$this->pedido->id.'/encaminhar', [
+            'encaminhamento_ref' => 'lia@example.invalid', 'encaminhamento_resultado' => 'concluido', 'motivo' => 'Encaminhar', 'versao' => $v,
+        ])->assertSessionHasErrors('atendimento');
+
+        // Prepara resposta: atribui, decide procedente e registra tentativa/desconhecido.
+        $v = (int) $this->pedido->fresh()->versao;
+        $this->actingAs($this->gestor)->post('/admin/pedidos/'.$this->pedido->id.'/atribuir', [
+            'responsavel_id' => $this->gestor->id, 'motivo' => 'Responsável pela resposta', 'versao' => $v,
+        ])->assertRedirect();
+        $v = (int) $this->pedido->fresh()->versao;
+        $this->actingAs($this->gestor)->post('/admin/pedidos/'.$this->pedido->id.'/decidir', [
+            'decisao' => 'procedente', 'motivo' => 'Procede', 'resposta_situacao' => 'pendente', 'versao' => $v,
+        ])->assertRedirect();
+        $this->actingAs($this->gestor)->post('/admin/pedidos/'.$this->pedido->id.'/responder', [
+            'resposta' => 'Retorno manual', 'destino_canal' => 'telefone institucional', 'resultado' => 'desconhecido',
+            'versao' => (int) $this->pedido->fresh()->versao,
+        ])->assertRedirect();
+        $this->assertSame('Resultado da resposta desconhecido — reconciliar', $this->pedido->fresh()->pendencia);
+
+        // Entregue/reconciliação sem referência de evidência comprovável é recusado; com evidência conclui.
+        $this->actingAs($this->gestor)->post('/admin/pedidos/'.$this->pedido->id.'/responder', [
+            'resposta' => 'Retorno manual', 'destino_canal' => 'telefone institucional', 'resultado' => 'entregue',
+            'motivo' => 'Reconciliação declarada', 'versao' => (int) $this->pedido->fresh()->versao,
+        ])->assertSessionHasErrors('atendimento');
+        $this->actingAs($this->gestor)->post('/admin/pedidos/'.$this->pedido->id.'/responder', [
+            'resposta' => 'Retorno manual', 'destino_canal' => 'telefone institucional', 'resultado' => 'entregue',
+            'motivo' => 'Reconciliação declarada', 'evidencia_ref' => 'PROTOCOLO-ATEND-2026-0099',
+            'versao' => (int) $this->pedido->fresh()->versao,
+        ])->assertRedirect();
+        $this->assertNull($this->pedido->fresh()->pendencia);
+        $this->assertDatabaseHas('tratamentos_atendimento', ['solicitacao_id' => $this->pedido->id, 'resultado' => 'entregue', 'evidencia_ref' => 'PROTOCOLO-ATEND-2026-0099']);
+
+        // Nada de PII ensaiada ficou gravado em tratamentos, histórico ou trilha de atendimento.
+        $trat = TratamentoAtendimento::query()->where('solicitacao_id', $this->pedido->id)->get()->toJson();
+        $audits = Auditoria::query()->where('modulo', 'atendimento')->get()->toJson();
+        foreach (['lia@example.invalid', '71 99999-0000', 'Rua Kit 123', '123.456.789-00'] as $pii) {
+            $this->assertStringNotContainsString($pii, $trat);
+            $this->assertStringNotContainsString($pii, $audits);
+        }
     }
 
     private function limparControllerDaRota(string $nome): void

@@ -324,6 +324,7 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | tratamentos_atendimento | correlacao | character varying | NO |
 | tratamentos_atendimento | created_at | timestamp with time zone | YES |
 | tratamentos_atendimento | updated_at | timestamp with time zone | YES |
+| tratamentos_atendimento | evidencia_ref | character varying | YES |
 | usuarios | id | bigint | NO |
 | usuarios | pessoa_id | bigint | NO |
 | usuarios | email | character varying | NO |

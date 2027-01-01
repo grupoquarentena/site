@@ -118,7 +118,7 @@ class TriagemController extends Controller
             ->with(['autor:id,email,pessoa_id'])
             ->where('solicitacao_id', $s->getKey())
             ->orderBy('versao')
-            ->get(['id', 'solicitacao_id', 'versao', 'autor_id', 'instante_utc', 'acao', 'estado', 'decisao', 'motivo', 'conferencia_ref', 'efeito_ref', 'encaminhamento_ref', 'resultado', 'correlacao']);
+            ->get(['id', 'solicitacao_id', 'versao', 'autor_id', 'instante_utc', 'acao', 'estado', 'decisao', 'motivo', 'conferencia_ref', 'efeito_ref', 'encaminhamento_ref', 'resultado', 'evidencia_ref', 'correlacao']);
 
         $responsavelAlerta = null;
         if ($s->responsavel_id !== null) {
@@ -252,6 +252,7 @@ class TriagemController extends Controller
             'destino_canal' => ['required', 'string', 'max:200'],
             'resultado' => ['required', 'in:preparada,tentativa,entregue,falha,desconhecido'],
             'motivo' => ['nullable', 'string', 'max:1000'],
+            'evidencia_ref' => ['nullable', 'string', 'max:200'],
             'versao' => ['required', 'integer', 'min:1'],
             'papel' => ['prohibited'], 'poderes' => ['prohibited'],
         ]);
@@ -262,7 +263,7 @@ class TriagemController extends Controller
         $dados = $validador->validated();
 
         return $this->executarAcao($solicitacao, fn () => $this->tratar->responder(
-            $solicitacao, $dados['resposta'], $dados['destino_canal'], $dados['resultado'], (int) $dados['versao'], $this->ator($request), $dados['motivo'] ?? null,
+            $solicitacao, $dados['resposta'], $dados['destino_canal'], $dados['resultado'], (int) $dados['versao'], $this->ator($request), $dados['motivo'] ?? null, $dados['evidencia_ref'] ?? null,
         ), 'Resposta manual registrada (sem envio automático).', ['resposta', 'destino_canal']);
     }
 
@@ -301,7 +302,7 @@ class TriagemController extends Controller
 
     private function responsaveisElegiveis(): Collection
     {
-        return Usuario::query()->with('pessoa:id,nome_exibicao,ativo')->where('ativo', true)->orderBy('id')->limit(100)->get()
+        return Usuario::query()->with('pessoa:id,nome_exibicao,ativo')->where('ativo', true)->orderBy('id')->get()
             ->filter(fn (Usuario $u) => $u->pessoa?->ativo && ($this->capacidades->temEncargoVigente((int) $u->pessoa_id, 'CG') || $this->capacidades->temEncargoVigente((int) $u->pessoa_id, 'SG')))
             ->values();
     }

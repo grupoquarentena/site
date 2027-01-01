@@ -31,6 +31,15 @@ class TratarSolicitacao
 {
     public const ESTADOS = ['recebida', 'em_analise', 'atendida', 'indeferida'];
 
+    /** Padrões de contato/endereço/documento que nunca devem ser copiados para motivo/referências/histórico/trilha. */
+    private const PADROES_PII = [
+        '/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i',
+        '/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/',
+        '/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/',
+        '/\b(?:\+?55\s*)?\(?\d{2}\)?\s*9?\d{4}[-\s]?\d{4}\b/',
+        '/\b(?:rua|avenida|av\.?|travess?a|estrada|rodovia|alameda|pra[cç]a|bairro|cep|kit)\b\s+[A-Za-zÀ-ÿ0-9]/iu',
+    ];
+
     public function __construct(
         private readonly RegistrarAuditoria $auditoria,
         private readonly Capacidades $capacidades,
@@ -112,6 +121,7 @@ class TratarSolicitacao
         if ($alvoTipo === '' || $alvoId === '' || mb_strlen($alvoTipo) > 60 || mb_strlen($alvoId) > 120) {
             throw new \InvalidArgumentException('Informe o par tipo/ID do alvo.');
         }
+        $this->validarSemPii($alvoId, 'ID do alvo');
         $permitidos = (array) config('triagem.alvos_permitidos', []);
         if (! in_array($alvoTipo, $permitidos, true)) {
             throw new \InvalidArgumentException('Alvo indisponível ou não autorizado.');
@@ -154,6 +164,8 @@ class TratarSolicitacao
         if ($projecao === '' || mb_strlen($projecao) > 4000 || preg_match('/[<>]/', $projecao) === 1) {
             throw new \InvalidArgumentException('Projeção sanitizada deve ser texto puro (até 4000 caracteres, sem HTML).');
         }
+        $this->validarSemPii($conferenciaRef, 'referência da conferência');
+        $this->validarSemPii($projecao, 'projeção sanitizada');
 
         return DB::transaction(function () use ($solicitacaoId, $conferenciaRef, $projecao, $versaoEsperada, $ator): SolicitacaoAtendimento {
             $ator = $this->exigirConferenteVigente($ator);
@@ -220,6 +232,7 @@ class TratarSolicitacao
         if ($ref === '' || mb_strlen($ref) > 200) {
             throw new \InvalidArgumentException('Informe a referência do encaminhamento.');
         }
+        $this->validarSemPii($ref, 'referência do encaminhamento');
         if (! in_array($resultado, ['concluido', 'pendente'], true)) {
             throw new \InvalidArgumentException('Resultado do encaminhamento inválido.');
         }
@@ -270,7 +283,9 @@ class TratarSolicitacao
                 throw new \InvalidArgumentException('O retorno registrado deve ter resultado comprovado.');
             }
             $efeitoConcluido = TratamentoAtendimento::query()->where('solicitacao_id', $s->getKey())->where('acao', 'executar')->whereNotNull('efeito_ref')->exists();
-            $encaminhamentoConcluido = TratamentoAtendimento::query()->where('solicitacao_id', $s->getKey())->where('acao', 'encaminhar')->whereNotNull('encaminhamento_ref')->exists();
+            // Vale o encaminhamento mais recente: um registro pendente posterior não pode ser encoberto por conclusão antiga.
+            $ultimoEncaminhamentoRef = TratamentoAtendimento::query()->where('solicitacao_id', $s->getKey())->where('acao', 'encaminhar')->orderByDesc('versao')->value('encaminhamento_ref');
+            $encaminhamentoConcluido = $ultimoEncaminhamentoRef !== null;
             $pendencia = null;
             $estado = 'em_analise';
             if ($decisao === 'procedente' && ! ($efeitoConcluido || $encaminhamentoConcluido)) {
@@ -327,7 +342,7 @@ class TratarSolicitacao
         });
     }
 
-    public function responder(int $solicitacaoId, string $resposta, string $destinoCanal, string $resultado, int $versaoEsperada, Usuario $ator, ?string $motivo = null): SolicitacaoAtendimento
+    public function responder(int $solicitacaoId, string $resposta, string $destinoCanal, string $resultado, int $versaoEsperada, Usuario $ator, ?string $motivo = null, ?string $evidenciaRef = null): SolicitacaoAtendimento
     {
         $this->exigirHabilitada();
         if (! (bool) config('triagem.resposta_habilitada', false)) {
@@ -342,8 +357,18 @@ class TratarSolicitacao
             throw new \InvalidArgumentException('Resultado da resposta inválido.');
         }
         $motivo = $motivo !== null && trim($motivo) !== '' ? $this->validarMotivo($motivo) : null;
+        $evidenciaRef = $evidenciaRef !== null && trim($evidenciaRef) !== '' ? trim($evidenciaRef) : null;
+        if ($evidenciaRef !== null) {
+            if (mb_strlen($evidenciaRef) > 200) {
+                throw new \InvalidArgumentException('Evidência deve ter até 200 caracteres.');
+            }
+            $this->validarSemPii($evidenciaRef, 'evidência');
+        }
+        if ($resultado === 'entregue' && $evidenciaRef === null) {
+            throw new \InvalidArgumentException('Informe a referência de evidência comprovável para resultado entregue.');
+        }
 
-        return DB::transaction(function () use ($solicitacaoId, $resposta, $destinoCanal, $resultado, $versaoEsperada, $ator, $motivo): SolicitacaoAtendimento {
+        return DB::transaction(function () use ($solicitacaoId, $resposta, $destinoCanal, $resultado, $versaoEsperada, $ator, $motivo, $evidenciaRef): SolicitacaoAtendimento {
             $ator = $this->exigirGestorVigente($ator);
             $s = $this->bloquearSolicitacao($solicitacaoId);
             $this->conferirVersao($s, $versaoEsperada);
@@ -368,8 +393,8 @@ class TratarSolicitacao
             $s->versao = (int) $s->versao + 1;
             $s->save();
             $this->registrarTratamento($s, $ator, 'responder', $motivo, [
-                'resultado' => $resultado, 'tem_resposta' => true, 'tem_destino' => true, 'pendencia' => $pendencia,
-            ], null, null, $resposta, $destinoCanal, $resultado);
+                'resultado' => $resultado, 'tem_resposta' => true, 'tem_destino' => true, 'tem_evidencia' => $evidenciaRef !== null, 'pendencia' => $pendencia,
+            ], null, null, $resposta, $destinoCanal, $resultado, $evidenciaRef);
 
             return $s->refresh();
         });
@@ -407,7 +432,7 @@ class TratarSolicitacao
     }
 
     /** @param array<string, mixed> $extras */
-    private function registrarTratamento(SolicitacaoAtendimento $s, Usuario $ator, string $acao, ?string $motivo, array $extras, ?string $conferenciaRef = null, ?string $decisao = null, ?string $resposta = null, ?string $destino = null, ?string $resultado = null): TratamentoAtendimento
+    private function registrarTratamento(SolicitacaoAtendimento $s, Usuario $ator, string $acao, ?string $motivo, array $extras, ?string $conferenciaRef = null, ?string $decisao = null, ?string $resposta = null, ?string $destino = null, ?string $resultado = null, ?string $evidenciaRef = null): TratamentoAtendimento
     {
         $correlacao = (string) Str::uuid();
         $tratamento = new TratamentoAtendimento;
@@ -424,6 +449,7 @@ class TratarSolicitacao
         $tratamento->efeito_ref = $extras['efeito_ref'] ?? null;
         $tratamento->encaminhamento_ref = $extras['encaminhamento_ref'] ?? null;
         $tratamento->resultado = $resultado ?? ($extras['resultado'] ?? null);
+        $tratamento->evidencia_ref = $evidenciaRef;
         $tratamento->correlacao = $correlacao;
         if ($resposta !== null) {
             $tratamento->resposta_cifrada = $resposta;
@@ -537,7 +563,17 @@ class TratarSolicitacao
         if ($motivo === '' || mb_strlen($motivo) > 1000) {
             throw new \InvalidArgumentException('Informe o motivo (até 1000 caracteres).');
         }
+        $this->validarSemPii($motivo, 'motivo');
 
         return $motivo;
+    }
+
+    private function validarSemPii(string $texto, string $campo): void
+    {
+        foreach (self::PADROES_PII as $padrao) {
+            if (preg_match($padrao, $texto) === 1) {
+                throw new \InvalidArgumentException('Não copie contato, endereço ou dado pessoal para '.$campo.'; descreva sem conteúdo do pedido.');
+            }
+        }
     }
 }

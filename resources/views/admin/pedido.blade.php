@@ -136,6 +136,7 @@
                     <option value="preparada">preparada</option><option value="tentativa">tentativa</option>
                     <option value="entregue">entregue (comprovável)</option><option value="falha">falha</option><option value="desconhecido">desconhecido</option>
                 </select></label></p>
+                <p><label>Referência de evidência (obrigatória para entregue; sem contato/endereço) <input name="evidencia_ref" maxlength="200"></label></p>
                 <p><label>Observação <input name="motivo" maxlength="1000"></label></p>
                 <button type="submit">Registrar resposta manual</button>
             </form>
@@ -146,7 +147,7 @@
             <p>Nenhum tratamento registrado.</p>
         @else
             <table>
-                <thead><tr><th>Versão</th><th>Ação</th><th>Estado</th><th>Decisão</th><th>Resultado</th><th>Referências</th><th>Motivo</th><th>Autor</th><th>Instante (UTC)</th></tr></thead>
+                <thead><tr><th>Versão</th><th>Ação</th><th>Estado</th><th>Decisão</th><th>Resultado</th><th>Referências</th><th>Motivo</th><th>Evidência</th><th>Autor</th><th>Instante (UTC)</th></tr></thead>
                 <tbody>
                 @foreach ($historico as $h)
                     <tr>
@@ -157,6 +158,7 @@
                         <td>{{ $h->resultado ?? '—' }}</td>
                         <td>{{ $h->conferencia_ref ?? $h->efeito_ref ?? $h->encaminhamento_ref ?? '—' }}</td>
                         <td>{{ $h->motivo ?? '—' }}</td>
+                        <td>{{ $h->evidencia_ref ?? '—' }}</td>
                         <td>{{ $h->autor?->email ?? ('#'.$h->autor_id) }}</td>
                         <td>{{ $h->instante_utc?->utc()->format('d/m/Y H:i') }}</td>
                     </tr>
