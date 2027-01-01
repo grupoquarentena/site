@@ -90,6 +90,19 @@ RF-MIGRACAO-009 em AC-01–07, RF-MIGRACAO-006 em AC-04/07, RF-MIGRACAO-008 em A
 
 ## Implementation Notes
 
+- **CLI:** `legado:revisar` (`--saida --ancora --pacote --pacote-sha256 --autorizacoes --operador --revisao-esperada --achado --decisao --motivo --evidencia* --candidato* --chave --substitui`) grava decisões humanas em nova geração imutável do pacote; autorização E3-A `revisar` vinculada ao manifesto e revalidada sob lock; negativa registrada.
+- **`DecisaoLegado`:** valida achado na análise, alvo selecionado dentro dos localizadores do achado (recusa alvo estranho), motivo/evidência obrigatórios, decisões `confirmar|rejeitar|manter_distinto|adiar`, `confirmar` apenas aprova diagnóstico sem merge/banco; cadeia com `sequencia`, `anterior_hash`, `registro_hash`, `chave_idempotencia` (repetição idêntica idempotente, divergente conflita), retificação por `substitui_decisao_id`, estado final `diagnostico_conferido` somente com mapa completo e todos os achados decididos (adiar mantém parcial).
+- **`PacoteDiagnostico`:** reabre manifesto/artefatos/decisões pela custódia 3.1, valida a cadeia e reconstrói relações propostas selecionadas por achado; `exportar` exige autorização `entregar`, destino externo privado, grava manifesto + artefatos + `resumo.json` sanitizado em formato aberto, sem PII/segredos.
+- **Limites:** gates E3-A/P/T/N/H seguem abertos; somente fixtures sintéticas; sem banco/rede/migrations/rotas/admin.
+
+## Verification
+
+**Commands:**
+- `./scripts/testar.sh` — 287 testes PASS (2442 assertions); Pint/PHPStan PASS.
+- `./scripts/testar.sh --postgres` — 287 testes PASS nos dois esquemas (CI).
+- `git diff --check` — saída vazia e código zero.
+- Evidência dedicada: `RevisarLegadoTest` (1 fluxo completo com idempotência, alvo estranho, exportação/reabertura sem PII, SQL zero) e `RevisarLegadoCasosLimiteTest` (negativa sem autoridade e cadeia corrompida/reordenada).
+
 ## Spec Change Log
 
 ## Review Triage Log
