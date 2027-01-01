@@ -59,12 +59,12 @@ development_status:
   2-6-triar-pedidos-e-registrar-decisão-encaminhamento-e-resposta: done
   epic-2-retrospective: done
 
-  epic-3: backlog
+  epic-3: done
   3-1-catalogar-fontes-e-rotinas-a-partir-de-cópias-autorizadas-ve: done
   3-2-mapear-cada-campo-e-regra-para-destino-ou-tratamento-justifi: done
   3-3-varrer-inconsistências-e-sugerir-correspondências-sem-consol: done
-  3-4-registrar-decisões-humanas-e-entregar-diagnóstico-reabrível: ready-for-dev
-  epic-3-retrospective: optional
+  3-4-registrar-decisões-humanas-e-entregar-diagnóstico-reabrível: done
+  epic-3-retrospective: done
 
   epic-4: backlog
   4-1-configurar-e-testar-uma-integração-sem-revelar-seus-segredos: ready-for-dev
