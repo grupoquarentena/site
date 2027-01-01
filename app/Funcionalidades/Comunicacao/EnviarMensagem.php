@@ -640,6 +640,10 @@ class EnviarMensagem
                 $atual->erro_redigido = 'Processamento interrompido antes do registro da resposta; reconciliar antes de repetir.';
                 $atual->atualizado_em = CarbonImmutable::now()->utc();
                 $atual->save();
+                TentativaMensagem::query()
+                    ->where('mensagem_id', $atual->getKey())
+                    ->where('resultado', 'em_andamento')
+                    ->update(['resultado' => 'desconhecido', 'falha_provedor' => true]);
                 $this->auditoria->registrar([
                     'ator_tipo' => 'job',
                     'ator_referencia' => 'worker:recuperacao',

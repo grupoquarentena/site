@@ -415,6 +415,7 @@ class MensagemSaidaTest extends TestCase
             'comunicacao.mensagens.circuit_breaker_falhas' => 100,
             'comunicacao.mensagens.rate_limit_por_minuto' => 100,
         ]);
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2027-01-02 12:05:00', 'UTC'));
         $httpStatus = 500;
         $m3 = $servico->enviarTesteInstitucional($grupo->id, $gestor);
         $servico->processarMensagem($m3->id, 'teste');
@@ -422,7 +423,7 @@ class MensagemSaidaTest extends TestCase
         $this->assertSame(1, (int) $m3->fresh()->tentativas);
         Http::assertSentCount(2);
         config(['comunicacao.mensagens.rate_limit_por_minuto' => 1]);
-        CarbonImmutable::setTestNow(CarbonImmutable::parse('2027-01-02 12:00:40', 'UTC'));
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2027-01-02 12:05:40', 'UTC'));
         $servico->processarMensagem($m3->id, 'teste');
         $this->assertSame(1, (int) $m3->fresh()->tentativas);
         $this->assertDatabaseHas('auditorias', ['acao' => 'mensagem.limitada']);
