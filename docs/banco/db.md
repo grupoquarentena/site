@@ -48,6 +48,17 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | confirmacoes_servico | processado_em | timestamp with time zone | YES |
 | confirmacoes_servico | created_at | timestamp with time zone | YES |
 | confirmacoes_servico | updated_at | timestamp with time zone | YES |
+| credenciais_integracao | id | bigint | NO |
+| credenciais_integracao | integracao_id | bigint | NO |
+| credenciais_integracao | provedor | character varying | NO |
+| credenciais_integracao | segredo_ref | character varying | NO |
+| credenciais_integracao | segredo_cifrado | text | YES |
+| credenciais_integracao | rotacionado_em | timestamp with time zone | NO |
+| credenciais_integracao | versao | bigint | NO |
+| credenciais_integracao | confirmada_em | timestamp with time zone | YES |
+| credenciais_integracao | criado_por | bigint | YES |
+| credenciais_integracao | created_at | timestamp with time zone | YES |
+| credenciais_integracao | updated_at | timestamp with time zone | YES |
 | custodias | id | bigint | NO |
 | custodias | instalacao_id | character varying | NO |
 | custodias | usuario_id | bigint | NO |
@@ -152,6 +163,20 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | inicializacoes | aprovador | character varying | NO |
 | inicializacoes | referencia | character varying | NO |
 | inicializacoes | digest | character varying | NO |
+| integracoes | id | bigint | NO |
+| integracoes | chave | character varying | NO |
+| integracoes | nome | character varying | NO |
+| integracoes | endpoint | character varying | YES |
+| integracoes | versao_api | character varying | NO |
+| integracoes | webhook_url | character varying | YES |
+| integracoes | parametros | jsonb | YES |
+| integracoes | ativo | boolean | NO |
+| integracoes | editavel_por | character varying | NO |
+| integracoes | escopo | character varying | NO |
+| integracoes | modificado_por | bigint | YES |
+| integracoes | revisao | bigint | NO |
+| integracoes | created_at | timestamp with time zone | YES |
+| integracoes | updated_at | timestamp with time zone | YES |
 | job_batches | id | character varying | NO |
 | job_batches | name | character varying | NO |
 | job_batches | total_jobs | integer | NO |

@@ -85,13 +85,25 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 
 ## Implementation Notes
 
+- Reconciliada a colisão de nome: `configuracoes` já é a tabela versionada de textos institucionais da Story 2.1; a configuração de conectividade foi criada em `integracoes` (chave única, endpoint https, versão API, webhook, parâmetros tipados, ativo, `editavel_por`, `escopo`, `modificado_por`, `revisao`) e credenciais versionadas em `credenciais_integracao` (`segredo_cifrado` com cast `encrypted`, `hidden`, nunca serializado; `confirmada_em` separa versão testada da pendente).
+- `ValidarIntegracao`: validação de endpoint https com allowlist de hosts, resolução DNS injetável (`ResolverEnderecos`), bloqueio de loopback/metadados/faixas privadas sem autorização explícita (`servicos_privados_autorizados`), sem userinfo/query/fragment; teste técnico usa `Http` sem seguir redirect, headers `apikey`/`Authorization`, timeout configurável e resposta classificada sem corpo/segredo; trilha `integracao.testada` sanitizada; confirmação da credencial e trilha na mesma transação (falha de trilha reverte).
+- Revisão otimista em `salvar` e `rotacionar`; rotação cria versão não confirmada e preserva a versão anterior confirmada; ativação exige endpoint + credencial confirmada e endpoint alterado precisa novo teste; campo de segredo em branco preserva credencial. `IntegracaoPolicy` exige `gestao_configuracao` (leitura para ver, gestão completa para configurar/rotacionar/testar) e nega por padrão.
+- UI `admin.integracoes` com `Cache-Control: no-store`, estados explícitos e sem exibir segredo; link no painel.
+- Testes `IntegracaoTest` (5 testes/81 assertions) e `IntegracaoPostgresTest` (constraints/duplicidade/lock concorrente com duas conexões).
+
 ## Spec Change Log
 
 ## Review Triage Log
 
+- QA/revisão independentes e correções registradas após a implementação.
+
 ## Verification
 
 **Commands:**
+
+- `./scripts/testar.sh` — 5 testes de integração + suíte completa.
+- `./scripts/testar.sh --postgres` — direct + snapshot.
+- `./scripts/banco-atualizar.sh` (equivalente via stack) — snapshot e catálogo.
 
 - `./scripts/banco-atualizar.sh` -- migrations aplicadas, snapshot e catálogo sincronizados.
 - `./scripts/testar.sh` -- suíte Feature verde incluindo IntegracaoTest e negativas sem chamadas reais.
