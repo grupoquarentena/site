@@ -37,7 +37,7 @@ class TratarSolicitacao
         '/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/',
         '/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/',
         '/\b(?:\+?55\s*)?\(?\d{2}\)?\s*9?\d{4}[-\s]?\d{4}\b/',
-        '/\b(?:rua|avenida|av\.?|travess?a|estrada|rodovia|alameda|pra[cç]a|bairro|cep|kit)\b\s+[A-Za-zÀ-ÿ0-9]/iu',
+        '/\b(?:r\.|rua|avenida|av\.?|travess?a|estrada|rodovia|alameda|pra[cç]a|bairro|cep|kit)\s*[,\-]?\s*[A-Za-zÀ-ÿ0-9]/iu',
     ];
 
     public function __construct(
@@ -283,12 +283,15 @@ class TratarSolicitacao
                 throw new \InvalidArgumentException('O retorno registrado deve ter resultado comprovado.');
             }
             $efeitoConcluido = TratamentoAtendimento::query()->where('solicitacao_id', $s->getKey())->where('acao', 'executar')->whereNotNull('efeito_ref')->exists();
-            // Vale o encaminhamento mais recente: um registro pendente posterior não pode ser encoberto por conclusão antiga.
-            $ultimoEncaminhamentoRef = TratamentoAtendimento::query()->where('solicitacao_id', $s->getKey())->where('acao', 'encaminhar')->orderByDesc('versao')->value('encaminhamento_ref');
-            $encaminhamentoConcluido = $ultimoEncaminhamentoRef !== null;
+            // Vale o encaminhamento mais recente: pendente posterior não pode ser encoberto por conclusão antiga nem por efeito antigo.
+            $ultimoEncaminhamento = TratamentoAtendimento::query()->where('solicitacao_id', $s->getKey())->where('acao', 'encaminhar')->orderByDesc('versao')->first(['encaminhamento_ref']);
+            $encaminhamentoPendente = $ultimoEncaminhamento !== null && $ultimoEncaminhamento->encaminhamento_ref === null;
+            $encaminhamentoConcluido = $ultimoEncaminhamento !== null && $ultimoEncaminhamento->encaminhamento_ref !== null;
             $pendencia = null;
             $estado = 'em_analise';
-            if ($decisao === 'procedente' && ! ($efeitoConcluido || $encaminhamentoConcluido)) {
+            if ($decisao === 'procedente' && $encaminhamentoPendente) {
+                $pendencia = 'Encaminhamento pendente de confirmação';
+            } elseif ($decisao === 'procedente' && ! ($efeitoConcluido || $encaminhamentoConcluido)) {
                 $pendencia = 'Efeito/encaminhamento pendente';
             } elseif ($respostaSituacao === 'pendente') {
                 if ($temContato) {
@@ -379,8 +382,8 @@ class TratarSolicitacao
                 throw new \InvalidArgumentException('Contato de retorno não foi liberado ao operador do pedido.');
             }
             $ultimoResultado = TratamentoAtendimento::query()->where('solicitacao_id', $s->getKey())->where('acao', 'responder')->orderByDesc('versao')->value('resultado');
-            if ($ultimoResultado === 'desconhecido' && (! in_array($resultado, ['entregue', 'falha'], true) || $motivo === null)) {
-                throw new \InvalidArgumentException('Reconcilie o resultado desconhecido com resultado e motivo antes de prosseguir.');
+            if ($ultimoResultado === 'desconhecido' && (! in_array($resultado, ['entregue', 'falha'], true) || $motivo === null || $evidenciaRef === null)) {
+                throw new \InvalidArgumentException('Reconcilie o resultado desconhecido com resultado comprovado (entregue/falha), motivo e evidência.');
             }
             $pendencia = match ($resultado) {
                 'preparada' => 'Resposta preparada — retorno manual pendente',

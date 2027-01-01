@@ -11,6 +11,7 @@ use App\Models\SolicitacaoAtendimento;
 use App\Models\TratamentoAtendimento;
 use App\Models\Usuario;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -150,7 +151,7 @@ class TriagemController extends Controller
     public function atribuir(Request $request, int $solicitacao): RedirectResponse
     {
         $this->autorizar($request, 'atendimento.gerir');
-        $dados = $request->validate([
+        $dados = $this->validarDados($request, [
             'responsavel_id' => ['required', 'integer'],
             'motivo' => ['required', 'string', 'max:1000'],
             'versao' => ['required', 'integer', 'min:1'],
@@ -163,7 +164,7 @@ class TriagemController extends Controller
     public function vincular(Request $request, int $solicitacao): RedirectResponse
     {
         $this->autorizar($request, 'atendimento.gerir');
-        $dados = $request->validate([
+        $dados = $this->validarDados($request, [
             'alvo_tipo' => ['required', 'string', 'max:60'],
             'alvo_id' => ['required', 'string', 'max:120'],
             'motivo' => ['required', 'string', 'max:1000'],
@@ -194,7 +195,7 @@ class TriagemController extends Controller
     public function liberar(Request $request, int $solicitacao): RedirectResponse
     {
         $this->autorizar($request, 'atendimento.liberar');
-        $dados = $request->validate([
+        $dados = $this->validarDados($request, [
             'liberar_contato' => ['nullable', 'boolean'],
             'versao' => ['required', 'integer', 'min:1'],
             'papel' => ['prohibited'], 'poderes' => ['prohibited'],
@@ -206,7 +207,7 @@ class TriagemController extends Controller
     public function decidir(Request $request, int $solicitacao): RedirectResponse
     {
         $this->autorizar($request, 'atendimento.gerir');
-        $dados = $request->validate([
+        $dados = $this->validarDados($request, [
             'decisao' => ['required', 'in:procedente,improcedente'],
             'motivo' => ['required', 'string', 'max:1000'],
             'resposta_situacao' => ['required', 'in:pendente,inviavel,registrada'],
@@ -220,7 +221,7 @@ class TriagemController extends Controller
     public function encaminhar(Request $request, int $solicitacao): RedirectResponse
     {
         $this->autorizar($request, 'atendimento.gerir');
-        $dados = $request->validate([
+        $dados = $this->validarDados($request, [
             'encaminhamento_ref' => ['required', 'string', 'max:200'],
             'motivo' => ['required', 'string', 'max:1000'],
             'encaminhamento_resultado' => ['required', 'in:concluido,pendente'],
@@ -234,7 +235,7 @@ class TriagemController extends Controller
     public function executar(Request $request, int $solicitacao): RedirectResponse
     {
         $this->autorizar($request, 'atendimento.gerir');
-        $dados = $request->validate([
+        $dados = $this->validarDados($request, [
             'versao' => ['required', 'integer', 'min:1'],
             'alvo_revisao' => ['required', 'integer', 'min:1'],
             'motivo' => ['nullable', 'string', 'max:1000'],
@@ -278,9 +279,10 @@ class TriagemController extends Controller
         try {
             $acao();
         } catch (ConflitoRevisaoException|TriagemIndisponivelException|\InvalidArgumentException $e) {
-            $input = array_diff_key(request()->all(), array_flip(array_merge(['papel', 'poderes', 'projecao_sanitizada'], $semFlash)));
+            // Nunca repopular campos livres (motivo, referências, projeção, resposta, destino): podem conter PII rejeitada.
+            $seguros = array_intersect_key(request()->all(), array_flip(['versao', 'decisao', 'resposta_situacao', 'resultado', 'liberar_contato']));
 
-            return back()->withInput($input)->withErrors(['atendimento' => $e->getMessage()]);
+            return back()->withInput($seguros)->withErrors(['atendimento' => $e->getMessage()]);
         }
 
         return redirect()->route('admin.pedidos.show', $solicitacao)->with('status', $sucesso);
@@ -305,6 +307,25 @@ class TriagemController extends Controller
         return Usuario::query()->with('pessoa:id,nome_exibicao,ativo')->where('ativo', true)->orderBy('id')->get()
             ->filter(fn (Usuario $u) => $u->pessoa?->ativo && ($this->capacidades->temEncargoVigente((int) $u->pessoa_id, 'CG') || $this->capacidades->temEncargoVigente((int) $u->pessoa_id, 'SG')))
             ->values();
+    }
+
+    /**
+     * Valida sem jamais repopular campos livres (motivo, referências, projeção, resposta, destino), que podem conter PII.
+     *
+     * @param  array<string, mixed>  $regras
+     * @return array<string, mixed>
+     */
+    private function validarDados(Request $request, array $regras): array
+    {
+        $validador = Validator::make($request->all(), $regras);
+        if ($validador->fails()) {
+            $seguros = array_intersect_key($request->all(), array_flip(['versao', 'decisao', 'resposta_situacao', 'resultado', 'liberar_contato']));
+            throw new HttpResponseException(back()->withErrors($validador)->withInput($seguros));
+        }
+        /** @var array<string, mixed> $validados */
+        $validados = $validador->validated();
+
+        return $validados;
     }
 
     private function ator(Request $request): Usuario

@@ -121,12 +121,13 @@ CL-05 — 4.8 consome o evento de 2.5 via 4.2 após commit. Revalidar flags, aut
 
 - Revisão adicional atendida: leitura sensível, revalidação e auditoria na mesma transação; teste cobre a transação da leitura. A decisão agora usa o **encaminhamento mais recente** (pendente posterior prevalece sobre conclusão antiga), com teste correspondente.
 - Herdr Codex GPT-6.1 Terra medium (revisão): achados atendidos — revalidação da autoridade do conferente sob bloqueio antes de qualquer leitura/liberação (inclusive CKI bloqueado), caixa sem limite silencioso de 100, disputa real entre duas conexões no PostgreSQL (lock da linha + lock_timeout + conclusão única), revisão esperada da referência na execução do efeito, encaminhamento pendente não conta como conclusão, reconciliação de resultado desconhecido exige resultado comprovado e motivo, decisão procedente antes do efeito. Testes de delegação com relógio congelado no período das concessões (virada de data civil).
+- Herdr Codex GPT-6.1 Terra medium (2ª rodada): achados bloqueantes atendidos — encaminhamento pendente mais recente bloqueia a conclusão mesmo com efeito antigo concluído; reconciliação de `desconhecido` como `falha` também exige `evidencia_ref`; anti-PII cobre abreviações de endereço (`R. das Flores, 12`) e falhas de validação/serviço nunca repopulam campos livres (motivo/referências/projeção) no flash. Testes adicionados; suítes verdes.
 - QA independente com 3 modelos `gemini-web2api-go` (carbon CONCERNS, neon CONCERNS, hydrogen FAIL): achados aplicados antes do merge — (1) PII em campos livres: motivo, referências de conferência/encaminhamento/alvo, projeção sanitizada e evidência rejeitam e-mail, telefone, CPF/CNPJ e endereço/Kit, sem persistir em tratamento, histórico ou trilha; (2) `entregue` e reconciliação de `desconhecido` exigem referência de evidência comprovável (`evidencia_ref`, migration 000023) além de motivo; (3) responsáveis elegíveis sem corte silencioso de 100; (4) encaminhamento mais recente prevalece; (5) documentação e contagens sincronizadas. Testes correspondentes adicionados em `TriagemTest`.
 
 ## Verification
 
 **Commands:**
 - `./scripts/banco-atualizar.sh` -- snapshot e catálogo regenerados sem divergências inesperadas.
-- `./scripts/testar.sh` — 236 testes PASS (1959 assertions), Pint/PHPStan PASS, exit 0.
-- `./scripts/testar.sh --postgres` — 236 testes PASS (2148 assertions) em schema direct e snapshot, exit 0.
+- `./scripts/testar.sh` — 236 testes PASS (1978 assertions), Pint/PHPStan PASS, exit 0.
+- `./scripts/testar.sh --postgres` — 236 testes PASS (2167 assertions) em schema direct e snapshot, exit 0.
 - `git diff --check` -- saída vazia e código zero.
