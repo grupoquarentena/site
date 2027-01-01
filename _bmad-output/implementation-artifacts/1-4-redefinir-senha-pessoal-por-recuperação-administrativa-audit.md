@@ -22,7 +22,7 @@ context: []
 
 [Story 1.4 e AC canônicos](../planning-artifacts/epics/epic-01.md#story-1-4) · [Índice](../planning-artifacts/epics.md) · [Decisões da Issue #36](https://github.com/grupoquarentena/site/issues/36)
 
-**Referências:** RF-ACESSO-003/005/007, RF-AUDITORIA-001/002/007; RNF-01–05/13, RB-05/16/18, UX-DR18/49/52/55; CT-01–06 e Arquitetura §6.1. D3 define entrega/confirmação do destinatário antes do uso real; recuperação por e-mail é futura e condicional à configuração, não necessária para este fluxo administrativo.
+**Referências:** RF-ACESSO-003/005/007, RF-AUDITORIA-001/002/007; RNF-01–05/13, RB-05/16/18, UX-DR18/49/52/55; CT-01–06 e Arquitetura §6.1. D3/D7 decididas em 01/01/2027: recuperação por e-mail via SMTP Gmail compartilhado com TTL/limites/revogação/rotação/expiração, além do fluxo administrativo; ajuste/homologação pendentes.
 
 Matriz principal — RF-ACESSO-001 AC-02 · RF-ACESSO-003 AC-01–05 · RF-ACESSO-007 AC-01–04 · RF-ACESSO-011 AC-02/04. Produção de RF-AUDITORIA-001/002/007 em AC-01–04.
 
@@ -80,7 +80,7 @@ Matriz principal — RF-ACESSO-001 AC-02 · RF-ACESSO-003 AC-01–05 · RF-ACESS
 ## Implementation Notes
 
 - `RecuperacaoPolicy` registrada via `Gate::define('redefinir-senha', ...)` (CG/SG vigente); `RecuperarSenha` revalida autoridade e atividade sob lock (`travarEConfirmarVigencia` com `FOR UPDATE` nas designações).
-- Gate D3 no serviço, controller e tela (`identidade.contas_habilitadas`, default false → 503 / aviso “D3 pendente”): recuperação com nova credencial indisponível até a decisão institucional.
+- Gate D3/D7 no serviço, controller e tela (`identidade.contas_habilitadas`, default false → 503 / aviso de pendência): recuperação com nova credencial permanece desabilitada por padrão até ajuste/homologação operacional; decisão registrada em 01/01/2027.
 - `RecuperarSenha::redefinir`: valida senha (12+ caracteres, ≤72 bytes UTF-8 inclusive multibyte; rejeita reutilizar a senha atual), motivo obrigatório, destinatário confirmado, revisão otimista (`ConflitoRevisaoException`), alvo conta/pessoa ativa; na mesma transação troca o hash, incrementa `revisao`, invalida sessões/`remember_token` (`InvalidarAutenticacao::invalidarDaPessoa` → `versao_autenticacao`) e apaga `password_reset_tokens` do e-mail; audita `senha.redefinida` (sem senha/hash/e-mail; motivo truncado em 200).
 - `RecuperarSenhaController`: rotas `/admin/recuperacao/{usuario}` (GET formulário/POST), CSRF, `papel`/`poderes` proibidos, senha nunca em flash/HTML, autorredefinição encerra a sessão atual e redireciona ao login com aviso; negativa sanitizada `recuperacao.acesso.negado`; view `admin/recuperacao/index.blade.php` com conta mascarada, explicação de que não recupera root/MFA e aviso de invalidação de sessões; link em `/admin/contas`; aviso de status no login.
 - Sem migration (reuso `usuarios(password, remember_token, revisao, versao_autenticacao)` e `password_reset_tokens`).
@@ -93,7 +93,7 @@ Matriz principal — RF-ACESSO-001 AC-02 · RF-ACESSO-003 AC-01–05 · RF-ACESS
 
 ## Review Triage Log
 
-- QA independente (carbon/neon/hydrogen — CONCERNS): alvo inativo gerava erro no campo `motivo` → **corrigido** (erro no campo `conta`); teste de senha multibyte acima de 72 bytes → **adicionado**; confirmação do destinatário por checkbox é autodeclaração limitada (D3 aberto; fluxo bloqueado por padrão) e falha da trilha de negativa não altera a negativa → assumidos e documentados. Concorrência real entre duas conexões PostgreSQL e duas sessões persistentes independentes permanecem como ensaio operacional pendente (mesma pendência de 1.2/1.3).
+- QA independente (carbon/neon/hydrogen — CONCERNS): alvo inativo gerava erro no campo `motivo` → **corrigido** (erro no campo `conta`); teste de senha multibyte acima de 72 bytes → **adicionado**; confirmação do destinatário por checkbox é autodeclaração limitada (D3/D7 decidida em 01/01/2027; ajuste/homologação pendentes; fluxo bloqueado por padrão) e falha da trilha de negativa não altera a negativa → assumidos e documentados. Concorrência real entre duas conexões PostgreSQL e duas sessões persistentes independentes permanecem como ensaio operacional pendente (mesma pendência de 1.2/1.3).
 - Revisão independente (18 modelos gemini-web2api-go: 14 CONCERNS, 1 FAIL por colisão de execuções concorrentes no PG de teste, 3 sem resposta por timeout; herdr GPT-6.3-Astra low: CONCERNS) → **corrigidos**: nova senha não pode reutilizar a atual; aviso de status exibido no login; docs atualizados. Pendências assumidas: validação de reautenticação do operador por senha (o vínculo é pela sessão + Policy + revalidação de autoridade sob lock) e ensaios de concorrência/interface.
 
 ## Verification
@@ -105,4 +105,4 @@ Matriz principal — RF-ACESSO-001 AC-02 · RF-ACESSO-003 AC-01–05 · RF-ACESS
 ## Retrospectiva (Story 1.4)
 
 - **Funcionou:** reutilizar `versao_autenticacao`/`InvalidarAutenticacao` e o gate D3 de 1.3; transação única para hash + invalidação + tokens + trilha; autorredefinição encerrando a própria sessão; bloqueio de reutilização da senha atual.
-- **A melhorar:** o ensaio de concorrência real (duas conexões/sessões) e a prova de recebimento pelo destinatário (D3) continuam pendentes; revisar a política de senha para incluir histórico quando D3 for definido.
+- **A melhorar:** o ensaio de concorrência real (duas conexões/sessões) e a prova de recebimento pelo destinatário (D3/D7) continuam pendentes; revisar a política de senha para incluir histórico conforme a decisão D3/D7 (ajuste pendente).

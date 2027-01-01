@@ -45,7 +45,7 @@ Gate: homologação do `rastreio-correios` (token obrigatório, rede privada, al
 | Scenario | Input / State | Expected Output / Behavior | Error Handling |
 |----------|--------------|---------------------------|----------------|
 | Eventos invertidos | Resposta repetida | Cronologia única | Impedir regressão |
-| CAPTCHA ou token rejeitado | Remessa aberta | Preservar último evento | Agendar retry limitado e oferecer registro manual |
+| CAPTCHA/Turnstile ou token rejeitado | Remessa aberta | Preservar último evento | Agendar retry limitado e oferecer registro manual |
 
 </frozen-after-approval>
 
@@ -65,7 +65,7 @@ Gate: homologação do `rastreio-correios` (token obrigatório, rede privada, al
 - [ ] `app/Models/Remessa.php` -- Atualizar casts e relações da migration -- preservar o contrato anterior.
 - [ ] `database/schema/pgsql-schema.sql` -- Executar `./scripts/banco-atualizar.sh` e conferir snapshot -- validar DDL real.
 - [ ] `docs/banco/db.md` -- Atualizar catálogo e harmonizar `_bmad-output/planning-artifacts/Arquitetura.md` se a decisão alterar o modelo -- documentar restrições e classificação.
-- [ ] `app/Funcionalidades/KitIngresso/RegistrarRastreio.php` -- [novo] Normalizar tempo e identidade antes de inserir. Revalidar remessa aberta e autoridade antes da consulta e da gravação. Tratar timeout, HTTP inválido, CAPTCHA e rejeição com backoff, jitter, limites e circuit breaker. Auditar atualização manual -- cumprir a matriz sem efeitos duplicados.
+- [ ] `app/Funcionalidades/KitIngresso/RegistrarRastreio.php` -- [novo] Normalizar tempo e identidade antes de inserir. Revalidar remessa aberta e autoridade antes da consulta e da gravação. Tratar timeout, HTTP inválido, CAPTCHA/Turnstile e rejeição com backoff, jitter, limites e circuit breaker. Auditar atualização manual -- cumprir a matriz sem efeitos duplicados.
 - [ ] `app/Funcionalidades/Integracoes/Correios.php` -- [novo] chamar `cirinho/rastreio-correios` via REST privada com `Authorization: Bearer` (`API_TOKEN` em env/segredo), usando `GET /v1/rastreio/{codigo}` ou `POST /v1/rastreio` (2–20 códigos), validar contrato/erros e bloquear acesso pelo navegador -- isolar a integração da operação principal.
 - [ ] `app/Jobs/ConsultarCorreios.php` -- [novo] Processar remessas abertas pela agenda e reconsulta autorizada -- controlar concorrência e falhas.
 - [ ] `routes/console.php` -- Agendar job nos limites homologados -- evitar consulta de remessa finalizada.
@@ -79,7 +79,7 @@ Gate: homologação do `rastreio-correios` (token obrigatório, rede privada, al
 
 - **AC-01.** **Given** remessa não finalizada, token privado configurado e job agendado; **When** consultar REST autenticada de rastreio; **Then** validar resposta/timeout, normalizar eventos e gravar cada identidade de evento uma vez no PostgreSQL.
 - **AC-02.** **Given** resposta repetida, execução paralela ou ordem externa invertida; **When** processar eventos equivalentes; **Then** deduplicar por chave estável da remessa/evento, preservar cronologia e impedir regressão indevida de estado.
-- **AC-03.** **Given** serviço fora, CAPTCHA, HTTP inválido ou credencial rejeitada; **When** tentar consultar por agenda ou reconsulta manual autorizada; **Then** manter último evento e próximo retry com timeout, backoff/jitter, limites e circuit breaker básico; oferecer atualização manual auditada sem simular sucesso. Revalidar remessa não finalizada e mandato/autoridade da ação antes do efeito; diagnóstico comum não revela código, contato ou endereço.
+- **AC-03.** **Given** serviço fora, CAPTCHA/Turnstile, HTTP inválido ou credencial rejeitada; **When** tentar consultar por agenda ou reconsulta manual autorizada; **Then** manter último evento e próximo retry com timeout, backoff/jitter, limites e circuit breaker básico; oferecer atualização manual auditada sem simular sucesso. Revalidar remessa não finalizada e mandato/autoridade da ação antes do efeito; diagnóstico comum não revela código, contato ou endereço.
 - **AC-04.** **Given** browser ou ator sem direito tenta acessar serviço privado/código; **When** acessar consulta diretamente; **Then** impedir acesso direto e ocultar credenciais, contato e código de saída pública; teste de segurança da rede privada.
 
 ## Implementation Notes
