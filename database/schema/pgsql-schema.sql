@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict 5RGXTCctpaN6DZWcXqOGSzNvntco6ReKR4npqlwrMAGnzO37PYwBij2qtvpxEY2
+\restrict XcdlaZaTfAlZYeYXaa705knR7tFz47SN9yTasPlN2Cv63ECo2FMkq2H1Uz2fkma
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -1365,6 +1365,41 @@ ALTER SEQUENCE public.solicitacoes_atendimento_id_seq OWNED BY public.solicitaco
 
 
 --
+-- Name: tentativas_mensagem; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tentativas_mensagem (
+    id bigint NOT NULL,
+    mensagem_id bigint NOT NULL,
+    tentativa bigint NOT NULL,
+    iniciada_em timestamp with time zone NOT NULL,
+    resultado character varying(30) DEFAULT 'em_andamento'::character varying NOT NULL,
+    falha_provedor boolean DEFAULT false NOT NULL,
+    CONSTRAINT tentativas_mensagem_resultado_check CHECK (((resultado)::text = ANY ((ARRAY['em_andamento'::character varying, 'aceito_tecnico'::character varying, 'falha'::character varying, 'desconhecido'::character varying, 'suspenso'::character varying])::text[]))),
+    CONSTRAINT tentativas_mensagem_tentativa_check CHECK ((tentativa >= 1))
+);
+
+
+--
+-- Name: tentativas_mensagem_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.tentativas_mensagem_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: tentativas_mensagem_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.tentativas_mensagem_id_seq OWNED BY public.tentativas_mensagem.id;
+
+
+--
 -- Name: tipos_reuniao; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1687,6 +1722,13 @@ ALTER TABLE ONLY public.sessoes_elevadas ALTER COLUMN id SET DEFAULT nextval('pu
 --
 
 ALTER TABLE ONLY public.solicitacoes_atendimento ALTER COLUMN id SET DEFAULT nextval('public.solicitacoes_atendimento_id_seq'::regclass);
+
+
+--
+-- Name: tentativas_mensagem id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tentativas_mensagem ALTER COLUMN id SET DEFAULT nextval('public.tentativas_mensagem_id_seq'::regclass);
 
 
 --
@@ -2140,6 +2182,14 @@ ALTER TABLE ONLY public.solicitacoes_atendimento
 
 ALTER TABLE ONLY public.solicitacoes_atendimento
     ADD CONSTRAINT solicitacoes_contexto_submissao_unique UNIQUE (contexto_protegido, submissao_protegida);
+
+
+--
+-- Name: tentativas_mensagem tentativas_mensagem_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tentativas_mensagem
+    ADD CONSTRAINT tentativas_mensagem_pkey PRIMARY KEY (id);
 
 
 --
@@ -2763,6 +2813,14 @@ ALTER TABLE ONLY public.solicitacoes_atendimento
 
 
 --
+-- Name: tentativas_mensagem tentativas_mensagem_mensagem_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tentativas_mensagem
+    ADD CONSTRAINT tentativas_mensagem_mensagem_id_fkey FOREIGN KEY (mensagem_id) REFERENCES public.mensagens_saida(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: tratamentos_atendimento tratamentos_atendimento_autor_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2790,13 +2848,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 5RGXTCctpaN6DZWcXqOGSzNvntco6ReKR4npqlwrMAGnzO37PYwBij2qtvpxEY2
+\unrestrict XcdlaZaTfAlZYeYXaa705knR7tFz47SN9yTasPlN2Cv63ECo2FMkq2H1Uz2fkma
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict phIscJd1OcftTlANCW0aEogjOzcZi35liLs42d1DcuutVK9l0dYF3syyLRhgVGA
+\restrict Kft8EgfMJw65N9BrTKX7bf7UkfOTaHGupENfadvYeXqKRKZq35JUNWoBhJzyTV9
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -2861,4 +2919,4 @@ SELECT pg_catalog.setval('public.migrations_id_seq', 29, true);
 -- PostgreSQL database dump complete
 --
 
-\unrestrict phIscJd1OcftTlANCW0aEogjOzcZi35liLs42d1DcuutVK9l0dYF3syyLRhgVGA
+\unrestrict Kft8EgfMJw65N9BrTKX7bf7UkfOTaHGupENfadvYeXqKRKZq35JUNWoBhJzyTV9

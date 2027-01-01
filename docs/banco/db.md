@@ -386,6 +386,12 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | solicitacoes_atendimento | projecao_liberada_em | timestamp with time zone | YES |
 | solicitacoes_atendimento | conferencia_ref | character varying | YES |
 | solicitacoes_atendimento | contato_liberado_cifrado | text | YES |
+| tentativas_mensagem | id | bigint | NO |
+| tentativas_mensagem | mensagem_id | bigint | NO |
+| tentativas_mensagem | tentativa | bigint | NO |
+| tentativas_mensagem | iniciada_em | timestamp with time zone | NO |
+| tentativas_mensagem | resultado | character varying | NO |
+| tentativas_mensagem | falha_provedor | boolean | NO |
 | tipos_reuniao | id | bigint | NO |
 | tipos_reuniao | nome | character varying | NO |
 | tipos_reuniao | formato | character varying | NO |
