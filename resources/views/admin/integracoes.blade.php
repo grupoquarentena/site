@@ -5,7 +5,7 @@
     <h1>Integrações de saída</h1>
     @if (session('status'))<p role="status">{{ session('status') }}</p>@endif
     @if ($errors->any())<ul role="alert">@foreach ($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>@endif
-    <p>Configuração e teste técnico de conectividade. Nenhum segredo é exibido ou reenviado ao navegador; campo de segredo em branco preserva a credencial existente. Destinos permitidos: {{ implode(', ', $hosts) ?: 'nenhum host homologado' }}; serviços privados explicitamente autorizados: {{ implode(', ', $privados) ?: 'nenhum' }}. O teste usa {{ $health_path }} e bloqueia redirecionamentos.</p>
+    <p>Configuração e teste técnico de conectividade. Nenhum segredo é exibido ou reenviado ao navegador; campo de segredo em branco preserva a credencial existente. Destinos permitidos: {{ implode(', ', $hosts) ?: 'nenhum host homologado' }}; serviços privados explicitamente autorizados: {{ implode(', ', $privados) ?: 'nenhum' }}. O teste usa o contrato autenticado {{ $verify_path }} e bloqueia redirecionamentos.</p>
     <p>Gerenciar conectividade não autoriza editar modelo, escolher destinatário de negócio nem disparar mensagens: essas ações têm capacidades separadas nas Stories seguintes.</p>
 
     @forelse ($integracoes as $integracao)

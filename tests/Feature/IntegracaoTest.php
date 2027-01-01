@@ -12,6 +12,7 @@ use App\Models\Encargo;
 use App\Models\Integracao;
 use App\Models\Pessoa;
 use App\Models\Usuario;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -27,7 +28,7 @@ class IntegracaoTest extends TestCase
             'comunicacao.integracoes.servicos_privados_autorizados' => [],
             'comunicacao.integracoes.ips_privados_autorizados' => [],
             'comunicacao.integracoes.timeout_segundos' => 5,
-            'comunicacao.integracoes.health_path' => '/health',
+            'comunicacao.integracoes.verify_path' => '/health',
         ]);
         $this->app->instance(ResolverEnderecos::class, new class extends ResolverEnderecos
         {
@@ -42,6 +43,9 @@ class IntegracaoTest extends TestCase
                 }
                 if ($host === 'loop.example.com') {
                     return ['127.0.0.1'];
+                }
+                if ($host === 'hexloop.example.com') {
+                    return ['::ffff:7f00:1'];
                 }
 
                 return [];
@@ -334,5 +338,42 @@ class IntegracaoTest extends TestCase
             }
         });
         $this->actingAs($comum)->get('/admin/integracoes')->assertStatus(503);
+    }
+
+    public function test_rotacao_desativa_integracao_ativa_e_ipv6_mapeado_loopback_e_bloqueado(): void
+    {
+        $gestor = $this->gestor();
+        $this->actingAs($gestor)->post('/admin/integracoes/salvar', $this->payload())->assertRedirect();
+        $integracao = Integracao::query()->firstOrFail();
+        Http::fake(['https://integracoes.example.com/api/health' => Http::response(['ok' => true], 200)]);
+        $this->actingAs($gestor)->post('/admin/integracoes/rotacionar', [
+            'integracao_id' => $integracao->id, 'segredo' => 'segredo-super-secreto-123', 'revisao' => 1,
+        ])->assertRedirect();
+        $this->actingAs($gestor)->post('/admin/integracoes/testar', ['integracao_id' => $integracao->id])->assertRedirect();
+        $this->actingAs($gestor)->post('/admin/integracoes/salvar', $this->payload(['revisao' => 2, 'ativo' => '1']))->assertRedirect();
+        $this->assertTrue($integracao->fresh()->ativo);
+        $this->actingAs($gestor)->post('/admin/integracoes/rotacionar', [
+            'integracao_id' => $integracao->id, 'segredo' => 'segredo-rotacionado-456', 'revisao' => 3,
+        ])->assertRedirect();
+        $this->assertFalse($integracao->fresh()->ativo);
+
+        config([
+            'comunicacao.integracoes.hosts_permitidos' => ['hexloop.example.com'],
+            'comunicacao.integracoes.servicos_privados_autorizados' => ['hexloop.example.com'],
+            'comunicacao.integracoes.ips_privados_autorizados' => ['127.0.0.1'],
+        ]);
+        $this->actingAs($gestor)->post('/admin/integracoes/salvar', $this->payload([
+            'chave' => 'evolution', 'revisao' => 4, 'endpoint' => 'https://hexloop.example.com/api',
+        ]))->assertSessionHasErrors('endpoint');
+    }
+
+    public function test_revalidacao_de_autoridade_no_servico_gera_negativa_auditada(): void
+    {
+        $gestor = $this->gestor();
+        $this->mock(ValidarIntegracao::class, function ($mock): void {
+            $mock->shouldReceive('testar')->andThrow(new AuthorizationException('revogada'));
+        });
+        $this->actingAs($gestor)->post('/admin/integracoes/testar', ['integracao_id' => 1])->assertForbidden();
+        $this->assertDatabaseHas('auditorias', ['acao' => 'integracao.acesso.negado', 'usuario_id' => $gestor->id]);
     }
 }

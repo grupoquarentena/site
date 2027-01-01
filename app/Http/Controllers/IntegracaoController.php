@@ -31,7 +31,7 @@ class IntegracaoController extends Controller
             'integracoes' => $this->servico->listar(),
             'hosts' => config('comunicacao.integracoes.hosts_permitidos', []),
             'privados' => config('comunicacao.integracoes.servicos_privados_autorizados', []),
-            'health_path' => (string) config('comunicacao.integracoes.health_path', '/health'),
+            'verify_path' => (string) config('comunicacao.integracoes.verify_path', '/instance/fetchInstances'),
         ])->header('Cache-Control', 'no-store, max-age=0')->header('Pragma', 'no-cache');
     }
 
@@ -47,14 +47,23 @@ class IntegracaoController extends Controller
         }
         $this->autorizar($request, $acoes[$acao]);
 
-        if ($acao === 'salvar') {
-            return $this->salvar($request);
-        }
-        if ($acao === 'rotacionar') {
-            return $this->rotacionar($request);
-        }
+        try {
+            if ($acao === 'salvar') {
+                return $this->salvar($request);
+            }
+            if ($acao === 'rotacionar') {
+                return $this->rotacionar($request);
+            }
 
-        return $this->testar($request);
+            return $this->testar($request);
+        } catch (AuthorizationException $e) {
+            try {
+                $this->registrarNegacao($request->user(), 'revalidacao:'.$acao);
+            } catch (Throwable) {
+                abort(503, 'Não foi possível registrar a negativa de acesso.');
+            }
+            throw $e;
+        }
     }
 
     private function salvar(Request $request): RedirectResponse

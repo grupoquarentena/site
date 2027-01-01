@@ -186,6 +186,8 @@ class ValidarIntegracao
             $credencial->save();
 
             $integracao->revisao = (int) $integracao->revisao + 1;
+            // Nova credencial pendente desativa o uso até o teste técnico confirmar a versão.
+            $integracao->ativo = false;
             $integracao->modificado_por = $ator->getKey();
             $integracao->save();
 
@@ -232,7 +234,7 @@ class ValidarIntegracao
             throw new \InvalidArgumentException('Credencial indisponível para teste.');
         }
         $revisaoBase = (int) $integracao->revisao;
-        $url = rtrim($destino['url'], '/').'/'.ltrim((string) config('comunicacao.integracoes.health_path', '/health'), '/');
+        $url = rtrim($destino['url'], '/').'/'.ltrim((string) config('comunicacao.integracoes.verify_path', '/instance/fetchInstances'), '/');
         $timeout = $this->timeoutEfetivo($integracao);
         $estado = 'falha';
         $httpStatus = null;
@@ -242,7 +244,10 @@ class ValidarIntegracao
                 'apikey' => $segredo,
                 'Authorization' => 'Bearer '.$segredo,
             ])->withoutRedirecting()->acceptJson()->timeout($timeout);
-            if ($destino['ip'] !== null && filter_var($destino['host'], FILTER_VALIDATE_IP) === false && defined('CURLOPT_RESOLVE')) {
+            if (filter_var($destino['host'], FILTER_VALIDATE_IP) === false) {
+                if (! defined('CURLOPT_RESOLVE') || ! function_exists('curl_init') || $destino['ip'] === null) {
+                    throw new \RuntimeException('Transporte sem suporte a pinning de endereço; teste bloqueado.');
+                }
                 // Fixa a conexão ao IP previamente validado, preservando Host/SNI (evita rebinding DNS).
                 $cliente = $cliente->withOptions(['curl' => [constant('CURLOPT_RESOLVE') => [$destino['host'].':'.$destino['port'].':'.$destino['ip']]]]);
             }
@@ -270,6 +275,7 @@ class ValidarIntegracao
         }
 
         DB::transaction(function () use ($integracao, $credencial, $estado, $httpStatus, $mensagem, $revisaoBase, $ator): void {
+            $ator = $this->exigirAutoridade($ator);
             $atual = Integracao::query()->lockForUpdate()->find($integracao->getKey());
             if (! $atual instanceof Integracao || (int) $atual->revisao !== $revisaoBase) {
                 throw new ConflitoRevisaoException('A integração foi alterada durante o teste. Recarregue antes de continuar.');
@@ -360,7 +366,7 @@ class ValidarIntegracao
         $publicos = array_map('strtolower', array_map('trim', (array) config('comunicacao.integracoes.hosts_permitidos', [])));
         $privados = array_map('strtolower', array_map('trim', (array) config('comunicacao.integracoes.servicos_privados_autorizados', [])));
         $ipsPrivados = array_map('trim', (array) config('comunicacao.integracoes.ips_privados_autorizados', []));
-        $autorizadoPrivado = in_array($hostPorta, $privados, true) || in_array($host, $privados, true);
+        $autorizadoPrivado = in_array($hostPorta, $privados, true) || ($porta === 443 && in_array($host, $privados, true));
         $autorizadoPublico = in_array($hostPorta, $publicos, true) || ($porta === 443 && in_array($host, $publicos, true));
         if (! $autorizadoPrivado && ! $autorizadoPublico) {
             throw new \InvalidArgumentException('Host do endpoint fora da allowlist homologada.');
@@ -404,6 +410,8 @@ class ValidarIntegracao
         $normal = strtolower(trim($ip));
         if (preg_match('/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i', $normal, $m) === 1) {
             $normal = $m[1];
+        } elseif (preg_match('/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i', $normal, $m) === 1) {
+            $normal = long2ip(((int) hexdec($m[1]) << 16) | (int) hexdec($m[2])) ?: $normal;
         }
         if ($normal === '::' || $normal === '0.0.0.0' || $normal === '127.0.0.1' || $normal === '::1'
             || str_starts_with($normal, '127.') || str_starts_with($normal, '169.254.')
