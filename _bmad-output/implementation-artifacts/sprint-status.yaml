@@ -68,7 +68,7 @@ development_status:
 
   epic-4: backlog
   4-1-configurar-e-testar-uma-integração-sem-revelar-seus-segredos: done
-  4-2-enviar-uma-mensagem-autorizada-com-resultado-rastreável-e-fa: ready-for-dev
+  4-2-enviar-uma-mensagem-autorizada-com-resultado-rastreável-e-fa: done
   4-3-versionar-modelos-de-mensagem-e-textos-de-comandos-com-prévi: ready-for-dev
   4-4-programar-lembretes-de-mandato-sem-prolongar-acessos-ou-expo: ready-for-dev
   4-5-divulgar-cada-ocorrência-no-horário-configurado: ready-for-dev
