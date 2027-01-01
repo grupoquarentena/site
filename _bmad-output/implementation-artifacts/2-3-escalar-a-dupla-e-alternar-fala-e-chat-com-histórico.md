@@ -38,7 +38,7 @@ context: []
 D1 (prova independente e identidade da instalação) — decidido em 30/12/2026 (Issue #36). D2 — decidido em 30/12/2026 (Issue #36). Datas civis em America/Bahia, início inclusivo às 00:00 e término exclusivo às 00:00 do dia seguinte à data final inclusiva. Converter a UTC e contar seis meses ou um ano pelo calendário civil.
 
 - Gate: aptidão com Mesa, CG/SG e moderação — permanece aberto (aplica-se antes de implementar autoridade comprovadora e referência mínima).
-- Gate: D4 e parâmetros 01/02 — permanece aberto (aplica-se antes de implementar compatibilidade, acumulação, período, substituição e janela de atuação).
+- Decisão D4 (01/01/2027): não acumular dois encargos da Mesa; permitido Mesa+moderação e mais de um dia moderando; delegação via CG/SG. Parâmetros 01/02 e aptidão seguem pendentes; ver Spec Change Log.
 - Gate: editorial de nomes — permanece aberto (aplica-se antes de publicar nomes de serviço externamente).
 - Gate: E14-recuperacao — permanece aberto (aplica-se antes de usar dados reais após provar expurgo, custódia e restore isolado do escopo).
 
@@ -125,4 +125,4 @@ D1 (prova independente e identidade da instalação) — decidido em 30/12/2026 
 ## Retrospectiva (Story 2.3)
 
 - **Funcionou:** funções temporárias fala/chat sem cargos de Mesa; vínculo a designação vigente do encargo do horário com validação de pessoa/conta ativas; permuta atômica dos mesmos dois com fechamento (`substituida_em`) + sucessora (`anterior_id`/versão+1) e trilha por linha; índices únicos parciais provados no PostgreSQL (histórico substituído livre); revalidação dos dois integrantes sob bloqueio e negação de capacidade encerrada sem scheduler; substituição isolada preservando a outra função; trigger PG de integridade de pessoa; relação derivada com titulares/cobertura/vagas/alertas/histórico e motivo livre restrito ao gestor.
-- **A melhorar:** gates de aptidão/D4/parâmetros 01/02 e editorial de nomes seguem abertos (janela conservadora de 30 min antes até o fim; designação precisa cobrir todo o período; sem validador de prova humana); disputa real de duas conexões no mesmo teste fica para operação (índices/FKs/trigger cobrem); uso em ata/CA-20 fica para o Epic 5; planilha de servidores existente no banco permanece intacta (associações via designações + escalas).
+- **A melhorar:** parâmetros 01/02, aptidão e editorial de nomes seguem pendentes (D4 decidida em 01/01/2027; janela conservadora de 30 min antes até o fim; designação precisa cobrir todo o período; sem validador de prova humana); disputa real de duas conexões no mesmo teste fica para operação (índices/FKs/trigger cobrem); uso em ata/CA-20 fica para o Epic 5; planilha de servidores existente no banco permanece intacta (associações via designações + escalas).

@@ -31,7 +31,7 @@ Matriz principal — RF-ACESSO-002 AC-04/07 · RF-ACESSO-005 AC-01 · RF-ACESSO-
 - CT-04 — Política por classe decidida. Minimizar e cifrar, versionar e excluir logicamente sem confundir com expurgo legal. Revisar PII de identidade e auditoria anualmente. Preservar referências lícitas. Logs técnicos 90 dias e backups 30 dias iniciais sujeitos a homologação operacional. Zoom 365 dias por padrão configuráveis por CG/SG.
 - CT-05 — Nas telas, menu por capacidade, erro associado ao campo, confirmação sensível, vazio/carregando/erro e sucesso só após commit. Ensaiar teclado, leitor, 360/375 px e zoom 200%. Provar sessão/cache database no PostgreSQL com dois clientes, um dormente, cache aquecido e scheduler parado. actingAs e array isolados são insuficientes.
 - CT-06 — Testar somente entradas existentes e contratos sintéticos. Agenda/dupla, integrações, registros oficiais, Kit e finanças exigem provas nos consumidores.
-- Gate: D7 — permanece aberto (aplica-se antes de implementar contingência). Definir elegíveis, custódia, cofre, MFA pessoal, enrolamento, prova e canal de recuperação, tentativas, TTL, atividade válida, inatividade, rotação, revogação e revisão. Manter contingência indisponível sem homologação e ensaios.
+- Decisão D7 (01/01/2027): CG/SG responsáveis pela Mesa; recuperação por e-mail; TTL/limites/revogação/rotação/recuperação/expiração devem ser configurados e testados; CLI/elevação permanecem desabilitadas por padrão até homologação operacional; ver Spec Change Log.
 - Gate: provas operacionais — permanece aberto (aplica-se antes da operação ou coleta real). Demonstrar custodiantes, rotação e recuperação de chaves separadas, expurgo em réplicas e backups cifrados e restore isolado com descartes reaplicados no escopo de recuperação do Epic 14.
 
 **Never:** Não executar operação real, deploy ou coleta. Não criar login compartilhado, ator fictício ou privilégio implícito. Gestão ordinária não inclui Kit ou escrita financeira. Não copiar segredos ou PII desnecessária para trilha, logs, campos ocultos, cache comum ou analytics.
@@ -108,9 +108,9 @@ Matriz principal — RF-ACESSO-002 AC-04/07 · RF-ACESSO-005 AC-01 · RF-ACESSO-
 
 ## Spec Change Log
 
-- 01/01/2027 — Hotfix BMAD (Issue #90): D7 (01/01/2027): TTL/limites/revogação/rotação/recuperação/expiração configurados e testados; manter CLI/elevação desabilitadas por padrão até homologação.
+- 01/01/2027 — Hotfix BMAD (Issue #90): D7 (01/01/2027): TTL/limites/revogação/rotação/recuperação/expiração devem ser configurados e testados antes da habilitação operacional (pendente); manter CLI/elevação desabilitadas por padrão até homologação.
 
-- D7 permanece aberto: elevação desabilitada por padrão (mesmas flags da custódia + `elevacao_segredo_institucional_hash`/`elevacao_inatividade_minutos`). O fluxo positivo foi provado com dados sintéticos, custódia preparada e segredo institucional simulado em configuração.
+- Decisão D7 (01/01/2027): elevação desabilitada por padrão (mesmas flags da custódia + `elevacao_segredo_institucional_hash`/`elevacao_inatividade_minutos`) até configuração/testes/homologação operacional. O fluxo positivo foi provado com dados sintéticos, custódia preparada e segredo institucional simulado em configuração.
 - **Contrato sintético Kit/Tesouraria/Zoom**: não há endpoints desses domínios neste epic; a exceção integral foi provada com eventos sintéticos (módulos `financeiro`/`kit`) na trilha e no contrato de projeção; prova ponta a ponta fica para os Epics 6/7.
 
 ## Review Triage Log

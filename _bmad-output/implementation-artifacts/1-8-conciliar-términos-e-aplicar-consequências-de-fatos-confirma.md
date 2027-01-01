@@ -32,7 +32,7 @@ Matriz principal — RF-ACESSO-011 AC-01/02 · RF-AUDITORIA-001 AC-01/03–06 ·
 - CT-05 — Nas telas, menu por capacidade, erro associado ao campo, confirmação sensível, vazio/carregando/erro e sucesso só após commit. Ensaiar teclado, leitor, 360/375 px e zoom 200%. Provar sessão/cache database no PostgreSQL com dois clientes, um dormente, cache aquecido e scheduler parado. actingAs e array isolados são insuficientes.
 - CT-06 — Testar somente entradas existentes e contratos sintéticos. Agenda/dupla, integrações, registros oficiais, Kit e finanças exigem provas nos consumidores.
 - D2 — decidido em 30/12/2026 (Issue #36). America/Bahia, 00:00 inicial inclusiva e 00:00 do dia seguinte à data final inclusiva como limite exclusivo, convertidos a UTC. Seis meses e um ano civis com ajuste ao último dia do mês. Testar antes, no instante e após cada limite, mês curto e ano bissexto. Exemplo anual de 01/01/2026 até 31/12/2026 inclusive.
-- Gate: D5 — permanece aberto (aplica-se antes de implementar confirmação institucional e destituição manual ou automática). Homologar autoridade confirmadora, prova mínima, guarda do fundamento e regra de habilitação aplicável. Sem prova, negar destituição. Conclusão temporal independe dela.
+- Decisão D5 (01/01/2027): CG e SG vigentes têm autoridade para confirmação/lançamento, sem exigir segundo aprovador distinto do registrador; conclusão temporal automática; referência mínima restrita e trilha mantidas; ver Spec Change Log.
 - Gate: worker e scheduler — permanece aberto (aplica-se antes dos efeitos reais). Demonstrar execução e retomada no runtime autorizado.
 - Gate: provas operacionais — permanece aberto (aplica-se antes da operação ou coleta real). Demonstrar custodiantes, rotação e recuperação de chaves separadas, expurgo em réplicas e backups cifrados e restore isolado com descartes reaplicados no escopo de recuperação do Epic 14.
 
@@ -101,7 +101,7 @@ Matriz principal — RF-ACESSO-011 AC-01/02 · RF-AUDITORIA-001 AC-01/03–06 ·
 
 - 01/01/2027 — Hotfix BMAD (Issue #90): D5 (01/01/2027): CG e SG são autoridade para confirmação/lançamento; conclusão temporal automática; habilitação operacional da consequência automática condicionada a teste/homologação.
 
-- D5 permanece aberto: autoridades confirmadoras são uma lista homologada vazia por padrão; sem homologação a confirmação é negada. A regra inicia desabilitada e habilitação exige decisão institucional registrada e ciência.
+- Decisão D5 (01/01/2027): CG/SG são a autoridade de confirmação; a lista/default e a regra permanecem desabilitados por padrão até configuração/homologação operacional, exigindo decisão registrada e ciência para habilitar.
 - Worker/scheduler permanecem a homologar no runtime antes de efeitos reais; a solução usa o scheduler Laravel existente, sem Redis nem outbox obrigatório — confirmação sem dispatch é recuperável pelo mecanismo autorizado (AC-05/AC-07).
 
 ## Review Triage Log

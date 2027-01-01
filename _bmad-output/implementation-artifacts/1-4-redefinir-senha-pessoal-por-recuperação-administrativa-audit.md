@@ -31,7 +31,7 @@ Matriz principal — RF-ACESSO-001 AC-02 · RF-ACESSO-003 AC-01–05 · RF-ACESS
 - CT-04 — Política por classe decidida. Minimizar e cifrar, versionar e excluir logicamente sem confundir com expurgo legal. Revisar PII de identidade e auditoria anualmente. Preservar referências lícitas. Logs técnicos 90 dias e backups 30 dias iniciais sujeitos a homologação operacional. Zoom 365 dias por padrão configuráveis por CG/SG.
 - CT-05 — Nas telas, menu por capacidade, erro associado ao campo, confirmação sensível, vazio/carregando/erro e sucesso só após commit. Ensaiar teclado, leitor, 360/375 px e zoom 200%. Provar sessão/cache database no PostgreSQL com dois clientes, um dormente, cache aquecido e scheduler parado. actingAs e array isolados são insuficientes.
 - CT-06 — Testar somente entradas existentes e contratos sintéticos. Agenda/dupla, integrações, registros oficiais, Kit e finanças exigem provas nos consumidores.
-- Gate: D3 — permanece aberto (aplica-se antes de implementar 1.3/1.4 e liberar o fluxo positivo de credenciais). Definir confirmação do destinatário, ativação pessoal de uso único ou credencial temporária com troca obrigatória e ajuste de escopo. Sem decisão, manter entrega indisponível. Não presumir endpoint ou migration. Validar mínimo de 12 caracteres e máximo de 72 bytes UTF-8 inclusive multibyte.
+- Decisão D3/D7 (01/01/2027): recuperação também por e-mail via SMTP Gmail compartilhado, com TTL/limites/revogação/rotação/expiração; fluxo administrativo mantido; ver Spec Change Log. Ajuste/homologação pendentes.
 - Gate: provas operacionais — permanece aberto (aplica-se antes da operação ou coleta real). Demonstrar custodiantes, rotação e recuperação de chaves separadas, expurgo em réplicas e backups cifrados e restore isolado com descartes reaplicados no escopo de recuperação do Epic 14.
 
 **Never:** Não executar operação real, deploy ou coleta. Não criar login compartilhado, ator fictício ou privilégio implícito. Gestão ordinária não inclui Kit ou escrita financeira. Não copiar segredos ou PII desnecessária para trilha, logs, campos ocultos, cache comum ou analytics.
@@ -89,7 +89,7 @@ Matriz principal — RF-ACESSO-001 AC-02 · RF-ACESSO-003 AC-01–05 · RF-ACESS
 
 - 01/01/2027 — Hotfix BMAD (Issue #90): D3/D7 (01/01/2027): recuperação por e-mail via SMTP Gmail compartilhado com TTL/limites/revogação/rotação/expiração, mantido o fluxo administrativo; ajuste de implementação pendente.
 
-- D3 permanece aberto; o fluxo positivo fica desabilitado por padrão (mesmo gate de 1.3).
+- Decisão D3/D7 (01/01/2027): recuperação por e-mail SMTP Gmail com TTL/limites; o fluxo positivo permanece desabilitado por padrão até ajuste/homologação operacional (mesmo gate de 1.3).
 
 ## Review Triage Log
 

@@ -31,7 +31,7 @@ Matriz principal — RF-ACESSO-001 AC-01/05/06 · RF-ACESSO-002 AC-05 · RF-ACES
 - CT-04 — Política por classe decidida. Minimizar e cifrar, versionar e excluir logicamente sem confundir com expurgo legal. Revisar PII de identidade e auditoria anualmente. Preservar referências lícitas. Logs técnicos 90 dias e backups 30 dias iniciais sujeitos a homologação operacional. Zoom 365 dias por padrão configuráveis por CG/SG.
 - CT-05 — Nas telas, menu por capacidade, erro associado ao campo, confirmação sensível, vazio/carregando/erro e sucesso só após commit. Ensaiar teclado, leitor, 360/375 px e zoom 200%. Provar sessão/cache database no PostgreSQL com dois clientes, um dormente, cache aquecido e scheduler parado. actingAs e array isolados são insuficientes.
 - CT-06 — Testar somente entradas existentes e contratos sintéticos. Agenda/dupla, integrações, registros oficiais, Kit e finanças exigem provas nos consumidores.
-- Gate: D3 — permanece aberto (aplica-se antes de implementar 1.3/1.4 e liberar o fluxo positivo de credenciais). Definir confirmação do destinatário, ativação pessoal de uso único ou credencial temporária com troca obrigatória e ajuste de escopo. Sem decisão, manter entrega indisponível. Não presumir endpoint ou migration. Validar mínimo de 12 caracteres e máximo de 72 bytes UTF-8 inclusive multibyte.
+- Decisão D3 (01/01/2027): cadastro com e-mail obrigatório, senha inicial aleatória e envio por SMTP Gmail, com e-mail compartilhado; ver Spec Change Log. A implementação existente deve ser ajustada; até o ajuste/homologação operacional, manter o fluxo positivo indisponível por padrão.
 - Gate: continuidade administrativa — permanece aberto (aplica-se antes do uso real da perda de autoridade). Avisar e confirmar perda concreta. Homologar sucessão, autoridade, prova, recuperação independente primeiro da conta e depois do mandato, trilha e ensaio inclusive sem login elegível. Sem veto automático, SQL manual, prorrogação, root presumido ou novo bootstrap.
 - Gate: provas operacionais — permanece aberto (aplica-se antes da operação ou coleta real). Demonstrar custodiantes, rotação e recuperação de chaves separadas, expurgo em réplicas e backups cifrados e restore isolado com descartes reaplicados no escopo de recuperação do Epic 14.
 
@@ -93,7 +93,7 @@ Matriz principal — RF-ACESSO-001 AC-01/05/06 · RF-ACESSO-002 AC-05 · RF-ACES
 
 - 01/01/2027 — Hotfix BMAD (Issue #90): D3 (01/01/2027): cadastro com e-mail obrigatório, senha inicial aleatória e envio por SMTP Gmail; entrega por e-mail e capacidade compartilhada de e-mail; ajuste de implementação pendente.
 
-- Gate D3 permanece aberto: o fluxo positivo de credenciais fica **indisponível por padrão** (`identidade.contas_habilitadas` = env `QUARENTENA_CONTAS_HABILITADAS`, default false), com aviso na tela e 503 no POST/ serviço; a decisão institucional (ativação pessoal/uso único/troca obrigatória) apenas precisa habilitar e ajustar o fluxo.
+- Decisão D3 (01/01/2027): o fluxo positivo exige ajuste para entrega por SMTP Gmail; enquanto o ajuste/homologação não ocorrer, permanece **indisponível por padrão** (`identidade.contas_habilitadas` = env `QUARENTENA_CONTAS_HABILITADAS`, default false), com aviso na tela e 503 no POST/serviço.
 
 ## Review Triage Log
 

@@ -32,8 +32,8 @@ Matriz principal — RF-ACESSO-011 AC-01/02/05 · RF-AUDITORIA-007 AC-01/05 · R
 - CT-05 — Nas telas, menu por capacidade, erro associado ao campo, confirmação sensível, vazio/carregando/erro e sucesso só após commit. Ensaiar teclado, leitor, 360/375 px e zoom 200%. Provar sessão/cache database no PostgreSQL com dois clientes, um dormente, cache aquecido e scheduler parado. actingAs e array isolados são insuficientes.
 - CT-06 — Testar somente entradas existentes e contratos sintéticos. Agenda/dupla, integrações, registros oficiais, Kit e finanças exigem provas nos consumidores.
 - D2 — decidido em 30/12/2026 (Issue #36). America/Bahia, 00:00 inicial inclusiva e 00:00 do dia seguinte à data final inclusiva como limite exclusivo, convertidos a UTC. Seis meses e um ano civis com ajuste ao último dia do mês. Testar antes, no instante e após cada limite, mês curto e ano bissexto. Exemplo anual de 01/01/2026 até 31/12/2026 inclusive.
-- Gate: D4 — permanece aberto (aplica-se antes de implementar compatibilidade e substituição). Homologar acumulação, titularidade, intervalos, suplência e janela da dupla. Negar conflitos incertos sem impor unicidade universal.
-- Gate: D5 — permanece aberto (aplica-se antes de implementar confirmação institucional e destituição manual ou automática). Homologar autoridade confirmadora, prova mínima, guarda do fundamento e regra de habilitação aplicável. Sem prova, negar destituição. Conclusão temporal independe dela.
+- Decisão D4 (01/01/2027): não acumular dois encargos da Mesa; permitido Mesa+moderação e mais de um dia moderando; delegação via CG/SG; ver Spec Change Log. Ajuste de constraints/testes pendente.
+- Decisão D5 (01/01/2027): CG e SG vigentes lançam conclusão/entrega/destituição; conclusão por término do período é automática; referência mínima restrita e trilha mantidas; ver Spec Change Log.
 - Gate: continuidade administrativa — permanece aberto (aplica-se antes do uso real da perda de autoridade). Avisar e confirmar perda concreta. Homologar sucessão, autoridade, prova, recuperação independente primeiro da conta e depois do mandato, trilha e ensaio inclusive sem login elegível. Sem veto automático, SQL manual, prorrogação, root presumido ou novo bootstrap.
 - Gate: provas operacionais — permanece aberto (aplica-se antes da operação ou coleta real). Demonstrar custodiantes, rotação e recuperação de chaves separadas, expurgo em réplicas e backups cifrados e restore isolado com descartes reaplicados no escopo de recuperação do Epic 14.
 
@@ -101,7 +101,7 @@ Matriz principal — RF-ACESSO-011 AC-01/02/05 · RF-AUDITORIA-007 AC-01/05 · R
 
 - 01/01/2027 — Hotfix BMAD (Issue #90): D5 (01/01/2027): CG e SG lançam entrega/destituição; conclusão ao fim do termo é automática; referência mínima/trilha mantidas.
 
-- D5 permanece aberto: destituição manual indisponível por padrão (503) e, quando habilitada, exige fundamento/referência institucional restrita; autoridade confirmadora/prova mínima ficam registradas como pendência de definição institucional.
+- Decisão D5 (01/01/2027): CG/SG têm autoridade para lançar entrega/destituição, com fundamento/referência restrita; a conclusão por término é automática na Story 1.8. Habilitação operacional permanece condicionada a homologação/teste, mantendo o gate desligado por padrão até lá.
 - Conclusão temporal independe de D5; `efetivo_em` da conclusão é a fronteira prevista (D2) e `registrado_em` é o momento do registro.
 
 ## Review Triage Log

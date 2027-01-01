@@ -166,7 +166,7 @@
 
 **Acceptance Criteria:**
 
-**AC-01.** **Given** remessa não finalizada, Bearer token privado configurado e job agendado; **When** consultar `rastreio-correios` por REST autenticada (`GET /v1/rastreio/{codigo}` ou `POST /v1/rastreio` para 2–20 códigos); **Then** validar resposta/timeout/erros (`401`, `422`, `429`, `503`), normalizar eventos e gravar cada identidade de evento uma vez no PostgreSQL.
+**AC-01.** **Given** remessa não finalizada, Bearer token privado configurado e job agendado; **When** consultar `rastreio-correios` por REST autenticada (`GET /v1/rastreio/{codigo}` ou `POST /v1/rastreio` para 2–20 códigos); **Then** validar resposta/timeout/erros (`401`, `404`, `422`, `429`, `502`, `503`), normalizar eventos e gravar cada identidade de evento uma vez no PostgreSQL.
 
 **AC-02.** **Given** resposta repetida, execução paralela ou ordem externa invertida; **When** processar eventos equivalentes; **Then** deduplicar por chave estável da remessa/evento, preservar cronologia e impedir regressão indevida de estado.
 

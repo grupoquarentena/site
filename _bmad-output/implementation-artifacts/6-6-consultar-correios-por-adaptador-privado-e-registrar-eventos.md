@@ -14,7 +14,7 @@ context: []
 
 **Problem:** O Coordenador Kit vigente precisa acompanhar rastreio automático e manual com tratamento de falhas para ver eventos confiáveis sem criar duplicatas ou interromper Kit.
 
-**Approach:** Normalizar tempo e identidade antes de inserir. Revalidar remessa aberta e autoridade antes da consulta e da gravação. Tratar timeout, HTTP inválido, `429 rate_limit`, `503 desafio_falhou/portal_indisponivel` e rejeição com backoff, jitter, limites e circuit breaker. Auditar atualização manual.
+**Approach:** Normalizar tempo e identidade antes de inserir. Revalidar remessa aberta e autoridade antes da consulta e da gravação. Tratar timeout, HTTP inválido, `429 rate_limit`, `502 portal_indisponivel`, `503 desafio_falhou` e rejeição com backoff, jitter, limites e circuit breaker. Auditar atualização manual.
 
 ## Boundaries & Constraints
 
@@ -36,7 +36,7 @@ D1 (prova independente e identidade da instalação) e D2 (datas civis), cada um
 
 Gate: parâmetros 03/06/13 pertinentes e recuperação isolada E14-recuperacao — permanece aberto (aplica-se antes de produção, com prova de custódia, chaves, expurgo e restore antes de dados reais). Usar somente dados sintéticos até a comprovação.
 
-Gate D7: **decidida em 01/01/2027** — CG/SG responsáveis pela Mesa; recuperação de senha/acesso por e-mail, TTL/limites/revogação/rotação/expiração configurados e testados; CLI de contingência e elevação permanecem desabilitadas por padrão até homologação (não habilitar por esta Story).
+Gate D7: **decidida em 01/01/2027** — CG/SG responsáveis pela Mesa; recuperação de senha/acesso por e-mail; TTL/limites/revogação/rotação/expiração devem ser configurados e testados antes da habilitação operacional (pendente); CLI de contingência e elevação permanecem desabilitadas por padrão até homologação (não habilitar por esta Story).
 
 Gate: homologação do `rastreio-correios` (token obrigatório, rede privada, allowlist, limites 8/10 min e lote 2–20, termos, estabilidade do scraper, expurgo auxiliar e fallback manual) — permanece aberto para operação real, não para documentar a integração; nunca usar dados reais sem homologação.
 

@@ -32,7 +32,7 @@ Matriz principal — RF-ACESSO-005 AC-01/06 · RF-ACESSO-007 AC-02/03 · RF-ACES
 - CT-05 — Nas telas, menu por capacidade, erro associado ao campo, confirmação sensível, vazio/carregando/erro e sucesso só após commit. Ensaiar teclado, leitor, 360/375 px e zoom 200%. Provar sessão/cache database no PostgreSQL com dois clientes, um dormente, cache aquecido e scheduler parado. actingAs e array isolados são insuficientes.
 - CT-06 — Testar somente entradas existentes e contratos sintéticos. Agenda/dupla, integrações, registros oficiais, Kit e finanças exigem provas nos consumidores.
 - D2 — decidido em 30/12/2026 (Issue #36). America/Bahia, 00:00 inicial inclusiva e 00:00 do dia seguinte à data final inclusiva como limite exclusivo, convertidos a UTC. Seis meses e um ano civis com ajuste ao último dia do mês. Testar antes, no instante e após cada limite, mês curto e ano bissexto. Exemplo anual de 01/01/2026 até 31/12/2026 inclusive.
-- Gate: D4 — permanece aberto (aplica-se antes de implementar compatibilidade e substituição). Homologar acumulação, titularidade, intervalos, suplência e janela da dupla. Negar conflitos incertos sem impor unicidade universal.
+- Decisão D4 (01/01/2027): não acumular dois encargos da Mesa; permitido acumular um encargo da Mesa com moderação das reuniões e moderar mais de um dia; delegação via CG/SG; ver Spec Change Log. Constraints/testes de ajuste pendentes.
 - Gate: provas operacionais — permanece aberto (aplica-se antes da operação ou coleta real). Demonstrar custodiantes, rotação e recuperação de chaves separadas, expurgo em réplicas e backups cifrados e restore isolado com descartes reaplicados no escopo de recuperação do Epic 14.
 
 **Never:** Não executar operação real, deploy ou coleta. Não criar login compartilhado, ator fictício ou privilégio implícito. Gestão ordinária não inclui Kit ou escrita financeira. Não copiar segredos ou PII desnecessária para trilha, logs, campos ocultos, cache comum ou analytics.
@@ -82,7 +82,7 @@ Matriz principal — RF-ACESSO-005 AC-01/06 · RF-ACESSO-007 AC-02/03 · RF-ACES
 
 - **AC-03 — Matriz e segregação.** **Given** cada um dos seis cargos/moderação e conta sem encargo; **When** resolver capacidades em testes de contrato e usar rotas existentes; **Then** CG/SG gerem contas/mandatos sem acesso operacional Kit/escrita financeira, Tesoureiro e Kit só tenham capacidades normativas próprias e demais não ganhem gestão por padrão; **And** RSG Suplente só atua em substituição autorizada, fala/chat não criam mandatos separados. Consumidores futuros devem provar isso em seus endpoints, não são simulados como entregues.
 
-  Testar cada encargo isoladamente e CG/SG no modo ordinário sem outra fonte legítima. Exclusividade de capacidade por encargo não decide se uma pessoa pode acumular dois encargos: isso permanece em D4, sem constraint automática proibindo Tesouraria + Kit e sem permissão implícita de acumulação. RF-SERVIDORES-004 continua parcial até agenda/dia/horário do Epic 2; testes desta Story não autorizam aceite integral do RF composto.
+  Testar cada encargo isoladamente e CG/SG no modo ordinário sem outra fonte legítima. Exclusividade de capacidade por encargo não decide sozinha a acumulação: esta segue a decisão D4 de 01/01/2027 — não acumular dois encargos da Mesa; permitido um encargo da Mesa com moderação das reuniões e mais de um dia moderando; delegação via CG/SG. RF-SERVIDORES-004 continua parcial até agenda/dia/horário do Epic 2; testes desta Story não autorizam aceite integral do RF composto.
 
 - **AC-04 — Substituição e disputa.** **Given** substituição institucional com vigência explícita; **When** registrar nova designação e relacionar substituição; **Then** não inventar quinto estado e impedir sobreposição de autoridade incompatível segundo regra homologada D4; **And** concorrência real de duas concessões para o mesmo encargo/período revalida sob bloqueio e constraint PostgreSQL correspondente, sem dupla titularidade não autorizada. Não encerrar implicitamente o titular anterior por sobrescrita; se for necessária transição conjunta, ela é atomicamente justificada neste incremento.
 
@@ -105,7 +105,7 @@ Matriz principal — RF-ACESSO-005 AC-01/06 · RF-ACESSO-007 AC-02/03 · RF-ACES
 
 - 01/01/2027 — Hotfix BMAD (Issue #90): D4 (01/01/2027): não acumular dois encargos da Mesa; permitido Mesa+moderação e mais de um dia moderando; delegação via CG/SG; constraints/testes de ajuste pendentes.
 
-- D4 permanece aberto: adotada a regra segura de negar sobreposição ativa no mesmo encargo e exigir substituição explícita sem sobreposição do substituído (sem quinto estado, sem encerramento implícito).
+- Decisão D4 (01/01/2027): não acumular dois encargos da Mesa; permitido Mesa+moderação e mais de um dia moderando; delegação via CG/SG. O código atual adota a regra conservadora de negar sobreposição ativa no mesmo encargo e exigir substituição explícita sem sobreposição do substituído; constraints/testes precisam ser ajustados à decisão.
 - Vigência representada por limite exclusivo UTC derivado do término civil inclusivo (D2); o período original fica preservado na trilha a cada alteração.
 
 ## Review Triage Log
