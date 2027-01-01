@@ -13,7 +13,7 @@ class MensagemSaida extends Model
     protected $fillable = [
         'grupo_id', 'destinatario_cipher', 'modelo_chave', 'modelo_versao', 'dono_modulo', 'origem',
         'correlacao', 'status', 'chave_idempotencia', 'externo_id', 'tentativas', 'agendada_em',
-        'proxima_tentativa_em', 'atualizado_em', 'rotina_id', 'origem_versao', 'evento_id', 'papel',
+        'proxima_tentativa_em', 'atualizado_em', 'ultima_tentativa_provedor_em', 'falha_provedor_em', 'rotina_id', 'origem_versao', 'evento_id', 'papel',
         'erro_redigido', 'contexto_cifrado', 'criado_por',
     ];
 
@@ -29,6 +29,8 @@ class MensagemSaida extends Model
             'agendada_em' => UtcDatetime::class,
             'proxima_tentativa_em' => UtcDatetime::class,
             'atualizado_em' => UtcDatetime::class,
+            'ultima_tentativa_provedor_em' => UtcDatetime::class,
+            'falha_provedor_em' => UtcDatetime::class,
         ];
     }
 

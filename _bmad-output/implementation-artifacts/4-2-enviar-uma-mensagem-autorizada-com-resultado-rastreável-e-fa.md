@@ -101,7 +101,7 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 
 ## Review Triage Log
 
- 
+
 
 - QA independente (carbon/neon/hydrogen): bloqueios procedentes corrigidos — identificador de destino restrito a JID de grupo WhatsApp (`@g.us`, rejeita número pessoal/`@c.us`) e finalidade restrita à allowlist institucional; revalidação de origem de rotina compara versão, modelo e destino vinculado, e origem evento exige evento/papel com intenção correspondente; rate limit/circuit breaker passam por lock consultivo PostgreSQL e contabilizam `processando` de outros workers antes de chamar o provedor; resposta 2xx sem `key.id` vira `desconhecido` (sem retry cego); testes negativos e recuperação de `processando` antigo adicionados. Acessibilidade manual permanece pendente.
 
@@ -118,3 +118,4 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 Observar servidor leigo a 360/375/768/1024/1440 px e zoom 200%, teclado e leitor, contraste AA, movimento reduzido e ausência de rolagem horizontal essencial.
 
 - Revisão independente (16 modelos): lacunas procedentes corrigidas — vínculo de rotina exige `origem_versao`, `modelo_chave` e `destino_ref_cipher` presentes e correspondentes; evento exige `versao_contrato` igual a `origem_versao`, finalidade igual à do destino e intenção com mesmo papel **e** chave idempotente da mensagem; worker revalida JID `@g.us` e finalidade allowlist do destino; flag de envio persistida em `configuracoes` versionada (`definirHabilitada` + trilha); idempotência serializada com advisory lock PG; comando `comunicacao:mensagens` apenas enfileira jobs por ID e está agendado a cada minuto; circuit breaker também contabiliza falhas transitórias em backoff.
+- Revisão final Herdr (GPT-6.3-Astra low): 502/504/408 tratados como `desconhecido` (sem retry automático); rate limit conta tentativas efetivas (`ultima_tentativa_provedor_em`) e circuit breaker conta apenas falhas externas (`falha_provedor_em`), sem contaminar com adiamentos locais; tentativas só incrementam ao reservar capacidade para chamada real; espaço em branco removido (`git diff --check`).

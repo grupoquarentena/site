@@ -68,7 +68,10 @@ class Evolution
             if ($status >= 300 && $status < 400) {
                 return ['estado' => 'falha', 'http_status' => $status, 'externo_id' => null, 'erro_redigido' => 'Redirecionamento bloqueado no provedor.', 'retryable' => false];
             }
-            if ($status === 429 || $status >= 500) {
+            if (in_array($status, [408, 502, 504], true)) {
+                return ['estado' => 'desconhecido', 'http_status' => $status, 'externo_id' => null, 'erro_redigido' => 'Resposta ambígua após possível aceite; reconciliar antes de repetir.', 'retryable' => false];
+            }
+            if ($status === 429 || $status === 500 || $status === 503) {
                 return ['estado' => 'falha', 'http_status' => $status, 'externo_id' => null, 'erro_redigido' => 'Provedor temporariamente indisponível ou limitado.', 'retryable' => true];
             }
 

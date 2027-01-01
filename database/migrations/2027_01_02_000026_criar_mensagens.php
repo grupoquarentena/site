@@ -64,6 +64,8 @@ return new class extends Migration
             $table->timestampTz('agendada_em')->nullable();
             $table->timestampTz('proxima_tentativa_em')->nullable();
             $table->timestampTz('atualizado_em');
+            $table->timestampTz('ultima_tentativa_provedor_em')->nullable();
+            $table->timestampTz('falha_provedor_em')->nullable();
             $table->foreignId('rotina_id')->nullable()->constrained('rotinas_programadas')->restrictOnDelete();
             $table->unsignedBigInteger('origem_versao')->nullable();
             $table->foreignId('evento_id')->nullable()->constrained('eventos_outbox')->restrictOnDelete();

@@ -241,6 +241,8 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | mensagens_saida | criado_por | bigint | YES |
 | mensagens_saida | created_at | timestamp with time zone | YES |
 | mensagens_saida | updated_at | timestamp with time zone | YES |
+| mensagens_saida | ultima_tentativa_provedor_em | timestamp with time zone | YES |
+| mensagens_saida | falha_provedor_em | timestamp with time zone | YES |
 | migrations | id | integer | NO |
 | migrations | migration | character varying | NO |
 | migrations | batch | integer | NO |

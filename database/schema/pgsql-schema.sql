@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict QbHe08YiHNtiTEiju0MrjFmpod3jzZdgbzN8o2yuvakc9W8DDD6n5qRqoPnL0nV
+\restrict 1D06RRIzmVLMd9hq5xVoBcS6sPPk37Z5ncLD6Ab7CpheY4DbsVZzd04wmPeB5dr
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -854,6 +854,8 @@ CREATE TABLE public.mensagens_saida (
     criado_por bigint,
     created_at timestamp(0) with time zone,
     updated_at timestamp(0) with time zone,
+    ultima_tentativa_provedor_em timestamp with time zone,
+    falha_provedor_em timestamp with time zone,
     CONSTRAINT mensagens_saida_modelo_versao_check CHECK ((modelo_versao >= 1)),
     CONSTRAINT mensagens_saida_origem_check CHECK (((origem)::text = ANY ((ARRAY['web'::character varying, 'rotina'::character varying, 'evento'::character varying])::text[]))),
     CONSTRAINT mensagens_saida_papel_check CHECK (((papel IS NULL) OR ((papel)::text = ANY ((ARRAY['CG'::character varying, 'SG'::character varying])::text[])))),
@@ -2788,13 +2790,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict QbHe08YiHNtiTEiju0MrjFmpod3jzZdgbzN8o2yuvakc9W8DDD6n5qRqoPnL0nV
+\unrestrict 1D06RRIzmVLMd9hq5xVoBcS6sPPk37Z5ncLD6Ab7CpheY4DbsVZzd04wmPeB5dr
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict k3hZ5z6svT43vDLW3dq7mQCRB121GPze5nHHTxhatSefesmKo4wXAh6hjQTJnU3
+\restrict Nbv5bIFMZPyxrqd42IBgHcpVsWC5f0yb8hWOKLRxqqxfr6UVfquhYoTD5vzFcrw
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -2859,4 +2861,4 @@ SELECT pg_catalog.setval('public.migrations_id_seq', 29, true);
 -- PostgreSQL database dump complete
 --
 
-\unrestrict k3hZ5z6svT43vDLW3dq7mQCRB121GPze5nHHTxhatSefesmKo4wXAh6hjQTJnU3
+\unrestrict Nbv5bIFMZPyxrqd42IBgHcpVsWC5f0yb8hWOKLRxqqxfr6UVfquhYoTD5vzFcrw

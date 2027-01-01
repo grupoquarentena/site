@@ -280,7 +280,6 @@ class EnviarMensagem
                 return null;
             }
             $atual->status = 'processando';
-            $atual->tentativas = (int) $atual->tentativas + 1;
             $atual->atualizado_em = $agora;
             $atual->save();
 
@@ -321,6 +320,9 @@ class EnviarMensagem
             $agora = CarbonImmutable::now()->utc();
             $atual->atualizado_em = $agora;
             $estado = (string) $resultado['estado'];
+            if (in_array($estado, ['falha', 'desconhecido'], true)) {
+                $atual->falha_provedor_em = $agora;
+            }
             if ($estado === 'aceito_tecnico') {
                 $atual->status = 'aceito_tecnico';
                 $atual->externo_id = $resultado['externo_id'] ?? null;
@@ -454,8 +456,8 @@ class EnviarMensagem
             $limiteMinuto = max(1, (int) config('comunicacao.mensagens.rate_limit_por_minuto', 20));
             $recentes = MensagemSaida::query()
                 ->where('id', '!=', $mensagem->getKey())
-                ->where('atualizado_em', '>=', $agora->subMinute())
-                ->whereIn('status', ['processando', 'aceito_tecnico', 'falha', 'desconhecido'])
+                ->whereNotNull('ultima_tentativa_provedor_em')
+                ->where('ultima_tentativa_provedor_em', '>=', $agora->subMinute())
                 ->count();
             if ($recentes >= $limiteMinuto) {
                 return ['motivo' => 'Limite de envio por minuto atingido; nova tentativa agendada.', 'segundos' => 60, 'acao' => 'mensagem.limitada'];
@@ -464,11 +466,18 @@ class EnviarMensagem
             $circuitoJanela = max(60, (int) config('comunicacao.mensagens.circuit_breaker_segundos', 300));
             $falhas = MensagemSaida::query()
                 ->where('id', '!=', $mensagem->getKey())
-                ->where(fn ($q) => $q->where('status', 'falha')->orWhere(fn ($q2) => $q2->where('status', 'pendente')->whereNotNull('erro_redigido')))
-                ->where('atualizado_em', '>=', $agora->subSeconds($circuitoJanela))
+                ->whereNotNull('falha_provedor_em')
+                ->where('falha_provedor_em', '>=', $agora->subSeconds($circuitoJanela))
                 ->count();
             if ($falhas >= $circuitoFalhas) {
                 return ['motivo' => 'Circuito do provedor aberto após falhas repetidas; aguardando janela.', 'segundos' => $circuitoJanela, 'acao' => 'mensagem.circuito_aberto'];
+            }
+            $atual = MensagemSaida::query()->lockForUpdate()->find($mensagem->getKey());
+            if ($atual instanceof MensagemSaida) {
+                $atual->tentativas = (int) $atual->tentativas + 1;
+                $atual->ultima_tentativa_provedor_em = $agora;
+                $atual->atualizado_em = $agora;
+                $atual->save();
             }
 
             return null;
