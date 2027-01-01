@@ -449,10 +449,18 @@ class IntegracaoTest extends TestCase
         $this->actingAs($gestor)->post('/admin/integracoes/rotacionar', [
             'integracao_id' => $integracao->id, 'segredo' => 'segredo-super-secreto-123', 'revisao' => 1,
         ])->assertRedirect();
-        Http::fake(['https://integracoes.example.com/api/health' => Http::response(['ok' => true], 200, ['Content-Type' => 'application/json'])]);
-        $this->actingAs($gestor)->post('/admin/integracoes/testar', ['integracao_id' => $integracao->id])
-            ->assertRedirect()->assertSessionHas('status', fn (string $s): bool => str_contains($s, 'falha'));
-        $this->assertNull(CredencialIntegracao::query()->firstOrFail()->confirmada_em);
+        foreach (['ok' => true] as $forma) {
+            Http::fake(['https://integracoes.example.com/api/health' => Http::response(json_encode($forma), 200, ['Content-Type' => 'application/json'])]);
+            $this->actingAs($gestor)->post('/admin/integracoes/testar', ['integracao_id' => $integracao->id])
+                ->assertRedirect()->assertSessionHas('status', fn (string $s): bool => str_contains($s, 'falha'));
+            $this->assertNull(CredencialIntegracao::query()->firstOrFail()->confirmada_em);
+        }
+        foreach (['{}', '{"0":{}}'] as $corpo) {
+            Http::fake(['https://integracoes.example.com/api/health' => Http::response($corpo, 200, ['Content-Type' => 'application/json'])]);
+            $this->actingAs($gestor)->post('/admin/integracoes/testar', ['integracao_id' => $integracao->id])
+                ->assertRedirect()->assertSessionHas('status', fn (string $s): bool => str_contains($s, 'falha'));
+            $this->assertNull(CredencialIntegracao::query()->firstOrFail()->confirmada_em);
+        }
 
         // Resultado atrasado não pode restaurar confirmação após outro teste/401.
         Http::fake(function (): Response {

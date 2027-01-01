@@ -256,7 +256,7 @@ class ValidarIntegracao
             $httpStatus = $resposta->status();
             if ($httpStatus >= 200 && $httpStatus < 300) {
                 $contentType = strtolower((string) $resposta->header('Content-Type'));
-                $decodificado = json_decode($resposta->body(), true);
+                $decodificado = json_decode($resposta->body(), false);
                 if (! str_contains($contentType, 'application/json') || ! is_array($decodificado) || ! array_is_list($decodificado)) {
                     $estado = 'falha';
                     $mensagem = 'Resposta 2xx não compatível com o contrato JSON de lista autenticado; credencial não confirmada.';

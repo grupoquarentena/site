@@ -96,6 +96,7 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 
 ## Review Triage Log
 
+- Revisão final Herdr (GPT-6.3-Astra low, rodada 3): `json_decode(..., false)` preserva objetos e só aceita lista JSON real (rejeita `{}`, `{"0":{}}`, objeto de erro com 200); callback de teste tipado corretamente.
 - Revisão final Herdr (GPT-6.3-Astra low, rodada 2): contrato JSON exige lista (`array_is_list`) — objeto `{"ok":false}`/erro com 200 não confirma; `integracoes.teste_seq` versiona resultados de teste e rejeita resultado concorrente obsoleto sob lock; testes negativos adicionados.
 - Revisão final Herdr (GPT-6.3-Astra low, rodada 1): achados procedentes corrigidos — confirmação vinculada ao endpoint testado (`credenciais_integracao.endpoint_confirmado`) e exigência de que a **última** versão esteja confirmada para ativação; resposta 2xx só confirma com `Content-Type` JSON e corpo JSON array (contrato autenticado `verify_path`); URL rejeitada não vai para old input (allowlist positiva de campos no flash); falha 401/403 limpa confirmação e desativa a integração. Testes adicionados para troca de endpoint, rotação rejeitada, 2xx HTML e ausência de URL sensível no flash.
 - Revisão independente (16 modelos): achados recorrentes procedentes corrigidos — pinning falha fechado sem `CURLOPT_RESOLVE`/cURL, `verify_path` autenticado (default `/instance/fetchInstances`), revalidação de autoridade na transação final do teste, negativa auditada também na revalidação do serviço, rotação desativa integração ativa, IPv4 mapeado em IPv6 hexadecimal normalizado, porta privada exige `host:porta` (443 aceita host explícito).
@@ -103,7 +104,7 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 
 ## Verification
 
-- Testes automatizados: `IntegracaoTest` 11 testes/136 assertions; `IntegracaoPostgresTest` 1/5 (constraints, unicidade, lock concorrente com duas conexões). Suíte completa: SQLite **311 passed (2691 assertions)**; PostgreSQL direct+snapshot **311 passed (2887 assertions)**; Pint/PHPStan OK; `git diff --check` vazio.
+- Testes automatizados: `IntegracaoTest` 11 testes/142 assertions; `IntegracaoPostgresTest` 1/5 (constraints, unicidade, lock concorrente com duas conexões). Suíte completa: SQLite **311 passed (2697 assertions)**; PostgreSQL direct+snapshot **311 passed (2893 assertions)**; Pint/PHPStan OK; `git diff --check` vazio.
 - Acessibilidade visual 360/375/768/1024/1440 px, zoom 200%, teclado/leitor: **não executada** (pendente de validação humana; UI segue padrão Blade/CL-04 existente).
 
 **Commands:**
