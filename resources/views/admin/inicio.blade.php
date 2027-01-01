@@ -8,6 +8,9 @@
     @can('viewAny', App\Models\Pessoa::class)
         <p><a href="{{ route('admin.pessoas.index') }}">Pessoas</a> — buscar, cadastrar e manter pessoas sem criar logins desnecessários.</p>
     @endcan
+    @can('atendimento.ver')
+        <p><a href="{{ route('admin.pedidos.index') }}">Pedidos — triagem</a> — caixa única, conferência, decisão, encaminhamento e resposta manual.</p>
+    @endcan
     @can('recepcao.ver')
         <p><a href="{{ route('admin.recepcao.index') }}">Atendimento — recepção</a> — controle de habilitação e solicitações sanitizadas.</p>
     @endcan

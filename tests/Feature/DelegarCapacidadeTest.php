@@ -22,6 +22,7 @@ class DelegarCapacidadeTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-15 12:00:00', 'America/Bahia'));
         app(CatalogoEncargos::class)->garantir();
         foreach ([
             ['chave' => 'gestao_pessoas', 'descricao' => 'Gestão de pessoas', 'dominio' => 'identidade'],
@@ -279,5 +280,11 @@ class DelegarCapacidadeTest extends TestCase
             ->assertSee('leitura')
             ->assertSee('Motivo Y');
         $this->assertSame(1, Auditoria::query()->where('acao', 'delegacao.concedida')->count());
+    }
+
+    protected function tearDown(): void
+    {
+        CarbonImmutable::setTestNow();
+        parent::tearDown();
     }
 }

@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict whGEm59ekSThPMBLxHaHoCtCSbkCwQbLnqoKWLWafwUDjEYaaPB9Zeq5j4jALhT
+\restrict wAleZ70fcfk2yoZKwmHMa6DZjgxTnKI1zUC2R2fs1bxd9TQlTY4aqVhKkXAcZBB
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -1012,7 +1012,16 @@ CREATE TABLE public.solicitacoes_atendimento (
     recebida_em timestamp(0) with time zone NOT NULL,
     created_at timestamp(0) with time zone,
     updated_at timestamp(0) with time zone,
-    CONSTRAINT solicitacoes_estado_check CHECK (((estado)::text = 'recebida'::text)),
+    responsavel_id bigint,
+    alvo_tipo character varying(60),
+    alvo_id character varying(120),
+    pendencia character varying(500),
+    projecao_sanitizada text,
+    projecao_liberada_em timestamp(0) with time zone,
+    conferencia_ref character varying(200),
+    contato_liberado_cifrado text,
+    CONSTRAINT solicitacoes_alvo_par_check CHECK (((alvo_tipo IS NULL) = (alvo_id IS NULL))),
+    CONSTRAINT solicitacoes_estado_check CHECK (((estado)::text = ANY ((ARRAY['recebida'::character varying, 'em_analise'::character varying, 'atendida'::character varying, 'indeferida'::character varying])::text[]))),
     CONSTRAINT solicitacoes_relato_check CHECK ((relato_cifrado <> ''::text)),
     CONSTRAINT solicitacoes_versao_check CHECK ((versao >= 1))
 );
@@ -1073,6 +1082,57 @@ CREATE SEQUENCE public.tipos_reuniao_id_seq
 --
 
 ALTER SEQUENCE public.tipos_reuniao_id_seq OWNED BY public.tipos_reuniao.id;
+
+
+--
+-- Name: tratamentos_atendimento; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tratamentos_atendimento (
+    id bigint NOT NULL,
+    solicitacao_id bigint NOT NULL,
+    versao bigint NOT NULL,
+    autor_id bigint NOT NULL,
+    instante_utc timestamp(0) with time zone NOT NULL,
+    acao character varying(20) NOT NULL,
+    estado character varying(20) NOT NULL,
+    decisao character varying(20),
+    motivo character varying(1000),
+    conferencia_ref character varying(200),
+    projecao_sanitizada text,
+    efeito_ref character varying(200),
+    encaminhamento_ref character varying(200),
+    resposta_cifrada text,
+    destino_canal_cifrado text,
+    resultado character varying(20),
+    correlacao character varying(64) NOT NULL,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone,
+    evidencia_ref character varying(200),
+    CONSTRAINT tratamentos_acao_check CHECK (((acao)::text = ANY ((ARRAY['atribuir'::character varying, 'conferir'::character varying, 'liberar'::character varying, 'vincular'::character varying, 'decidir'::character varying, 'encaminhar'::character varying, 'executar'::character varying, 'responder'::character varying])::text[]))),
+    CONSTRAINT tratamentos_estado_check CHECK (((estado)::text = ANY ((ARRAY['recebida'::character varying, 'em_analise'::character varying, 'atendida'::character varying, 'indeferida'::character varying])::text[]))),
+    CONSTRAINT tratamentos_resultado_check CHECK (((resultado IS NULL) OR ((resultado)::text = ANY ((ARRAY['preparada'::character varying, 'tentativa'::character varying, 'entregue'::character varying, 'falha'::character varying, 'desconhecido'::character varying])::text[])))),
+    CONSTRAINT tratamentos_versao_check CHECK ((versao >= 1))
+);
+
+
+--
+-- Name: tratamentos_atendimento_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.tratamentos_atendimento_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: tratamentos_atendimento_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.tratamentos_atendimento_id_seq OWNED BY public.tratamentos_atendimento.id;
 
 
 --
@@ -1273,6 +1333,13 @@ ALTER TABLE ONLY public.solicitacoes_atendimento ALTER COLUMN id SET DEFAULT nex
 --
 
 ALTER TABLE ONLY public.tipos_reuniao ALTER COLUMN id SET DEFAULT nextval('public.tipos_reuniao_id_seq'::regclass);
+
+
+--
+-- Name: tratamentos_atendimento id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tratamentos_atendimento ALTER COLUMN id SET DEFAULT nextval('public.tratamentos_atendimento_id_seq'::regclass);
 
 
 --
@@ -1640,6 +1707,22 @@ ALTER TABLE ONLY public.tipos_reuniao
 
 ALTER TABLE ONLY public.tipos_reuniao
     ADD CONSTRAINT tipos_reuniao_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: tratamentos_atendimento tratamentos_atendimento_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tratamentos_atendimento
+    ADD CONSTRAINT tratamentos_atendimento_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: tratamentos_atendimento tratamentos_atendimento_solicitacao_id_versao_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tratamentos_atendimento
+    ADD CONSTRAINT tratamentos_atendimento_solicitacao_id_versao_unique UNIQUE (solicitacao_id, versao);
 
 
 --
@@ -2137,6 +2220,30 @@ ALTER TABLE ONLY public.sessoes_elevadas
 
 
 --
+-- Name: solicitacoes_atendimento solicitacoes_atendimento_responsavel_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.solicitacoes_atendimento
+    ADD CONSTRAINT solicitacoes_atendimento_responsavel_id_foreign FOREIGN KEY (responsavel_id) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: tratamentos_atendimento tratamentos_atendimento_autor_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tratamentos_atendimento
+    ADD CONSTRAINT tratamentos_atendimento_autor_id_foreign FOREIGN KEY (autor_id) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: tratamentos_atendimento tratamentos_atendimento_solicitacao_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tratamentos_atendimento
+    ADD CONSTRAINT tratamentos_atendimento_solicitacao_id_foreign FOREIGN KEY (solicitacao_id) REFERENCES public.solicitacoes_atendimento(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: usuarios usuarios_pessoa_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2148,13 +2255,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict whGEm59ekSThPMBLxHaHoCtCSbkCwQbLnqoKWLWafwUDjEYaaPB9Zeq5j4jALhT
+\unrestrict wAleZ70fcfk2yoZKwmHMa6DZjgxTnKI1zUC2R2fs1bxd9TQlTY4aqVhKkXAcZBB
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict JonBfbTaHYeGxPPwaIQs4PjqR86nc7QHghBVVC9R8n2xuM4hRgB3V8gL1KmiZYs
+\restrict MCBnTotfKp3YulimBKmZcemIpXmosckzWpkaANLg4MFcU7UFFxr6xo1mkTZFCC4
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -2200,6 +2307,8 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 22	2026_12_31_000019_recepcao	20
 23	2026_12_31_000020_ator_publico_auditoria	21
 24	2026_12_31_000021_reforcar_intencoes_outbox	22
+25	2026_12_31_000022_triagem	23
+26	2026_12_31_000023_evidencia_resposta	24
 \.
 
 
@@ -2207,11 +2316,11 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 24, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 26, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict JonBfbTaHYeGxPPwaIQs4PjqR86nc7QHghBVVC9R8n2xuM4hRgB3V8gL1KmiZYs
+\unrestrict MCBnTotfKp3YulimBKmZcemIpXmosckzWpkaANLg4MFcU7UFFxr6xo1mkTZFCC4

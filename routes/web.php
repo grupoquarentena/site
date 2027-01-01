@@ -16,6 +16,7 @@ use App\Http\Controllers\ManterPessoaController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\RecepcaoController;
 use App\Http\Controllers\RecuperarSenhaController;
+use App\Http\Controllers\TriagemController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PortalController::class, 'index'])->name('publico.inicio');
@@ -77,6 +78,16 @@ Route::middleware(['auth', 'usuario.ativo'])->group(function (): void {
     Route::post('/admin/contingencia/sair', [ElevarSessaoController::class, 'sair'])->name('admin.contingencia.sair');
     Route::post('/admin/contingencia/{elevacao}/revogar', [ElevarSessaoController::class, 'revogar'])->whereNumber('elevacao')->name('admin.contingencia.revogar');
 
+    Route::get('/admin/pedidos', [TriagemController::class, 'index'])->name('admin.pedidos.index');
+    Route::get('/admin/pedidos/{solicitacao}', [TriagemController::class, 'show'])->whereNumber('solicitacao')->name('admin.pedidos.show');
+    Route::post('/admin/pedidos/{solicitacao}/atribuir', [TriagemController::class, 'atribuir'])->whereNumber('solicitacao')->name('admin.pedidos.atribuir');
+    Route::post('/admin/pedidos/{solicitacao}/conferir', [TriagemController::class, 'conferir'])->whereNumber('solicitacao')->name('admin.pedidos.conferir');
+    Route::post('/admin/pedidos/{solicitacao}/liberar', [TriagemController::class, 'liberar'])->whereNumber('solicitacao')->name('admin.pedidos.liberar');
+    Route::post('/admin/pedidos/{solicitacao}/vincular', [TriagemController::class, 'vincular'])->whereNumber('solicitacao')->name('admin.pedidos.vincular');
+    Route::post('/admin/pedidos/{solicitacao}/decidir', [TriagemController::class, 'decidir'])->whereNumber('solicitacao')->name('admin.pedidos.decidir');
+    Route::post('/admin/pedidos/{solicitacao}/encaminhar', [TriagemController::class, 'encaminhar'])->whereNumber('solicitacao')->name('admin.pedidos.encaminhar');
+    Route::post('/admin/pedidos/{solicitacao}/executar', [TriagemController::class, 'executar'])->whereNumber('solicitacao')->name('admin.pedidos.executar');
+    Route::post('/admin/pedidos/{solicitacao}/responder', [TriagemController::class, 'responder'])->whereNumber('solicitacao')->name('admin.pedidos.responder');
     Route::get('/admin/atendimento/recepcao', [RecepcaoController::class, 'adminIndex'])->name('admin.recepcao.index');
     Route::put('/admin/atendimento/recepcao', [RecepcaoController::class, 'adminUpdate'])->name('admin.recepcao.update');
     Route::get('/admin/configuracao', [ConfiguracaoController::class, 'index'])->name('admin.configuracao.index');

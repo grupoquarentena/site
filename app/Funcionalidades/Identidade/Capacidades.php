@@ -34,6 +34,7 @@ class Capacidades
         'gestao_agenda' => ['CG', 'SG'],
         'gestao_escala' => ['CG', 'SG'],
         'gestao_recepcao' => ['CG', 'SG'],
+        'gestao_atendimento' => ['CG', 'SG'],
         'moderacao' => ['MOD'],
         'tesouraria' => ['TR'],
         'kit_ingresso' => ['CKI'],
