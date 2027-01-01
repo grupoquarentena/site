@@ -485,7 +485,7 @@ class RegistroDiagnostico
             }
             $umaskAnterior = umask(0077);
             try {
-                $fp = $existia ? @fopen($alvo, 'ab') : @fopen($alvo, 'xb');
+                $fp = $existia ? @fopen($alvo, 'r+') : @fopen($alvo, 'xb');
             } finally {
                 umask($umaskAnterior);
             }
@@ -506,6 +506,9 @@ class RegistroDiagnostico
                 }
                 if (($statFp['mode'] & 0077) !== 0) {
                     throw new DiagnosticoLegadoException('Registro de auditoria com permissões excessivas.', 'CAMINHO_INSEGURO');
+                }
+                if ($existia && fseek($fp, 0, SEEK_END) !== 0) {
+                    throw new DiagnosticoLegadoException('Falha ao posicionar registro de auditoria.', 'AUDITORIA_FALHA');
                 }
                 $linha = JsonCanonico::codificar(Redator::valor($evento))."\n";
                 $escrito = fwrite($fp, $linha);
@@ -539,9 +542,10 @@ class RegistroDiagnostico
                 throw new DiagnosticoLegadoException('Trava de custódia insegura.', 'CAMINHO_INSEGURO');
             }
         }
+        $existia = file_exists($caminho);
         $umaskAnterior = umask(0077);
         try {
-            $fp = @fopen($caminho, 'c+');
+            $fp = $existia ? @fopen($caminho, 'r+') : @fopen($caminho, 'xb');
         } finally {
             umask($umaskAnterior);
         }
