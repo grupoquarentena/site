@@ -2,6 +2,8 @@
 
 namespace App\Funcionalidades\Integracoes\Legado;
 
+use Carbon\CarbonImmutable;
+
 final class TransformacaoDeclarativa
 {
     public const VERSAO = '1.0.0';
@@ -36,6 +38,11 @@ final class TransformacaoDeclarativa
         'booleano_sn' => [
             'exemplo_entrada' => 'S',
             'exemplo_saida' => true,
+            'parametros' => [],
+        ],
+        'soma_simples' => [
+            'exemplo_entrada' => '2+3',
+            'exemplo_saida' => 5,
             'parametros' => [],
         ],
         'nulo_para_zero' => [
@@ -98,5 +105,44 @@ final class TransformacaoDeclarativa
             'exemplo_entrada' => self::REGRAS[$regraId]['exemplo_entrada'],
             'exemplo_saida' => self::REGRAS[$regraId]['exemplo_saida'],
         ];
+    }
+
+    /**
+     * Aplica somente regras do catálogo fechado a um exemplo sintético (sem avaliar expressão livre).
+     *
+     * @param  array{regra_id: string, versao: string, parametros: array<string, mixed>, exemplo_entrada: mixed, exemplo_saida: mixed}  $transformacao
+     */
+    public function aplicar(array $transformacao, mixed $entrada): mixed
+    {
+        $norm = $this->validar([
+            'regra_id' => $transformacao['regra_id'],
+            'versao' => $transformacao['versao'],
+            'parametros' => $transformacao['parametros'],
+        ]);
+
+        return match ($norm['regra_id']) {
+            'identidade' => is_string($entrada) ? $entrada : throw new DiagnosticoLegadoException('Entrada incompatível com identidade.', 'TRANSFORMACAO_INVALIDA'),
+            'texto_aparado' => is_string($entrada) ? mb_substr(trim($entrada), 0, is_int($norm['parametros']['tamanho_max'] ?? null) ? $norm['parametros']['tamanho_max'] : 10000) : throw new DiagnosticoLegadoException('Entrada incompatível com texto_aparado.', 'TRANSFORMACAO_INVALIDA'),
+            'data_civil_bahia' => $this->dataCivilBahia($entrada),
+            'decimal_ponto_virgula' => is_string($entrada) && preg_match('/^-?\d+,\d+$/', $entrada) === 1 ? str_replace(',', '.', $entrada) : throw new DiagnosticoLegadoException('Entrada incompatível com decimal_ponto_virgula.', 'TRANSFORMACAO_INVALIDA'),
+            'inteiro_sinal' => is_string($entrada) && preg_match('/^-?\d+$/', $entrada) === 1 ? (int) $entrada : throw new DiagnosticoLegadoException('Entrada incompatível com inteiro_sinal.', 'TRANSFORMACAO_INVALIDA'),
+            'booleano_sn' => $entrada === 'S' ? true : ($entrada === 'N' ? false : throw new DiagnosticoLegadoException('Entrada incompatível com booleano_sn.', 'TRANSFORMACAO_INVALIDA')),
+            'soma_simples' => is_string($entrada) && preg_match('/^(-?\d+)\+(\d+)$/', $entrada, $m) === 1 ? ((int) $m[1] + (int) $m[2]) : throw new DiagnosticoLegadoException('Entrada incompatível com soma_simples.', 'TRANSFORMACAO_INVALIDA'),
+            'nulo_para_zero' => $entrada === null ? 0 : $entrada,
+            default => throw new DiagnosticoLegadoException('Regra desconhecida.', 'TRANSFORMACAO_INVALIDA'),
+        };
+    }
+
+    private function dataCivilBahia(mixed $entrada): string
+    {
+        if (! is_string($entrada) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $entrada) !== 1) {
+            throw new DiagnosticoLegadoException('Entrada incompatível com data_civil_bahia.', 'TRANSFORMACAO_INVALIDA');
+        }
+        $d = CarbonImmutable::createFromFormat('!Y-m-d', $entrada, 'America/Bahia');
+        if (! $d instanceof CarbonImmutable || $d->format('Y-m-d') !== $entrada) {
+            throw new DiagnosticoLegadoException('Data civil inválida.', 'TRANSFORMACAO_INVALIDA');
+        }
+
+        return $d->setTimezone('UTC')->format('Y-m-d\TH:i:s\Z');
     }
 }

@@ -199,7 +199,7 @@ class MapaLegado
                 if (! is_array($entrada) || array_is_list($entrada)) {
                     throw new DiagnosticoLegadoException('Item de mapa inválido.', 'MAPA_INVALIDO');
                 }
-                $chavesPermitidas = ['item_origem_ids', 'tipo', 'nulidade', 'unidade', 'fuso', 'destinos_logicos', 'destino_status', 'transformacao', 'referencia_normativa', 'tratamento', 'justificativa', 'aceite_ref', 'caso_sintetico_ref', 'categoria_semantica'];
+                $chavesPermitidas = ['item_origem_ids', 'tipo', 'nulidade', 'unidade', 'fuso', 'destinos_logicos', 'destino_status', 'transformacao', 'referencia_normativa', 'tratamento', 'justificativa', 'aceite_ref', 'caso_sintetico_ref', 'categoria_semantica', 'regra_calculo', 'caso_comparacao'];
                 foreach (array_keys($entrada) as $chave) {
                     if (! is_string($chave) || ! in_array($chave, $chavesPermitidas, true)) {
                         throw new DiagnosticoLegadoException('Item de mapa contém campo não permitido.', 'MAPA_INVALIDO');
@@ -270,27 +270,34 @@ class MapaLegado
                 if (! is_string($tratamento) || ! in_array($tratamento, ['mapear', 'descarte_proposto', 'descarte_aceito', 'pendente'], true)) {
                     throw new DiagnosticoLegadoException('Tratamento de item de mapa inválido.', 'MAPA_INVALIDO');
                 }
-                $justificativa = is_string($entrada['justificativa'] ?? null) ? Redator::texto($entrada['justificativa']) : null;
+                $justificativa = is_string($entrada['justificativa'] ?? null) && trim($entrada['justificativa']) !== '' ? Redator::texto($entrada['justificativa']) : null;
                 $aceiteRef = is_string($entrada['aceite_ref'] ?? null) && trim($entrada['aceite_ref']) !== '' ? Redator::texto($entrada['aceite_ref']) : null;
                 $casoRef = is_string($entrada['caso_sintetico_ref'] ?? null) && trim($entrada['caso_sintetico_ref']) !== '' ? Redator::texto($entrada['caso_sintetico_ref']) : null;
                 $referencia = is_string($entrada['referencia_normativa'] ?? null) && trim($entrada['referencia_normativa']) !== '' ? Redator::texto($entrada['referencia_normativa']) : null;
                 $categoria = $entrada['categoria_semantica'] ?? null;
-                if ($categoria !== null) {
-                    $categorias = ['pessoa', 'usuario_zoom', 'identidade_zoom', 'nome_historico', 'vinculo_confirmado', 'valor_declarativo', 'lancamento_real', 'contato_z', 'outro'];
-                    if (! is_string($categoria) || ! in_array($categoria, $categorias, true)) {
-                        throw new DiagnosticoLegadoException('Categoria semântica inválida.', 'CATEGORIA_INVALIDA');
-                    }
-                    if ($categoria === 'contato_z' && $classe !== 'kit') {
-                        throw new DiagnosticoLegadoException('Contato Z é exclusivo da classe Kit.', 'CONTATO_Z_FORA_KIT');
-                    }
+                $categorias = ['pessoa', 'usuario_zoom', 'identidade_zoom', 'nome_historico', 'vinculo_confirmado', 'valor_declarativo', 'lancamento_real', 'contato_z', 'outro'];
+                if (! is_string($categoria) || ! in_array($categoria, $categorias, true)) {
+                    throw new DiagnosticoLegadoException('Categoria semântica obrigatória ou inválida.', 'CATEGORIA_INVALIDA');
+                }
+                if ($categoria === 'contato_z' && $classe !== 'kit') {
+                    throw new DiagnosticoLegadoException('Contato Z é exclusivo da classe Kit.', 'CONTATO_Z_FORA_KIT');
+                }
+                if ($destinoStatus === 'homologado') {
+                    throw new DiagnosticoLegadoException('Destino não pode ser homologado no diagnóstico preparatório; use proposto.', 'DESTINO_NAO_HOMOLOGAVEL');
                 }
                 $transformacaoNorm = null;
                 if (($entrada['transformacao'] ?? null) !== null) {
                     $transformacaoNorm = $this->transformacao->validar($entrada['transformacao']);
                 }
                 $tiposInventario = [];
+                $expOrigem = [];
+                $critOrigem = [];
                 foreach ($idsOrigemNorm as $idOrigem) {
                     $tiposInventario[] = (string) ($inventarioPorId[$idOrigem]['tipo'] ?? '');
+                    if (($inventarioPorId[$idOrigem]['tipo'] ?? '') === 'formula') {
+                        $expOrigem[] = $inventarioPorId[$idOrigem]['expressao_redigida'] ?? null;
+                        $critOrigem[] = $inventarioPorId[$idOrigem]['criterio_comparacao'] ?? null;
+                    }
                 }
                 $ehFormula = in_array('formula', $tiposInventario, true);
                 $pendenciaEntrada = [];
@@ -301,9 +308,9 @@ class MapaLegado
                     if ($referencia === null) {
                         $pendenciaEntrada[] = 'REFERENCIA_NORMATIVA_AUSENTE';
                     }
-                }
-                if ($destinoStatus === 'homologado' && $aceiteRef === null) {
-                    $pendenciaEntrada[] = 'DESTINO_HOMOLOGADO_SEM_ACEITE';
+                    if ($justificativa === null) {
+                        $pendenciaEntrada[] = 'JUSTIFICATIVA_AUSENTE';
+                    }
                 }
                 if ($tratamento === 'descarte_proposto') {
                     $pendenciaEntrada[] = 'DESCARTE_PROPOSTO_SEM_ACEITE';
@@ -311,19 +318,56 @@ class MapaLegado
                         $pendenciaEntrada[] = 'JUSTIFICATIVA_AUSENTE';
                     }
                 }
+                $aceiteValidado = false;
                 if ($tratamento === 'descarte_aceito') {
-                    if ($aceiteRef === null) {
-                        $pendenciaEntrada[] = 'DESCARTE_SEM_ACEITE';
-                    }
                     if ($justificativa === null) {
                         $pendenciaEntrada[] = 'JUSTIFICATIVA_AUSENTE';
+                    }
+                    if ($aceiteRef === null) {
+                        $pendenciaEntrada[] = 'DESCARTE_SEM_ACEITE';
+                    } else {
+                        try {
+                            $authAceite = $this->policy->autorizar($operador, 'aceitar', $fonteId, $classe, $autorizacoes, $raizes, $agora);
+                            if ($authAceite['autorizacao_id'] === $aceiteRef && $authAceite['aprovador_ref'] !== $operador && ! in_array($authAceite, $revalidacao, true)) {
+                                $aceiteValidado = true;
+                                $revalidacao[] = ['fonte_id' => $fonteId, 'classe_acesso' => $classe, 'acao' => 'aceitar', 'autorizacao_id' => $authAceite['autorizacao_id'], 'prova_hash' => $authAceite['prova_hash']];
+                                $autorizacaoRefs[] = $authAceite['autorizacao_id'];
+                            }
+                        } catch (AutorizacaoLegadoException) {
+                            $aceiteValidado = false;
+                        }
+                        if (! $aceiteValidado) {
+                            $pendenciaEntrada[] = 'ACEITE_NAO_VERIFICADO';
+                        }
                     }
                 }
                 if ($tratamento === 'pendente') {
                     $pendenciaEntrada[] = 'ITEM_PENDENTE';
                 }
-                if ($ehFormula && ($transformacaoNorm === null || $casoRef === null)) {
-                    $pendenciaEntrada[] = 'FORMULA_SEM_REGRA_OU_CASO';
+                $regraCalculo = is_string($entrada['regra_calculo'] ?? null) && trim($entrada['regra_calculo']) !== '' ? Redator::texto($entrada['regra_calculo']) : null;
+                $casoComparacao = null;
+                if ($ehFormula) {
+                    if ($transformacaoNorm === null || $casoRef === null) {
+                        $pendenciaEntrada[] = 'FORMULA_SEM_REGRA_OU_CASO';
+                    }
+                    if ($regraCalculo === null || $expOrigem === [] || in_array(null, $expOrigem, true) || in_array(null, $critOrigem, true)) {
+                        $pendenciaEntrada[] = 'FORMULA_SEM_EXPRESSAO_ORIGEM';
+                    }
+                    $caso = $entrada['caso_comparacao'] ?? null;
+                    if (! is_array($caso) || ! array_key_exists('entrada', $caso) || ! array_key_exists('saida_esperada', $caso)) {
+                        $pendenciaEntrada[] = 'FORMULA_SEM_CASO_COMPARACAO';
+                    } elseif ($transformacaoNorm !== null) {
+                        try {
+                            $calculado = $this->transformacao->aplicar($transformacaoNorm, $caso['entrada']);
+                            if ($calculado !== $caso['saida_esperada']) {
+                                $pendenciaEntrada[] = 'FORMULA_CASO_DIVERGENTE';
+                            } else {
+                                $casoComparacao = ['entrada' => $caso['entrada'], 'saida_esperada' => $caso['saida_esperada'], 'verificado' => true];
+                            }
+                        } catch (DiagnosticoLegadoException) {
+                            $pendenciaEntrada[] = 'FORMULA_CASO_INCOMPATIVEL';
+                        }
+                    }
                 }
                 if ($nulidade === 'nulo_como_zero' && ($transformacaoNorm === null || $transformacaoNorm['regra_id'] !== 'nulo_para_zero')) {
                     $pendenciaEntrada[] = 'NULIDADE_SEM_REGRA';
@@ -351,6 +395,11 @@ class MapaLegado
                     'aceite_ref' => $aceiteRef,
                     'caso_sintetico_ref' => $casoRef,
                     'categoria_semantica' => $categoria,
+                    'regra_calculo' => $regraCalculo,
+                    'expressao_origem' => $expOrigem === [] ? null : $expOrigem[0],
+                    'criterio_origem' => $critOrigem === [] ? null : $critOrigem[0],
+                    'caso_comparacao' => $casoComparacao,
+                    'aceite_verificado' => $aceiteValidado,
                     'pendencias' => array_values(array_unique($pendenciaEntrada)),
                 ];
                 $itensFonte[] = $itemNorm;
@@ -360,15 +409,21 @@ class MapaLegado
         }
 
         foreach ($inventarioPorId as $itemId => $itemInventario) {
-            $tipoInventario = (string) $itemInventario['tipo'];
-            if (in_array($tipoInventario, ['fonte', 'arquivo', 'aba'], true)) {
-                continue;
-            }
             if (! isset($cobertos[$itemId])) {
                 $pendenciasMapa[] = [
                     'codigo' => 'ITEM_NAO_MAPEADO',
                     'fonte_id' => (string) $itemInventario['fonte_id'],
                     'item_origem_ids' => [$itemId],
+                ];
+            }
+        }
+        foreach ((array) ($aberto['artefatos']['pendencias'] ?? []) as $pendenciaPacote) {
+            if (($pendenciaPacote['estado'] ?? 'aberta') === 'aberta') {
+                $pendenciasMapa[] = [
+                    'codigo' => 'PENDENCIA_PACOTE',
+                    'pendencia_id' => (string) ($pendenciaPacote['pendencia_id'] ?? ''),
+                    'fonte_id' => (string) ($pendenciaPacote['escopo_bloqueado'] ?? ''),
+                    'item_origem_ids' => array_values(array_map('strval', (array) ($pendenciaPacote['item_refs'] ?? []))),
                 ];
             }
         }

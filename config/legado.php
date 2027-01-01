@@ -23,5 +23,5 @@ return [
     ],
     'formatos' => ['csv', 'json', 'txt'],
     'classes' => ['servico', 'kit', 'tesouraria', 'zoom', 'metadados'],
-    'acoes' => ['catalogar', 'mapear'],
+    'acoes' => ['catalogar', 'mapear', 'aceitar'],
 ];

@@ -38,7 +38,7 @@ class MapearLegadoCasosLimiteTest extends TestCase
         $itens = [];
         foreach (file($this->legado->saida.'/geracoes/0001/inventario.jsonl', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $linha) {
             $item = json_decode($linha, true);
-            if (! is_array($item) || in_array($item['tipo'] ?? '', ['fonte', 'arquivo', 'aba'], true)) {
+            if (! is_array($item)) {
                 continue;
             }
             $tipo = (string) $item['tipo'];
@@ -59,8 +59,10 @@ class MapearLegadoCasosLimiteTest extends TestCase
                 'categoria_semantica' => 'outro',
             ];
             if ($tipo === 'formula') {
-                $entrada['transformacao'] = ['regra_id' => 'identidade', 'versao' => '1.0.0', 'parametros' => []];
+                $entrada['transformacao'] = ['regra_id' => 'soma_simples', 'versao' => '1.0.0', 'parametros' => []];
                 $entrada['caso_sintetico_ref'] = 'CASO-1';
+                $entrada['regra_calculo'] = '=SOMA(A2:B2)';
+                $entrada['caso_comparacao'] = ['entrada' => '2+3', 'saida_esperada' => 5];
             }
             $itens[] = $entrada;
         }
@@ -208,16 +210,58 @@ class MapearLegadoCasosLimiteTest extends TestCase
         $this->artisan('legado:mapear', $this->comando($arquivo, ['--revisao-esperada' => '2']))->assertFailed();
     }
 
-    public function test_descarte_aceito_com_aceite_e_sem_pendencia_permanece_auditavel(): void
+    public function test_pendencia_do_pacote_e_mapear_sem_justificativa_bloqueiam_completude(): void
+    {
+        $this->legado->limpar();
+        $this->legado = new LegadoSintetico;
+        config(['legado.chave_verificacao' => $this->legado->chave, 'legado.producao_habilitada' => true, 'legado.emissores_autorizados' => ['MESA-SINTETICA']]);
+        $this->legado->fontes = [LegadoSintetico::fontePadrao()];
+        $this->legado->fontes[0]['atividade']['estado'] = 'desconhecida';
+        $this->legado->adicionarArquivo('planilha-servidores.csv', "Nome,Valor\nLia,10\n");
+        $this->legado->gravarMetadados();
+        $this->legado->assinarAutorizacoes([LegadoSintetico::autorizacao('planilha-servidores')]);
+        $this->artisan('legado:catalogar', $this->legado->comando())->assertSuccessful();
+        $this->autorizarMapa();
+        $mapa = $this->mapaPadrao();
+        foreach ($mapa['fontes'][0]['itens'] as $i => $item) {
+            if (($item['item_origem_ids'][0] ?? '') === 'planilha-servidores:coluna:0:0') {
+                $mapa['fontes'][0]['itens'][$i]['justificativa'] = '';
+            }
+        }
+        $arquivo = $this->arquivoMapa($mapa);
+        $this->artisan('legado:mapear', $this->comando($arquivo))->assertSuccessful();
+        $aberto = app(RegistroDiagnostico::class)->abrir($this->legado->saida, $this->legado->ancora, 'pacote-sintetico');
+        $doc = json_decode($aberto['artefatos_conteudo']['mapa'], true);
+        $codigos = array_column($doc['pendencias_mapa'], 'codigo');
+        $this->assertFalse($doc['mapa_completo']);
+        $this->assertContains('PENDENCIA_PACOTE', $codigos);
+        $this->assertContains('JUSTIFICATIVA_AUSENTE', $codigos);
+    }
+
+    public function test_revisao_esperada_igual_em_duas_gravacoes_so_uma_confirma(): void
     {
         $this->autorizarMapa();
+        $arquivo = $this->arquivoMapa($this->mapaPadrao());
+        $this->artisan('legado:mapear', $this->comando($arquivo))->assertSuccessful();
+        $mapa2 = $this->mapaPadrao();
+        $mapa2['versao'] = 2;
+        $arquivo2 = $this->arquivoMapa($mapa2);
+        $this->artisan('legado:mapear', $this->comando($arquivo2))->assertFailed();
+        $aberto = app(RegistroDiagnostico::class)->abrir($this->legado->saida, $this->legado->ancora, 'pacote-sintetico');
+        $this->assertSame(2, $aberto['revisao']);
+        $this->assertDirectoryDoesNotExist($this->legado->saida.'/geracoes/0003');
+    }
+
+    public function test_descarte_aceito_com_aceite_e_sem_pendencia_permanece_auditavel(): void
+    {
+        $this->autorizarMapa([LegadoSintetico::autorizacao('planilha-servidores', 'servico', $this->legado->operador, 'aceitar', '2027-01-01T00:00:00Z', '2027-01-02T00:00:00Z', null, 'AUT-ACEITE', 'APROVADOR-SINTETICO')]);
         $mapa = $this->mapaPadrao();
         foreach ($mapa['fontes'][0]['itens'] as $i => $item) {
             if (($item['item_origem_ids'][0] ?? '') === 'planilha-servidores:relacao:0') {
                 $mapa['fontes'][0]['itens'][$i]['tratamento'] = 'descarte_aceito';
                 $mapa['fontes'][0]['itens'][$i]['destinos_logicos'] = [];
                 $mapa['fontes'][0]['itens'][$i]['destino_status'] = 'sem_destino';
-                $mapa['fontes'][0]['itens'][$i]['aceite_ref'] = 'ACEITE-HUMANO-1';
+                $mapa['fontes'][0]['itens'][$i]['aceite_ref'] = 'AUT-ACEITE';
             }
         }
         $arquivo = $this->arquivoMapa($mapa);
@@ -227,6 +271,6 @@ class MapearLegadoCasosLimiteTest extends TestCase
         $doc = json_decode($aberto['artefatos_conteudo']['mapa'], true);
         $rel = collect($doc['itens'])->firstWhere('item_origem_ids.0', 'planilha-servidores:relacao:0');
         $this->assertSame('descarte_aceito', $rel['tratamento']);
-        $this->assertSame('ACEITE-HUMANO-1', $rel['aceite_ref']);
+        $this->assertSame('AUT-ACEITE', $rel['aceite_ref']);
     }
 }

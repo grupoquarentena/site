@@ -85,6 +85,14 @@ RF-MIGRACAO-006/012 em AC-01–05 e RF-AUTOMACOES-001 em AC-01/02/05.
 
 ## Implementation Notes
 
+- **CLI:** `legado:mapear` (`--saida`, `--ancora`, `--pacote`, `--autorizacoes`, `--operador`, `--mapa`, `--revisao-esperada`, `--motivo`) delega ao domínio `MapaLegado`, exige gates abertos/sintéticos, autorização E3-A `mapear` para bootstrap `fontes.json|metadados` e para cada fonte/classe declarada antes de abrir o pacote, e revalida provas/autorizações/versão esperada/arquivo de mapa sob lock no commit. Ação `aceitar` é exigida para `descarte_aceito` com aprovador diferente do operador.
+- **Mapa/contrato:** mapa JSON declarativo com `mapa_id`, `versao` sequencial, fontes exatamente iguais às do inventário, cobertura de todos os itens (inclusive containers fonte/arquivo/aba), `tipo`, `nulidade` (`obrigatorio`/`opcional`/`nulo_como_zero`), unidade obrigatória em decimal, fuso `America/Bahia` em data (D1/D2), destinos lógicos propostos (homologado recusado no preparatório), `referencia_normativa`, `justificativa`, `categoria_semantica` obrigatória (contato Z só Kit), aceite verificado, fórmula com `regra_calculo`, expressão/critério de origem e `caso_comparacao` entrada/saída conferida pela regra declarativa.
+- **Transformações:** catálogo fechado `identidade`, `texto_aparado`, `data_civil_bahia`, `decimal_ponto_virgula`, `inteiro_sinal`, `booleano_sn`, `soma_simples`, `nulo_para_zero`; versão `1.0.0`; parâmetros tipados/limitados; exemplos sintéticos fixos; sem expressão/PHP/SQL/shell/arquivo/rede.
+- **Completude/pendências:** pendências do mapa (`ITEM_NAO_MAPEADO`, `DESTINO_NAO_DECLARADO`, `REFERENCIA_NORMATIVA_AUSENTE`, `JUSTIFICATIVA_AUSENTE`, `DESCARTE_PROPOSTO_SEM_ACEITE`, `ACEITE_NAO_VERIFICADO`, `ITEM_PENDENTE`, `FORMULA_SEM_REGRA_OU_CASO`, `FORMULA_SEM_EXPRESSAO_ORIGEM`, `FORMULA_SEM_CASO_COMPARACAO`, `FORMULA_CASO_DIVERGENTE`, `NULIDADE_SEM_REGRA`) e `PENDENCIA_PACOTE` de pendências abertas do inventário bloqueiam `mapa_completo`. Mapa permanece `estado: preparatorio`; sem carga, fusão ou homologação implícita.
+- **Persistência:** nova geração imutável no mesmo pacote via `RegistroDiagnostico::publicar` mantendo inventário/pendências/resumo verificados e acrescentando `mapa.json`; `mapa_versao` e `regras_versao` no manifesto; `versao_anterior_sha256` preserva histórico; `abrir` retorna conteúdos verificados; revisão obsoleta/concorrência/versão inválida recusadas sem sobrescrita.
+- **QA independente (3 modelos, branch inicial):** carbon CONCERNS, neon FAIL, hydrogen FAIL — lacunas de completude (pendências do pacote/atividade desconhecida), aceite/homologação sem prova, justificativa ausente em mapear, fórmula com exemplo genérico, categoria opcional e concorrência. Todas corrigidas com testes adicionais; mapa não homologa destinos (`homologado` recusado) e aceite exige prova externa `aceitar` com aprovador independente.
+
+
 ## Spec Change Log
 
 ## Review Triage Log
@@ -92,6 +100,6 @@ RF-MIGRACAO-006/012 em AC-01–05 e RF-AUTOMACOES-001 em AC-01/02/05.
 ## Verification
 
 **Commands:**
-- `./scripts/testar.sh` -- suíte Feature verde, incluindo matriz e acessos negados.
-- `./scripts/testar.sh --postgres` -- suíte verde no ambiente PostgreSQL, sem consultas operacionais pelo diagnóstico.
+- `./scripts/testar.sh` -- 280 testes PASS, incluindo `MapearLegadoTest` (4) e `MapearLegadoCasosLimiteTest` (8); Pint/PHPStan PASS.
+- `./scripts/testar.sh --postgres` -- 280 testes PASS nos dois esquemas.
 - `git diff --check` -- saída vazia e código zero.

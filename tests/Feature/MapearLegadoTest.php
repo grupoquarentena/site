@@ -40,7 +40,7 @@ class MapearLegadoTest extends TestCase
         $itens = [];
         foreach ($linhas as $linha) {
             $item = json_decode($linha, true);
-            if (! is_array($item) || in_array($item['tipo'] ?? '', ['fonte', 'arquivo', 'aba'], true)) {
+            if (! is_array($item)) {
                 continue;
             }
             $tipo = $item['tipo'] ?? '';
@@ -62,8 +62,10 @@ class MapearLegadoTest extends TestCase
                 'categoria_semantica' => 'outro',
             ];
             if ($tipo === 'formula') {
-                $entrada['transformacao'] = ['regra_id' => 'identidade', 'versao' => '1.0.0', 'parametros' => []];
+                $entrada['transformacao'] = ['regra_id' => 'soma_simples', 'versao' => '1.0.0', 'parametros' => []];
                 $entrada['caso_sintetico_ref'] = 'CASO-FORMULA-1';
+                $entrada['regra_calculo'] = '=SOMA(A2:B2)';
+                $entrada['caso_comparacao'] = ['entrada' => '2+3', 'saida_esperada' => 5];
             }
             $itens[] = $entrada;
         }
@@ -130,9 +132,11 @@ class MapearLegadoTest extends TestCase
         $formula = collect($mapa['itens'])->firstWhere('item_origem_ids.0', 'planilha-servidores:formula:0');
         $this->assertNotNull($formula);
         $this->assertSame('CASO-FORMULA-1', $formula['caso_sintetico_ref']);
-        $this->assertSame('abc', $formula['transformacao']['exemplo_entrada']);
-        $this->assertSame('abc', $formula['transformacao']['exemplo_saida']);
-        $this->assertSame($formula['transformacao']['regra_id'], 'identidade');
+        $this->assertSame('2+3', $formula['transformacao']['exemplo_entrada']);
+        $this->assertSame(5, $formula['transformacao']['exemplo_saida']);
+        $this->assertSame('soma_simples', $formula['transformacao']['regra_id']);
+        $this->assertSame('=SOMA(A2:B2)', $formula['regra_calculo']);
+        $this->assertTrue($formula['caso_comparacao']['verificado']);
     }
 
     public function test_mapa_com_relacionamento_omitido_fica_incompleto_com_pendencia(): void

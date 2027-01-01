@@ -103,3 +103,5 @@ Histórico sintético do projeto. Registrar mudanças relevantes na versão corr
 - Preparada a base do BMAD e OpenCode para o planejamento da plataforma v2.
 
 > Datas e referências identificam marcos de desenvolvimento, não releases ou implantações do novo Laravel. Não reescrever entradas históricas; acrescentar notas concisas por alteração relevante.
+
+- **Story 3.2 — `legado:mapear` e mapa declarativo versionado (#84):** mapeia todos os itens inventariados a destino lógico proposto/descarte aceito/pendência bloqueante, com versão de mapa, revisão esperada sob lock, catálogo fechado de transformações declarativas e casos sintéticos verificados, aceite humano externo para descarte, bloqueio por pendências do pacote e persistência em nova geração do pacote; sem banco, rede, execução de conteúdo, migrations ou admin.
