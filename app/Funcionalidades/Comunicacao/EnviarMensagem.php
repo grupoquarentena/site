@@ -7,6 +7,7 @@ use App\Funcionalidades\Identidade\RegistrarAuditoria;
 use App\Funcionalidades\Integracoes\Evolution;
 use App\Funcionalidades\Integracoes\ValidarIntegracao;
 use App\Jobs\EnviarMensagem as EnviarMensagemJob;
+use App\Models\Configuracao;
 use App\Models\EventoOutbox;
 use App\Models\GrupoMensagem;
 use App\Models\Integracao;
@@ -36,7 +37,50 @@ class EnviarMensagem
 
     public function habilitada(): bool
     {
-        return (bool) config('comunicacao.mensagens.habilitada', false);
+        $registro = Configuracao::query()
+            ->where('chave', 'comunicacao.mensagens.habilitada')
+            ->orderByDesc('versao')
+            ->first();
+        if (! $registro instanceof Configuracao) {
+            return false;
+        }
+        $valor = $registro->getAttribute('valor_publicavel');
+
+        return is_array($valor) && ($valor['habilitada'] ?? false) === true;
+    }
+
+    public function definirHabilitada(bool $habilitada, Usuario $ator): Configuracao
+    {
+        return DB::transaction(function () use ($habilitada, $ator): Configuracao {
+            $ator = $this->exigirAutoridade($ator);
+            $ultimo = Configuracao::query()
+                ->where('chave', 'comunicacao.mensagens.habilitada')
+                ->orderByDesc('versao')
+                ->lockForUpdate()
+                ->first();
+            $versao = ($ultimo instanceof Configuracao ? (int) $ultimo->versao : 0) + 1;
+            $registro = new Configuracao;
+            $registro->chave = 'comunicacao.mensagens.habilitada';
+            $registro->versao = $versao;
+            $registro->setAttribute('valor_publicavel', ['habilitada' => $habilitada]);
+            $registro->autor_id = $ator->getKey();
+            $registro->criado_em = CarbonImmutable::now()->utc();
+            $registro->save();
+            $this->auditoria->registrar([
+                'usuario_id' => $ator->getKey(),
+                'ator_tipo' => 'usuario',
+                'correlacao_id' => (string) Str::uuid(),
+                'origem' => 'web',
+                'modulo' => 'comunicacao',
+                'acao' => 'mensagem.flag_alterada',
+                'entidade' => 'configuracoes',
+                'entidade_id' => (string) $registro->getKey(),
+                'antes' => ['habilitada' => $ultimo instanceof Configuracao ? (bool) (($ultimo->getAttribute('valor_publicavel') ?? [])['habilitada'] ?? false) : false, 'versao' => $ultimo instanceof Configuracao ? (int) $ultimo->versao : 0],
+                'depois' => ['habilitada' => $habilitada, 'versao' => $versao],
+            ]);
+
+            return $registro->refresh();
+        });
     }
 
     public function integrationPronta(): bool
@@ -122,6 +166,9 @@ class EnviarMensagem
 
         $mensagem = DB::transaction(function () use ($grupoId, $ator, $chave, $modeloChave, $versao): MensagemSaida {
             $ator = $this->exigirAutoridade($ator);
+            if (DB::getDriverName() === 'pgsql') {
+                DB::select('select pg_advisory_xact_lock(hashtext(?)::bigint)', ['quarentena:mensagem:idem:'.$chave]);
+            }
             $existente = MensagemSaida::query()->where('chave_idempotencia', $chave)->lockForUpdate()->first();
             if ($existente instanceof MensagemSaida) {
                 if ($existente->grupo_id !== $grupoId) {
@@ -199,6 +246,26 @@ class EnviarMensagem
         return $processadas;
     }
 
+    public function enfileirarPendentes(int $limite = 50): int
+    {
+        $this->marcarProcessandoAntigos();
+        $agora = CarbonImmutable::now()->utc();
+        $ids = MensagemSaida::query()
+            ->where('status', 'pendente')
+            ->where(fn ($q) => $q->whereNull('agendada_em')->orWhere('agendada_em', '<=', $agora))
+            ->where(fn ($q) => $q->whereNull('proxima_tentativa_em')->orWhere('proxima_tentativa_em', '<=', $agora))
+            ->orderBy('id')
+            ->limit(max(1, $limite))
+            ->pluck('id');
+        $enfileiradas = 0;
+        foreach ($ids as $id) {
+            Queue::push(new EnviarMensagemJob((int) $id));
+            $enfileiradas++;
+        }
+
+        return $enfileiradas;
+    }
+
     public function processarMensagem(int $mensagemId, string $atorRef = 'worker'): ?MensagemSaida
     {
         $mensagem = DB::transaction(function () use ($mensagemId): ?MensagemSaida {
@@ -227,8 +294,8 @@ class EnviarMensagem
             return $this->suspender($mensagem, 'Envio desabilitado ou integração/credencial inválida no momento do disparo.', $atorRef);
         }
         $grupo = GrupoMensagem::query()->find($mensagem->grupo_id);
-        if (! $grupo instanceof GrupoMensagem || ! $grupo->ativo) {
-            return $this->suspender($mensagem, 'Destino inativo ou não autorizado no momento do disparo.', $atorRef);
+        if (! $grupo instanceof GrupoMensagem || ! $grupo->ativo || ! $this->grupoValido($grupo)) {
+            return $this->suspender($mensagem, 'Destino inativo, revogado ou fora da allowlist no momento do disparo.', $atorRef);
         }
         if (! $this->origemVigente($mensagem, $grupo)) {
             return $this->suspender($mensagem, 'Autoridade de origem ou rotina não vigente no momento do disparo.', $atorRef);
@@ -397,7 +464,7 @@ class EnviarMensagem
             $circuitoJanela = max(60, (int) config('comunicacao.mensagens.circuit_breaker_segundos', 300));
             $falhas = MensagemSaida::query()
                 ->where('id', '!=', $mensagem->getKey())
-                ->where('status', 'falha')
+                ->where(fn ($q) => $q->where('status', 'falha')->orWhere(fn ($q2) => $q2->where('status', 'pendente')->whereNotNull('erro_redigido')))
                 ->where('atualizado_em', '>=', $agora->subSeconds($circuitoJanela))
                 ->count();
             if ($falhas >= $circuitoFalhas) {
@@ -408,6 +475,14 @@ class EnviarMensagem
         });
     }
 
+    private function grupoValido(GrupoMensagem $grupo): bool
+    {
+        $identificador = (string) $grupo->getAttribute('identificador_cipher');
+
+        return preg_match('/^\d{5,30}(-\d+)?@g\.us$/', $identificador) === 1
+            && in_array((string) $grupo->finalidade, (array) config('comunicacao.mensagens.finalidades_grupo', []), true);
+    }
+
     private function origemVigente(MensagemSaida $mensagem, GrupoMensagem $grupo): bool
     {
         if ($mensagem->rotina_id !== null) {
@@ -415,25 +490,28 @@ class EnviarMensagem
             if (! $rotina instanceof RotinaProgramada || ! $rotina->ativo) {
                 return false;
             }
-            if ($mensagem->origem_versao !== null && (int) $rotina->versao !== (int) $mensagem->origem_versao) {
+            if ($mensagem->origem_versao === null || (int) $rotina->versao !== (int) $mensagem->origem_versao) {
                 return false;
             }
-            if ($rotina->modelo_chave !== null && $rotina->modelo_chave !== $mensagem->modelo_chave) {
+            if ($rotina->modelo_chave === null || $rotina->modelo_chave !== $mensagem->modelo_chave) {
                 return false;
             }
             $destinoRotina = $rotina->getAttribute('destino_ref_cipher');
-            if (is_string($destinoRotina) && $destinoRotina !== '' && ! hash_equals($destinoRotina, (string) $grupo->getAttribute('identificador_cipher'))) {
+            if (! is_string($destinoRotina) || $destinoRotina === '' || ! hash_equals($destinoRotina, (string) $grupo->getAttribute('identificador_cipher'))) {
                 return false;
             }
 
             return true;
         }
         if ($mensagem->origem === 'evento') {
-            if ($mensagem->evento_id === null || $mensagem->papel === null) {
+            if ($mensagem->evento_id === null || $mensagem->papel === null || $mensagem->origem_versao === null) {
                 return false;
             }
             $evento = EventoOutbox::query()->find($mensagem->evento_id);
-            if (! $evento instanceof EventoOutbox) {
+            if (! $evento instanceof EventoOutbox || (string) $evento->versao_contrato !== (string) $mensagem->origem_versao) {
+                return false;
+            }
+            if ((string) $evento->finalidade !== (string) $grupo->finalidade) {
                 return false;
             }
             $intencoes = $evento->getAttribute('intencoes');
@@ -441,7 +519,9 @@ class EnviarMensagem
                 return false;
             }
             foreach ($intencoes as $intencao) {
-                if (is_array($intencao) && ($intencao['papel'] ?? null) === $mensagem->papel) {
+                if (is_array($intencao)
+                    && ($intencao['papel'] ?? null) === $mensagem->papel
+                    && hash_equals((string) ($intencao['chave'] ?? ''), (string) $mensagem->chave_idempotencia)) {
                     return true;
                 }
             }

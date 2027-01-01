@@ -120,6 +120,8 @@ class MensagemSaidaTest extends TestCase
             'endpoint_confirmado' => 'https://integracoes.example.com/api',
         ]);
 
+        app(EnviarMensagem::class)->definirHabilitada(true, $this->gestor());
+
         return $integracao;
     }
 
@@ -140,7 +142,7 @@ class MensagemSaidaTest extends TestCase
         $gestor = $this->gestor();
         $this->integracaoPronta();
         $grupo = $this->grupo();
-        config(['comunicacao.mensagens.habilitada' => false]);
+        app(EnviarMensagem::class)->definirHabilitada(false, $gestor);
         $this->actingAs($gestor)->post('/admin/mensagens/teste', ['grupo_id' => $grupo->id])->assertStatus(503);
         $this->assertSame(0, MensagemSaida::query()->count());
     }
@@ -244,7 +246,7 @@ class MensagemSaidaTest extends TestCase
 
         $outro = $this->gestor();
         $m3 = $servico->enviarTesteInstitucional($grupo->id, $outro);
-        config(['comunicacao.mensagens.habilitada' => false]);
+        $servico->definirHabilitada(false, $outro);
         $servico->processarMensagem($m3->id, 'teste');
         $this->assertSame('suspenso', $m3->fresh()->status);
         Http::assertNothingSent();
@@ -352,6 +354,7 @@ class MensagemSaidaTest extends TestCase
         $rotina = RotinaProgramada::query()->create([
             'chave' => 'lembretes_teste', 'nome' => 'Lembretes', 'ativo' => true, 'dono_modulo' => 'comunicacao',
             'versao' => 2, 'modelo_chave' => 'teste_institucional_v1',
+            'destino_ref_cipher' => '120363000000000000@g.us',
         ]);
         $porRotina = MensagemSaida::query()->create([
             'grupo_id' => $grupo->id, 'modelo_chave' => 'teste_institucional_v1', 'modelo_versao' => 1,

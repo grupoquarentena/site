@@ -14,8 +14,8 @@ class EnviarMensagem extends Command
     public function handle(ServicoEnviarMensagem $servico): int
     {
         $limite = max(1, min(200, (int) $this->option('limite')));
-        $processadas = $servico->processarPendentes($limite);
-        $this->info('Mensagens processadas: '.$processadas);
+        $enfileiradas = $servico->enfileirarPendentes($limite);
+        $this->info('Mensagens enfileiradas: '.$enfileiradas);
 
         return self::SUCCESS;
     }

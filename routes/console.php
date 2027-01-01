@@ -6,3 +6,4 @@ use Illuminate\Support\Facades\Schedule;
 // Rotinas de domínio serão definidas nas Stories. Evitar tarefas fictícias.
 // Manutenção de mandatos: conclui vencidos (D2) e aplica confirmações pendentes de forma idempotente.
 Schedule::job(new ConciliarMandatos)->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('comunicacao:mensagens')->everyMinute()->withoutOverlapping();
