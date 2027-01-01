@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict WOBXb2tnb67C5hJqbcBeEf4lbCmvAc2N3QfgaEqXaeyno51nP6cwjdhK8YfuELN
+\restrict FRMyXHCWwtz87YXEYThdeGEYFfZbZATxNZfkPvDGRhk10PZ47p5YDu3z8G3uIJ9
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -263,6 +263,47 @@ CREATE SEQUENCE public.confirmacoes_servico_id_seq
 --
 
 ALTER SEQUENCE public.confirmacoes_servico_id_seq OWNED BY public.confirmacoes_servico.id;
+
+
+--
+-- Name: credenciais_integracao; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.credenciais_integracao (
+    id bigint NOT NULL,
+    integracao_id bigint NOT NULL,
+    provedor character varying(60) NOT NULL,
+    segredo_ref character varying(120) NOT NULL,
+    segredo_cifrado text,
+    rotacionado_em timestamp(0) with time zone NOT NULL,
+    versao bigint NOT NULL,
+    confirmada_em timestamp(0) with time zone,
+    criado_por bigint,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone,
+    endpoint_confirmado character varying(500),
+    CONSTRAINT credenciais_segredo_ref_check CHECK (((segredo_ref)::text <> ''::text)),
+    CONSTRAINT credenciais_versao_check CHECK ((versao >= 1))
+);
+
+
+--
+-- Name: credenciais_integracao_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.credenciais_integracao_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: credenciais_integracao_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.credenciais_integracao_id_seq OWNED BY public.credenciais_integracao.id;
 
 
 --
@@ -605,6 +646,53 @@ CREATE SEQUENCE public.inicializacoes_id_seq
 --
 
 ALTER SEQUENCE public.inicializacoes_id_seq OWNED BY public.inicializacoes.id;
+
+
+--
+-- Name: integracoes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.integracoes (
+    id bigint NOT NULL,
+    chave character varying(60) NOT NULL,
+    nome character varying(120) NOT NULL,
+    endpoint character varying(500),
+    versao_api character varying(30) DEFAULT 'v1'::character varying NOT NULL,
+    webhook_url character varying(500),
+    parametros jsonb,
+    ativo boolean DEFAULT false NOT NULL,
+    editavel_por character varying(120) DEFAULT 'CG,SG'::character varying NOT NULL,
+    escopo character varying(60) DEFAULT 'comunicacao'::character varying NOT NULL,
+    modificado_por bigint,
+    revisao bigint DEFAULT '1'::bigint NOT NULL,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone,
+    teste_seq bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT integracoes_chave_check CHECK (((chave)::text <> ''::text)),
+    CONSTRAINT integracoes_escopo_check CHECK (((escopo)::text = 'comunicacao'::text)),
+    CONSTRAINT integracoes_nome_check CHECK (((nome)::text <> ''::text)),
+    CONSTRAINT integracoes_revisao_check CHECK ((revisao >= 1)),
+    CONSTRAINT integracoes_teste_seq_check CHECK ((teste_seq >= 0))
+);
+
+
+--
+-- Name: integracoes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.integracoes_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: integracoes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.integracoes_id_seq OWNED BY public.integracoes.id;
 
 
 --
@@ -1250,6 +1338,13 @@ ALTER TABLE ONLY public.confirmacoes_servico ALTER COLUMN id SET DEFAULT nextval
 
 
 --
+-- Name: credenciais_integracao id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.credenciais_integracao ALTER COLUMN id SET DEFAULT nextval('public.credenciais_integracao_id_seq'::regclass);
+
+
+--
 -- Name: custodias id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1303,6 +1398,13 @@ ALTER TABLE ONLY public.horarios_reuniao ALTER COLUMN id SET DEFAULT nextval('pu
 --
 
 ALTER TABLE ONLY public.inicializacoes ALTER COLUMN id SET DEFAULT nextval('public.inicializacoes_id_seq'::regclass);
+
+
+--
+-- Name: integracoes id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.integracoes ALTER COLUMN id SET DEFAULT nextval('public.integracoes_id_seq'::regclass);
 
 
 --
@@ -1452,6 +1554,22 @@ ALTER TABLE ONLY public.confirmacoes_servico
 
 
 --
+-- Name: credenciais_integracao credenciais_integracao_integracao_id_versao_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.credenciais_integracao
+    ADD CONSTRAINT credenciais_integracao_integracao_id_versao_unique UNIQUE (integracao_id, versao);
+
+
+--
+-- Name: credenciais_integracao credenciais_integracao_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.credenciais_integracao
+    ADD CONSTRAINT credenciais_integracao_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: custodias custodias_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1585,6 +1703,22 @@ ALTER TABLE ONLY public.inicializacoes
 
 ALTER TABLE ONLY public.inicializacoes
     ADD CONSTRAINT inicializacoes_singleton_unique UNIQUE (singleton);
+
+
+--
+-- Name: integracoes integracoes_chave_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.integracoes
+    ADD CONSTRAINT integracoes_chave_unique UNIQUE (chave);
+
+
+--
+-- Name: integracoes integracoes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.integracoes
+    ADD CONSTRAINT integracoes_pkey PRIMARY KEY (id);
 
 
 --
@@ -2048,6 +2182,22 @@ ALTER TABLE ONLY public.confirmacoes_servico
 
 
 --
+-- Name: credenciais_integracao credenciais_integracao_criado_por_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.credenciais_integracao
+    ADD CONSTRAINT credenciais_integracao_criado_por_foreign FOREIGN KEY (criado_por) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: credenciais_integracao credenciais_integracao_integracao_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.credenciais_integracao
+    ADD CONSTRAINT credenciais_integracao_integracao_id_foreign FOREIGN KEY (integracao_id) REFERENCES public.integracoes(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: custodias custodias_usuario_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2200,6 +2350,14 @@ ALTER TABLE ONLY public.inicializacoes
 
 
 --
+-- Name: integracoes integracoes_modificado_por_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.integracoes
+    ADD CONSTRAINT integracoes_modificado_por_foreign FOREIGN KEY (modificado_por) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: ocorrencias_reuniao ocorrencias_reuniao_horario_reuniao_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2323,13 +2481,13 @@ ALTER TABLE ONLY public.usuarios
 -- PostgreSQL database dump complete
 --
 
-\unrestrict WOBXb2tnb67C5hJqbcBeEf4lbCmvAc2N3QfgaEqXaeyno51nP6cwjdhK8YfuELN
+\unrestrict FRMyXHCWwtz87YXEYThdeGEYFfZbZATxNZfkPvDGRhk10PZ47p5YDu3z8G3uIJ9
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict JdemN2y1Zdv9IcpPMlUjEed10TvhI14PeI4Lus6wVsLcIDqZZ1NZZ3dhVm2HSE6
+\restrict JCeRFAtmBrGYa6SIXAl0EdMv5dbKOYZ73euxNowzYStRoqhmJZlKtWgwBUbJAlU
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -2378,6 +2536,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 25	2026_12_31_000022_triagem	23
 26	2026_12_31_000023_evidencia_resposta	24
 27	2027_01_01_000024_implementar_d3_d7	25
+28	2027_01_02_000025_criar_integracoes	26
 \.
 
 
@@ -2385,11 +2544,11 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 27, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 28, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict JdemN2y1Zdv9IcpPMlUjEed10TvhI14PeI4Lus6wVsLcIDqZZ1NZZ3dhVm2HSE6
+\unrestrict JCeRFAtmBrGYa6SIXAl0EdMv5dbKOYZ73euxNowzYStRoqhmJZlKtWgwBUbJAlU

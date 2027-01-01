@@ -11,6 +11,7 @@ use App\Http\Controllers\ElevarSessaoController;
 use App\Http\Controllers\EncerrarMandatoController;
 use App\Http\Controllers\EscalaController;
 use App\Http\Controllers\GerirContaController;
+use App\Http\Controllers\IntegracaoController;
 use App\Http\Controllers\ManterEncargoController;
 use App\Http\Controllers\ManterPessoaController;
 use App\Http\Controllers\PortalController;
@@ -99,6 +100,9 @@ Route::middleware(['auth', 'usuario.ativo'])->group(function (): void {
     Route::post('/admin/pedidos/{solicitacao}/responder', [TriagemController::class, 'responder'])->whereNumber('solicitacao')->name('admin.pedidos.responder');
     Route::get('/admin/atendimento/recepcao', [RecepcaoController::class, 'adminIndex'])->name('admin.recepcao.index');
     Route::put('/admin/atendimento/recepcao', [RecepcaoController::class, 'adminUpdate'])->name('admin.recepcao.update');
+    Route::get('/admin/integracoes', [IntegracaoController::class, 'index'])->name('admin.integracoes.index');
+    Route::post('/admin/integracoes/{acao}', [IntegracaoController::class, 'executar'])->whereIn('acao', ['salvar', 'rotacionar', 'testar'])->name('admin.integracoes.executar');
+
     Route::get('/admin/configuracao', [ConfiguracaoController::class, 'index'])->name('admin.configuracao.index');
     Route::put('/admin/configuracao', [ConfiguracaoController::class, 'update'])->name('admin.configuracao.update');
     Route::post('/admin/configuracao/referencias', [ConfiguracaoController::class, 'storeReferencia'])->name('admin.configuracao.referencias.store');
