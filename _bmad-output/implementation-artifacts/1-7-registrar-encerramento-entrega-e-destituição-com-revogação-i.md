@@ -32,8 +32,8 @@ Matriz principal — RF-ACESSO-011 AC-01/02/05 · RF-AUDITORIA-007 AC-01/05 · R
 - CT-05 — Nas telas, menu por capacidade, erro associado ao campo, confirmação sensível, vazio/carregando/erro e sucesso só após commit. Ensaiar teclado, leitor, 360/375 px e zoom 200%. Provar sessão/cache database no PostgreSQL com dois clientes, um dormente, cache aquecido e scheduler parado. actingAs e array isolados são insuficientes.
 - CT-06 — Testar somente entradas existentes e contratos sintéticos. Agenda/dupla, integrações, registros oficiais, Kit e finanças exigem provas nos consumidores.
 - D2 — decidido em 30/12/2026 (Issue #36). America/Bahia, 00:00 inicial inclusiva e 00:00 do dia seguinte à data final inclusiva como limite exclusivo, convertidos a UTC. Seis meses e um ano civis com ajuste ao último dia do mês. Testar antes, no instante e após cada limite, mês curto e ano bissexto. Exemplo anual de 01/01/2026 até 31/12/2026 inclusive.
-- Gate: D4 — permanece aberto (aplica-se antes de implementar compatibilidade e substituição). Homologar acumulação, titularidade, intervalos, suplência e janela da dupla. Negar conflitos incertos sem impor unicidade universal.
-- Gate: D5 — permanece aberto (aplica-se antes de implementar confirmação institucional e destituição manual ou automática). Homologar autoridade confirmadora, prova mínima, guarda do fundamento e regra de habilitação aplicável. Sem prova, negar destituição. Conclusão temporal independe dela.
+- Decisão D4 (01/01/2027): não acumular dois encargos da Mesa; permitido Mesa+moderação e mais de um dia moderando; delegação via CG/SG; ver Spec Change Log. Ajuste de constraints/testes pendente.
+- Decisão D5 (01/01/2027): CG e SG vigentes lançam conclusão/entrega/destituição; conclusão por término do período é automática; referência mínima restrita e trilha mantidas; ver Spec Change Log.
 - Gate: continuidade administrativa — permanece aberto (aplica-se antes do uso real da perda de autoridade). Avisar e confirmar perda concreta. Homologar sucessão, autoridade, prova, recuperação independente primeiro da conta e depois do mandato, trilha e ensaio inclusive sem login elegível. Sem veto automático, SQL manual, prorrogação, root presumido ou novo bootstrap.
 - Gate: provas operacionais — permanece aberto (aplica-se antes da operação ou coleta real). Demonstrar custodiantes, rotação e recuperação de chaves separadas, expurgo em réplicas e backups cifrados e restore isolado com descartes reaplicados no escopo de recuperação do Epic 14.
 
@@ -81,7 +81,7 @@ Matriz principal — RF-ACESSO-011 AC-01/02/05 · RF-AUDITORIA-007 AC-01/05 · R
 
   Ensaiar dois clientes independentes, um sem requisições durante o encerramento, e eventual inativação/reativação posterior: capacidade encerrada não retorna por cookie/cache antigo, mas outro mandato ainda vigente permanece. Aplicar a distinção autenticação/capacidade de CT-01/05, não logout indiscriminado por fim de mandato.
 
-- **AC-03 — Destituição sem vigilância.** **Given** deliberação ou confirmação autorizada da hipótese institucional de duas faltas injustificadas ou recaída; **When** gestor registrar destituição manual; **Then** exigir referência/fundamento mínimo restrito e motivo suficiente, sem copiar detalhes íntimos; **And** ausência de confirmação/autorização nega, Zoom/ausência de eventos nunca prova condição pessoal. Grupo/público não recebe o fundamento íntimo. D5 já condiciona a implementação desta destituição manual: distinguir quem tem autoridade institucional para confirmar o fato/deliberação, quem registra como gestor e quem executa tecnicamente; não pressupor que CG/SG pode confirmar por ser operador, nem esperar a Story 1.8 resolver a decisão.
+- **AC-03 — Destituição sem vigilância.** **Given** deliberação ou confirmação autorizada da hipótese institucional de duas faltas injustificadas ou recaída; **When** gestor registrar destituição manual; **Then** exigir referência/fundamento mínimo restrito e motivo suficiente, sem copiar detalhes íntimos; **And** ausência de confirmação/autorização nega, Zoom/ausência de eventos nunca prova condição pessoal. Grupo/público não recebe o fundamento íntimo. D5 decidida em 01/01/2027: CG e SG vigentes lançam a destituição manual; a confirmação da hipótese institucional segue a mesma autoridade, com referência mínima restrita e trilha; não exigir segundo aprovador universal.
 
 - **AC-04 — Histórico e vaga imediatos.** **Given** transição confirmada; **When** consultar encargo/histórico; **Then** vaga é derivada imediatamente da ausência de outro titular ativo vigente e histórico mantém razão/autoria; **And** não criar linha VAGO, duplicar titular nem atribuir pessoa fictícia, sem depender de calendário ou comandos de outros Epics.
 
@@ -99,7 +99,9 @@ Matriz principal — RF-ACESSO-011 AC-01/02/05 · RF-AUDITORIA-007 AC-01/05 · R
 
 ## Spec Change Log
 
-- D5 permanece aberto: destituição manual indisponível por padrão (503) e, quando habilitada, exige fundamento/referência institucional restrita; autoridade confirmadora/prova mínima ficam registradas como pendência de definição institucional.
+- 01/01/2027 — Hotfix BMAD (Issue #90): D5 (01/01/2027): CG e SG lançam entrega/destituição; conclusão ao fim do termo é automática; referência mínima/trilha mantidas.
+
+- Decisão D5 (01/01/2027): CG/SG têm autoridade para lançar entrega/destituição, com fundamento/referência restrita; a conclusão por término é automática na Story 1.8. Habilitação operacional permanece condicionada a homologação/teste, mantendo o gate desligado por padrão até lá.
 - Conclusão temporal independe de D5; `efetivo_em` da conclusão é a fronteira prevista (D2) e `registrado_em` é o momento do registro.
 
 ## Review Triage Log
@@ -115,4 +117,4 @@ Matriz principal — RF-ACESSO-011 AC-01/02/05 · RF-AUDITORIA-007 AC-01/05 · R
 ## Retrospectiva (Story 1.7)
 
 - **Funcionou:** separação entre fim previsto, efetivo (`efetivo_em`) e registro (`registrado_em`); conclusão somente após o fim (D2) com efetivo na fronteira; entrega/destituição com revogação imediata via `status`/`Capacidades` sem logout nem afetar outros mandatos; D5 fechado por padrão e fundamento restrito; idempotência restrita a pedido idêntico; trava de transição no PATCH de designações.
-- **A melhorar:** definir D5 (autoridade confirmadora/prova mínima) antes de habilitar a flag; ensaio real de concorrência e de duas sessões independentes com cache/scheduler; simplificar a repetição idempotente com chave explícita de requisição.
+- **A melhorar:** D5 decidida em 01/01/2027 (CG/SG; ver Spec Change Log); manter a flag desligada até ajuste/homologação operacional e definir prova mínima; ensaio real de concorrência e de duas sessões independentes com cache/scheduler; simplificar a repetição idempotente com chave explícita de requisição.

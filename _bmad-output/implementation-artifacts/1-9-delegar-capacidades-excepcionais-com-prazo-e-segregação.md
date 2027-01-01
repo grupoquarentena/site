@@ -32,7 +32,7 @@ Matriz principal — RF-ACESSO-008 AC-01–06 · RF-ACESSO-011 AC-03–05 · RF-
 - CT-05 — Nas telas, menu por capacidade, erro associado ao campo, confirmação sensível, vazio/carregando/erro e sucesso só após commit. Ensaiar teclado, leitor, 360/375 px e zoom 200%. Provar sessão/cache database no PostgreSQL com dois clientes, um dormente, cache aquecido e scheduler parado. actingAs e array isolados são insuficientes.
 - CT-06 — Testar somente entradas existentes e contratos sintéticos. Agenda/dupla, integrações, registros oficiais, Kit e finanças exigem provas nos consumidores.
 - D2 — decidido em 30/12/2026 (Issue #36). America/Bahia, 00:00 inicial inclusiva e 00:00 do dia seguinte à data final inclusiva como limite exclusivo, convertidos a UTC. Seis meses e um ano civis com ajuste ao último dia do mês. Testar antes, no instante e após cada limite, mês curto e ano bissexto. Exemplo anual de 01/01/2026 até 31/12/2026 inclusive.
-- Gate: D6 — permanece aberto (aplica-se antes de implementar concessão excepcional). Homologar lista positiva, escopos, destinatários, concessor, revogador, autodelegação, inativação e término da origem. Manter concessões desabilitadas até decisão.
+- Decisão D6 (01/01/2027): CG/SG podem delegar e revogar acessos a usuários/servidores por períodos determinados; allowlist de gestão, escopo inicial leitura, sem Kit/tesouraria escrita/root, sem autodelegação/subdelegação; ver Spec Change Log. Configuração permanece desabilitada por padrão até homologação operacional.
 - Gate: provas operacionais — permanece aberto (aplica-se antes da operação ou coleta real). Demonstrar custodiantes, rotação e recuperação de chaves separadas, expurgo em réplicas e backups cifrados e restore isolado com descartes reaplicados no escopo de recuperação do Epic 14.
 
 **Never:** Não executar operação real, deploy ou coleta. Não criar login compartilhado, ator fictício ou privilégio implícito. Gestão ordinária não inclui Kit ou escrita financeira. Não copiar segredos ou PII desnecessária para trilha, logs, campos ocultos, cache comum ou analytics.
@@ -98,7 +98,9 @@ Matriz principal — RF-ACESSO-008 AC-01–06 · RF-ACESSO-011 AC-03–05 · RF-
 
 ## Spec Change Log
 
-- D6 permanece aberto: por padrão nada é delegável (flag false e allowlist vazia). A implementação adota regras conservadoras até a decisão: concedente deve deter a capacidade, concedente precisa continuar CG/SG vigente, sem subdelegação, sem autodelegação e com barreiras estáticas para tesouraria/kit/root.
+- 01/01/2027 — Hotfix BMAD (Issue #90): D6 (01/01/2027): CG/SG podem delegar e revogar acessos a usuários/servidores por períodos determinados; allowlist de gestão, escopo inicial leitura, barreiras Kit/tesouraria escrita/root, sem autodelegação/subdelegação; configuração desabilitada por padrão até homologação.
+
+- Decisão D6 (01/01/2027): por padrão nada é delegável (flag false e allowlist vazia) até configuração/homologação operacional. A implementação mantém concedente CG/SG vigente, sem subdelegação/autodelegação e barreiras estáticas para tesouraria/kit/root.
 - Escopo fechado atual: delegação vale apenas para leitura (`viewAny`/`view` das Policies correspondentes); escrita/gestão continua exigindo o encargo (CG/SG) e um escopo de escrita delegada exigirá homologação D6 específica.
 
 ## Review Triage Log

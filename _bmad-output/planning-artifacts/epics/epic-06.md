@@ -160,13 +160,13 @@
 
 **para** ver eventos confiáveis sem criar duplicatas ou interromper Kit.
 
-**Estado:** proposta para revisão. **Dependências diretas/capacidades:** 6.4/6.5; serviço opastorello/correios-rastreamento via REST privado. **RF principais:** `RF-KIT-009`, `RF-KIT-010`, `RF-KIT-015`, `RF-KIT-016`, `RF-AUTOMACOES-006`. **Fatia vertical:** resultado funcional indicado no título, persistência/controle/interface apropriados somente quando necessários; não criar arquitetura vazia ou segunda fonte de verdade.
+**Estado:** proposta para revisão. **Dependências diretas/capacidades:** 6.4/6.5; serviço próprio `cirinho/rastreio-correios` (stack `rastreio-correios`) via REST privado autenticado (`GET /v1/rastreio/{codigo}`, `POST /v1/rastreio`). **RF principais:** `RF-KIT-009`, `RF-KIT-010`, `RF-KIT-015`, `RF-KIT-016`, `RF-AUTOMACOES-006`. **Fatia vertical:** resultado funcional indicado no título, persistência/controle/interface apropriados somente quando necessários; não criar arquitetura vazia ou segunda fonte de verdade.
 
 **Limites:** Correios continua em serviço Python/FastAPI separado; Laravel usa REST, não inclui scraping PHP.
 
 **Acceptance Criteria:**
 
-**AC-01.** **Given** remessa não finalizada, token privado configurado e job agendado; **When** consultar REST autenticada de rastreio; **Then** validar resposta/timeout, normalizar eventos e gravar cada identidade de evento uma vez no PostgreSQL.
+**AC-01.** **Given** remessa não finalizada, Bearer token privado configurado e job agendado; **When** consultar `rastreio-correios` por REST autenticada (`GET /v1/rastreio/{codigo}` ou `POST /v1/rastreio` para 2–20 códigos); **Then** validar resposta/timeout/erros (`401`, `404`, `422`, `429`, `502`, `503`), normalizar eventos e gravar cada identidade de evento uma vez no PostgreSQL.
 
 **AC-02.** **Given** resposta repetida, execução paralela ou ordem externa invertida; **When** processar eventos equivalentes; **Then** deduplicar por chave estável da remessa/evento, preservar cronologia e impedir regressão indevida de estado.
 

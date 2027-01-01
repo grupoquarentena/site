@@ -32,7 +32,7 @@ Matriz principal — RF-ACESSO-006 AC-01–06 · RF-ACESSO-007 AC-03/04 · RF-AU
 - CT-05 — Testar interação segura, falhas e saídas redigidas com material sintético, incluindo prova válida, inválida e replay.
 - CT-06 — Testar somente entradas existentes e contratos sintéticos. Agenda/dupla, integrações, registros oficiais, Kit e finanças exigem provas nos consumidores.
 - D1 — decidido em 30/12/2026 (Issue #36). Identidade e evidência positiva de instalação inédita vêm de fonte institucional íntegra independente do solicitante e do banco restaurável. Restore preserva consumo mesmo com banco anterior. Fork limpo exige emissão própria, sem herdar prova ou contingência.
-- Gate: D7 — permanece aberto (aplica-se antes de implementar contingência). Definir elegíveis, custódia, cofre, MFA pessoal, enrolamento, prova e canal de recuperação, tentativas, TTL, atividade válida, inatividade, rotação, revogação e revisão. Manter contingência indisponível sem homologação e ensaios.
+- Decisão D7 (01/01/2027): CG/SG responsáveis pela Mesa; recuperação por e-mail; TTL/limites/revogação/rotação/recuperação/expiração devem ser configurados e testados; CLI/elevação permanecem desabilitadas por padrão até homologação operacional; ver Spec Change Log.
 - Gate: provas operacionais — permanece aberto (aplica-se antes da operação ou coleta real). Demonstrar custodiantes, rotação e recuperação de chaves separadas, expurgo em réplicas e backups cifrados e restore isolado com descartes reaplicados no escopo de recuperação do Epic 14.
 
 **Never:** Não executar operação real, deploy ou coleta. Não criar login compartilhado, ator fictício ou privilégio implícito. Gestão ordinária não inclui Kit ou escrita financeira. Não copiar segredos ou PII desnecessária para trilha, logs, campos ocultos, cache comum ou analytics.
@@ -100,7 +100,9 @@ Matriz principal — RF-ACESSO-006 AC-01–06 · RF-ACESSO-007 AC-03/04 · RF-AU
 
 ## Spec Change Log
 
-- D7 permanece aberto: com a flag/política/prova ausentes, a custódia fica **desabilitada** e `prontidao` indica a pendência. O caminho positivo foi provado com material sintético e política simulada em configuração; nenhum segredo real é gerado ou armazenado.
+- 01/01/2027 — Hotfix BMAD (Issue #90): D7 (01/01/2027): CG/SG responsáveis pela Mesa; recuperação por e-mail; TTL/limites/revogação/rotação/recuperação/expiração devem ser configurados e testados antes da habilitação operacional (pendente); CLI/elevação permanecem desabilitadas por padrão até homologação.
+
+- Decisão D7 (01/01/2027): com flag/política/prova/homologação ausentes, a custódia fica **desabilitada** e `prontidao` indica a pendência. O caminho positivo foi provado com material sintético e política simulada em configuração; nenhum segredo real é gerado ou armazenado; configuração e testes operacionais de TTL/limites/rotação/recuperação/expiração ficam pendentes.
 - A CLI atende à exigência de procedimento controlado (sem nova rota/view) e não concede poder root — elevação fica para a Story 1.12.
 
 ## Review Triage Log

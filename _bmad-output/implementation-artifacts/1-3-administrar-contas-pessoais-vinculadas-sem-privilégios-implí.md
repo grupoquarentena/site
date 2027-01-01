@@ -14,7 +14,7 @@ context: []
 
 **Problem:** O fluxo precisa permitir a quem atua como CG ou SG vigente criar, ativar e desativar o acesso de uma pessoa já conferida para que cada operador use identidade própria sem duplicar contas ou herdar poderes.
 
-**Approach:** Tela de listagem/busca e criação/ativação/desativação de `usuarios` para pessoa existente ativa; reutilizar guard/hash/constraints e mecanismo persistente entregue em 1.2. Senha inicial por formulário protegido com política da fundação, sujeita ao fechamento de D3, sem e-mail obrigatório de entrega nem geração em ingresso/Zoom. Não inclui reset (1.4), mandatos, root, papéis comerciais ou contas técnicas. `usuario:criar` permanece fechado após bootstrap; nenhum CLI equivalente é autorizado por esta Story. Instrumentação de login/logout foi entregue em 1.1; esta Story a amplia/regrede no contexto das contas, sem janela anterior sem auditoria.
+**Approach:** Tela de listagem/busca e criação/ativação/desativação de `usuarios` para pessoa existente ativa; reutilizar guard/hash/constraints e mecanismo persistente entregue em 1.2. Senha inicial aleatória gerada pelo sistema conforme D3 e enviada por e-mail pessoal via SMTP Gmail, com e-mail obrigatório; a implementação existente anterior a D3 deve ser ajustada (ver Spec Change Log); sem geração em ingresso/Zoom. Não inclui reset (1.4), mandatos, root, papéis comerciais ou contas técnicas. `usuario:criar` permanece fechado após bootstrap; nenhum CLI equivalente é autorizado por esta Story. Instrumentação de login/logout foi entregue em 1.1; esta Story a amplia/regrede no contexto das contas, sem janela anterior sem auditoria.
 
 ## Boundaries & Constraints
 
@@ -31,7 +31,7 @@ Matriz principal — RF-ACESSO-001 AC-01/05/06 · RF-ACESSO-002 AC-05 · RF-ACES
 - CT-04 — Política por classe decidida. Minimizar e cifrar, versionar e excluir logicamente sem confundir com expurgo legal. Revisar PII de identidade e auditoria anualmente. Preservar referências lícitas. Logs técnicos 90 dias e backups 30 dias iniciais sujeitos a homologação operacional. Zoom 365 dias por padrão configuráveis por CG/SG.
 - CT-05 — Nas telas, menu por capacidade, erro associado ao campo, confirmação sensível, vazio/carregando/erro e sucesso só após commit. Ensaiar teclado, leitor, 360/375 px e zoom 200%. Provar sessão/cache database no PostgreSQL com dois clientes, um dormente, cache aquecido e scheduler parado. actingAs e array isolados são insuficientes.
 - CT-06 — Testar somente entradas existentes e contratos sintéticos. Agenda/dupla, integrações, registros oficiais, Kit e finanças exigem provas nos consumidores.
-- Gate: D3 — permanece aberto (aplica-se antes de implementar 1.3/1.4 e liberar o fluxo positivo de credenciais). Definir confirmação do destinatário, ativação pessoal de uso único ou credencial temporária com troca obrigatória e ajuste de escopo. Sem decisão, manter entrega indisponível. Não presumir endpoint ou migration. Validar mínimo de 12 caracteres e máximo de 72 bytes UTF-8 inclusive multibyte.
+- Decisão D3 (01/01/2027): cadastro com e-mail obrigatório, senha inicial aleatória e envio por SMTP Gmail, com e-mail compartilhado; ver Spec Change Log. A implementação existente deve ser ajustada; até o ajuste/homologação operacional, manter o fluxo positivo indisponível por padrão.
 - Gate: continuidade administrativa — permanece aberto (aplica-se antes do uso real da perda de autoridade). Avisar e confirmar perda concreta. Homologar sucessão, autoridade, prova, recuperação independente primeiro da conta e depois do mandato, trilha e ensaio inclusive sem login elegível. Sem veto automático, SQL manual, prorrogação, root presumido ou novo bootstrap.
 - Gate: provas operacionais — permanece aberto (aplica-se antes da operação ou coleta real). Demonstrar custodiantes, rotação e recuperação de chaves separadas, expurgo em réplicas e backups cifrados e restore isolado com descartes reaplicados no escopo de recuperação do Epic 14.
 
@@ -67,7 +67,7 @@ Matriz principal — RF-ACESSO-001 AC-01/05/06 · RF-ACESSO-002 AC-05 · RF-ACES
 - [ ] `tests/Feature/GerirContaPostgresTest.php` [novo] -- usar duas conexões independentes com dados sintéticos commitados, disputar criação e atividade, injetar falha de trilha e conferir rollback e constraints -- provar ausência de sucesso indevido e perda de atualização
 
 **Acceptance Criteria:**
-- **AC-01 — Conta vinculada.** **Given** pessoa ativa selecionada por busca e ainda sem conta; **When** gestor confirma e-mail pessoal e senha inicial conforme política existente; **Then** criar uma conta ativa vinculada ao mesmo ID e auditar atomicamente sem senha/hash; **And** nenhuma capacidade decorre da criação, nenhuma outra pessoa é criada silenciosamente. Pessoa com conta existente apenas encaminha à conta, sem duplicar, trocar vínculo, sobrescrever e-mail/senha ou reativar implicitamente.
+- **AC-01 — Conta vinculada.** **Given** pessoa ativa selecionada por busca e ainda sem conta; **When** gestor confirma e-mail pessoal; **Then** gerar senha inicial aleatória, persistir a conta vinculada ao mesmo ID em estado pendente (sem credencial utilizável) e a intenção de envio na mesma transação/trilha, enviar por SMTP Gmail após commit e ativar somente após aceite SMTP (que não prova leitura); **And** falha/incerteza mantém a conta pendente e permite reenvio autorizado, sem simular sucesso; auditar sem senha/hash; **And** nenhuma capacidade decorre da criação, nenhuma outra pessoa é criada silenciosamente. Pessoa com conta existente apenas encaminha à conta, sem duplicar, trocar vínculo, sobrescrever e-mail/senha ou reativar implicitamente.
 
 - **AC-02 — Unicidade concorrente.** **Given** duas criações para a mesma pessoa ou variantes de caixa do mesmo e-mail; **When** concorrerem; **Then** constraints NOT NULL/UNIQUE/FK e índice `lower(email)` existentes permitem no máximo uma conta válida; **And** erro de conflito é seguro e não deixa conta/trilha de sucesso órfã. Recusar pessoa ausente/inativa, e-mail inválido ou senha fora da política.
 
@@ -84,14 +84,16 @@ Matriz principal — RF-ACESSO-001 AC-01/05/06 · RF-ACESSO-002 AC-05 · RF-ACES
 ## Implementation Notes
 
 - `UsuarioPolicy` (CG/SG vigente) registrada no `AppServiceProvider`; `GerirConta` valida autoridade e atividade sob lock (`travarEConfirmarVigencia` com `FOR UPDATE` nas designações) em criação e alteração de atividade.
-- `GerirConta::criar`: gate D3 também no serviço (`ContaIndisponivelException`; controller responde 503), valida e-mail válido e senha (12+ caracteres, máximo 72 bytes UTF-8), bloqueia pessoa inexistente/inativa, pessoa com conta e e-mail já usado (case-insensitive), traduz colisão de unicidade concorrente em `ContaConflitanteException`; cria conta ativa sem poderes e audita `conta.criada` sem senha/hash/e-mail.
+- `GerirConta::criar`: gate D3 também no serviço (`ContaIndisponivelException`; controller responde 503), valida e-mail válido e senha (12+ caracteres, máximo 72 bytes UTF-8), bloqueia pessoa inexistente/inativa, pessoa com conta e e-mail já usado (case-insensitive), traduz colisão de unicidade concorrente em `ContaConflitanteException`; cria conta ativa sem poderes e audita `conta.criada` sem senha/hash/e-mail (implementação anterior à decisão D3; ajuste para conta pendente/entrega por SMTP pendente).
 - `GerirConta::alterarAtividade`: revisão otimista sob lock, motivo obrigatório na desativação, confirmação de perda para a própria conta/última autoridade CG/SG, bloqueia reativação com pessoa inativa, incrementa `versao_autenticacao`/limpa `remember_token` via `InvalidarAutenticacao` em desativação e reativação, audita `conta.desativada`/`conta.reativada` (motivo truncado em 200).
 - Rotas `/admin/contas` (GET/POST/PATCH `/{usuario}/atividade`) com CSRF, validação, `papel`/`poderes`/`notas` proibidos; negativa sanitizada `conta.acesso.negado`; view `admin/contas/index.blade.php` com menu por Policy, criação/atividade, e-mail mascarado (`p***@dominio`) e aviso de D3 pendente; link em `admin/inicio`.
 - Sem migration (reuso `usuarios(pessoa_id, email, password, ativo, revisao, versao_autenticacao)`).
 
 ## Spec Change Log
 
-- Gate D3 permanece aberto: o fluxo positivo de credenciais fica **indisponível por padrão** (`identidade.contas_habilitadas` = env `QUARENTENA_CONTAS_HABILITADAS`, default false), com aviso na tela e 503 no POST/ serviço; a decisão institucional (ativação pessoal/uso único/troca obrigatória) apenas precisa habilitar e ajustar o fluxo.
+- 01/01/2027 — Hotfix BMAD (Issue #90): D3 (01/01/2027): cadastro com e-mail obrigatório, senha inicial aleatória e envio por SMTP Gmail; entrega por e-mail e capacidade compartilhada de e-mail; ajuste de implementação pendente.
+
+- Decisão D3 (01/01/2027): o fluxo positivo exige ajuste para entrega por SMTP Gmail; enquanto o ajuste/homologação não ocorrer, permanece **indisponível por padrão** (`identidade.contas_habilitadas` = env `QUARENTENA_CONTAS_HABILITADAS`, default false), com aviso na tela e 503 no POST/serviço.
 
 ## Review Triage Log
 

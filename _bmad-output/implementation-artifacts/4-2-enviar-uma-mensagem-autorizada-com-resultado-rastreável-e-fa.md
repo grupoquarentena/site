@@ -92,6 +92,8 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 
 ## Spec Change Log
 
+- 01/01/2027 — Hotfix BMAD (Issue #90): a Story 4.2 permanece transporte Evolution API/WhatsApp; o e-mail transacional SMTP Gmail é serviço compartilhado D3/D7 (segredo em variável de ambiente), consumido pela Story 4.8 para os avisos de RF-ATENDIMENTO-001.
+
 ## Review Triage Log
 
 ## Verification

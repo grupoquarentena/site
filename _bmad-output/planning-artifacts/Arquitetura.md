@@ -26,7 +26,7 @@ revision: "Issue #35: 15 Epics e 101 Stories aprovados como planejamento condici
 | BMAD 6.12.4 | Brief/PRD aprovados → UX/Architecture → Specs/Epics → readiness → build |
 | Laravel Boost | Documentação version-aware e inspeção do runtime do Laravel durante a implementação |
 | Migração integral | Scripts, planilhas, n8n, Apps Script e Looker substituídos por funcionalidades versionadas e testáveis |
-| Integrações externas | Zoom, ASAAS, Evolution API e rastreio Correios isolados por adaptadores e filas |
+| Integrações externas | Zoom, ASAAS, Evolution API, SMTP Gmail (e-mail transacional) e rastreio-correios isolados por adaptadores e filas |
 | Um grupo, não SaaS | **Um banco PostgreSQL institucional**, com esquema de domínio; fork parametrizável, sem multi-tenant |
 | Anonimato | Menor coleta necessária, isolamento dos dados pessoais e nenhuma vigilância individual de presença Zoom |
 | Continuidade | Fonte de verdade única, reconciliação, rollback, backup e restore testado |
@@ -43,10 +43,10 @@ revision: "Issue #35: 15 Epics e 101 Stories aprovados como planejamento condici
 **Checkout de continuidade (#35):** o responsável escolheu `C:\backup\Documentos\repositorios\Sites\quarentena`, equivalente a `/mnt/c/backup/Documentos/repositorios/Sites/quarentena` no WSL, e removeu o checkout Linux anterior. Validar caminhos Docker/MCP, mounts, permissões, arquivos ignorados e preservação dos recursos locais antes da futura implementação; não presumir que a homologação no checkout anterior comprova o runtime neste caminho. Essa verificação não bloqueia a elaboração de `epics.md` nem autoriza recriar o clone removido ou reinstalar dependências.
 
 
-**Confirmado no rastreador escolhido:** `opastorello/correios-rastreamento` implementa serviço Python/FastAPI que disponibiliza REST e MCP; rotas `POST /rastreamento/objeto`, `/rastreamento/multiplos`, `/health` e histórico interno. Usa scraping e resolução de CAPTCHA, portanto sua disponibilidade depende de mudanças dos Correios e requer monitoramento e alternativa de consulta manual. Não incorporar o Python ao processo PHP.
+**Confirmado no rastreador escolhido:** o serviço próprio `cirinho/rastreio-correios` é Python/FastAPI, disponibiliza REST (`GET /v1/rastreio/{codigo}`, `POST /v1/rastreio` para 2–20 códigos e `/health`), autenticação `Authorization: Bearer` por `API_TOKEN`/`API_TOKEN_FILE`, cache de 60/30 min e fila com pacing de 8 consultas/10 min. A stack Portainer `rastreio-correios` roda no nó `hermes`, em rede host na porta 18000 (escuta em `0.0.0.0`: o acesso deve ser restrito por firewall/ACL, requisito operacional a verificar antes do uso real), com Chrome headless/Xvfb e volume próprio; o antigo `correios_rastreamento` (scraping externo) parou de funcionar e não é mais a fonte planejada. PostgreSQL continua sendo a fonte oficial do histórico institucional.
 
 
-Referências: [fundação Laravel de inspiração](https://github.com/cirinho/template-laravel-bmad), [documentação Laravel](https://laravel.com/docs) e [README Correios](https://github.com/opastorello/correios-rastreamento/blob/master/README.md). O contrato efetivo é o código adaptado neste repositório, não o estado remoto do template.
+Referências: [fundação Laravel de inspiração](https://github.com/cirinho/template-laravel-bmad), [documentação Laravel](https://laravel.com/docs), [código e README do rastreio-correios](https://github.com/cirinho/rastreio-correios) e a stack `rastreio-correios` no Portainer. O contrato efetivo é o código adaptado neste repositório, não o estado remoto do template.
 
 
 ## 2. Diagramas de arquitetura
@@ -65,7 +65,7 @@ flowchart LR
   APP <--> EV[Evolution API]
   APP <--> ASA[ASAAS]
   APP <--> Z[Zoom]
-  APP <--> C[Correios Rastreamento REST]
+  APP <--> C[Serviço privado rastreio-correios REST]
   APP --> B[Backup seguro / exportações]
 ```
 
@@ -83,7 +83,7 @@ flowchart TB
   SCHED[Laravel scheduler] --> Q
   WORK --> PG
   SCHED --> PG
-  WORK <--> COR[Serviço Python Correios REST - rede privada]
+  WORK <--> COR[Serviço rastreio-correios REST - acesso restrito por firewall/ACL]
   WORK <--> APIs[ASAAS / Zoom / Evolution API]
   PHP --> ST[Storage documentos / anexos]
   PG --> BACK[pg_dump + restore exercitado]
@@ -210,8 +210,8 @@ grupoquarentena/site/
 
 | Recurso do template `main` | Estado inspecionado | Tratamento no QuarenteNA |
 |---|---|---|
-| `usuarios` | Conta pessoal do QuarenteNA, sem `papel` comercial | **Fundação**: migration própria com `pessoa_id FK NOT NULL UNIQUE`, e-mail, senha com hash, `ativo` e timestampsTz, sem perfis comerciais; credenciais e permissões submetidas a Policies do QuarenteNA |
-| `password_reset_tokens` | Token de recuperação por email | **Reutilizar**, controlar expiração e mensagens sem vazamento |
+| `usuarios` | Conta pessoal do QuarenteNA, sem `papel` comercial | **Fundação**: migration própria com `pessoa_id FK NOT NULL UNIQUE`, e-mail obrigatório (D3), senha com hash, `ativo` e timestampsTz, sem perfis comerciais; credenciais e permissões submetidas a Policies do QuarenteNA |
+| `password_reset_tokens` | Token de recuperação por e-mail | **Reutilizar** para recuperação por e-mail (D7), controlar expiração/TTL, limites de tentativas e mensagens sem vazamento |
 | `clientes` | Exemplo comercial do template, não adotado | **Não importar**: não existe no schema do QuarenteNA |
 | `cliente_usuario` | Exemplo comercial não adotado | **Não importar** |
 | `personal_access_tokens` | Recurso futuro opcional para APIs humanas | **Não incluir na fundação mínima**; adicionar Sanctum com escopo/validade por Story de API, sem usuários técnicos fictícios |
@@ -261,13 +261,13 @@ Não criar root compartilhado, papel comercial, ID humano privilegiado fixo ou b
 
 **Registro de implementação — Story 1.5 (30/12/2026):** catálogo institucional de encargos versionado em `encargos(codigo UNIQUE estável, nome UNIQUE, tipo mesa|moderacao, responsabilidades jsonb, duracao_quantidade, duracao_unidade mes|ano, decisao_ref, ativo, revisao)` — harmoniza §6.4 substituindo `duracao_dias` pela duração civil (D2) e define responsabilidades persistidas com histórico na trilha (`antes`/`depois`). `CatalogoEncargos::garantir()` (idempotente, também chamado na migration `2026_12_30_000003_versionar_encargos`) completa os seis cargos da Mesa (CG, SG, TR, RSG, RSG-SUP, CKI — 1 ano) e a função única de moderação (MOD — 6 meses) sem duplicar nem criar titulares. `EncargoPolicy` (CG/SG vigente) + `ManterEncargo` (criação/edição com decisão registrada, motivo, revisão sob lock, revalidação de autoridade com `FOR UPDATE`; código/tipo imutáveis; inativação exige ciência de impacto e é negada com designações existentes); `ManterEncargoController` em `/admin/encargos` (GET/POST/PATCH) com CSRF, `papel`/`poderes` proibidos e negativa sanitizada `encargo.acesso.negado`; trilha `encargo.criado`/`encargo.actualizado`/`encargo.inativado` redigida.
 
-**Registro de implementação — Story 1.6 (30/12/2026):** designações versionadas em `/admin/designacoes` (GET/POST/PATCH + `/vagas`). `designacoes_servico` ganhou `revisao`, `motivo`, `decisao_ref` e `substitui_id` (FK self, CHECK `<> id`; `revisao >= 1`). `DesignarTitular` converte datas civis por D2 (`Vigencia::inicioCivil`/`terminoExclusivo`), exige motivo e referência institucional, bloqueia encargo antes da designação (`FOR UPDATE`, ordem estável), revalida autoridade CG/SG vigente (`travarEConfirmarVigencia`), nega sobreposição ativa no mesmo encargo (`ConflitoDesignacaoException`; D4 aberto ⇒ conflitos incertos negados) e só aceita substituição explícita quando o substituído já não está ativo sobreposto; encerramento/ajuste versionam com antes/depois preservando o período original na trilha (`designacao.criada`/`actualizada`/`encerrada`). Vagas são derivadas da ausência de designação ativa vigente (sem linha/pessoa VAGO). `Capacidades::MATRIZ`/`pode()` expõem a matriz normativa por código estável (gestão CG/SG; tesouraria TR; kit CKI; moderação MOD; substituição RSG-SUP; conta sem encargo nada recebe). `DesignacaoServicoPolicy` (CG/SG vigente) com negativa sanitizada `designacao.acesso.negado`. Encerramento antecipado preserva o término previsto e registra `encerrada_em` (migration `000006`); capacidades exigem pessoa ativa.
+**Registro de implementação — Story 1.6 (30/12/2026):** designações versionadas em `/admin/designacoes` (GET/POST/PATCH + `/vagas`). `designacoes_servico` ganhou `revisao`, `motivo`, `decisao_ref` e `substitui_id` (FK self, CHECK `<> id`; `revisao >= 1`). `DesignarTitular` converte datas civis por D2 (`Vigencia::inicioCivil`/`terminoExclusivo`), exige motivo e referência institucional, bloqueia encargo antes da designação (`FOR UPDATE`, ordem estável), revalida autoridade CG/SG vigente (`travarEConfirmarVigencia`), nega sobreposição ativa no mesmo encargo (`ConflitoDesignacaoException`; D4 decidida em 01/01/2027: não acumular dois encargos da Mesa; permitido Mesa+moderação e mais de um dia moderando; implementação deve ser ajustada a essa regra) e só aceita substituição explícita quando o substituído já não está ativo sobreposto; encerramento/ajuste versionam com antes/depois preservando o período original na trilha (`designacao.criada`/`actualizada`/`encerrada`). Vagas são derivadas da ausência de designação ativa vigente (sem linha/pessoa VAGO). `Capacidades::MATRIZ`/`pode()` expõem a matriz normativa por código estável (gestão CG/SG; tesouraria TR; kit CKI; moderação MOD; substituição RSG-SUP; conta sem encargo nada recebe). `DesignacaoServicoPolicy` (CG/SG vigente) com negativa sanitizada `designacao.acesso.negado`. Encerramento antecipado preserva o término previsto e registra `encerrada_em` (migration `000006`); capacidades exigem pessoa ativa.
 
 **Registro de implementação — Story 1.7 (31/12/2026):** encerramento de mandatos em `/admin/encerramentos/{designacao}` (GET/POST) com `EncerramentoPolicy` (`encerrar-mandato`, CG/SG vigente) e `EncerrarMandato`. `designacoes_servico` ganhou `terminado_por_usuario_id`, `motivo_termino`, `fundamento_ref`, `efetivo_em` e `registrado_em` (UTC), distinguindo fim previsto (`termino`), instante efetivo e instante de registro; conclusão só após o fim previsto (D2; `efetivo_em` = fronteira) e entrega/destituição revogam imediatamente (`efetivo_em` = agora). Destituição atrás do gate D5 (`identidade.destituicao_habilitada`, default false → 503) com fundamento restrito obrigatório; repetição idempotente não duplica efeitos; PATCH de designações não faz mais transição de estado; trilha `mandato.encerrado`. Revogação é imediata via `status`/`Capacidades`, sem logout da conta nem afetar outros mandatos.
 
-**Registro de implementação — Story 1.8 (31/12/2026):** manutenção em `/admin/manutencao` com `ManutencaoPolicy` (gate `manutencao`, CG/SG vigente) e serviço `ConciliarMandatos`. Novas tabelas: `regras_servico(chave único, habilitada default false, revisao, autor_id)` e `confirmacoes_servico(designacao_id FK, regra_id FK, versao_regra, confirmador_ref, registrado_por_usuario_id FK, motivo, referencia, correlacao_id uuid, estado pendente|aplicada|cancelada, revisao, processado_em)` com CHECKs (`estado`, `revisao>=1`, `versao_regra>=1`) e **índice único parcial** `(designacao_id, regra_id, versao_regra) WHERE estado='aplicada'`. Invariantes: regra nasce desabilitada e versão muda a cada habilitação/desabilitação (confirmação guarda a versão); confirmação exige autoridade D5 homologada (`identidade.confirmadores_d5`) distinta do registrador, referência restrita mínima e não cadastra saúde/frequência; processamento tardio revalida regra/versão/designação sob lock, cancela obsoletas sem efeito, é idempotente (máx. uma transição) e em falha de trilha reverte tudo; conclusão temporal por término (D2) usa `EncerrarMandato::encerrarPorSistema` com ator `job` (sem usuário fictício) e não depende de D5; confirmação sem dispatch é recuperável por `executar`/`reprocessar`; `ConciliarMandatosJob` agendado a cada 5 minutos via scheduler Laravel (`withoutOverlapping`), sem Redis/outbox obrigatório; a autoridade D5 é revalidada também na aplicação e a leitura de referências restritas é auditada sem conteúdo.
+**Registro de implementação — Story 1.8 (31/12/2026):** manutenção em `/admin/manutencao` com `ManutencaoPolicy` (gate `manutencao`, CG/SG vigente) e serviço `ConciliarMandatos`. Novas tabelas: `regras_servico(chave único, habilitada default false, revisao, autor_id)` e `confirmacoes_servico(designacao_id FK, regra_id FK, versao_regra, confirmador_ref, registrado_por_usuario_id FK, motivo, referencia, correlacao_id uuid, estado pendente|aplicada|cancelada, revisao, processado_em)` com CHECKs (`estado`, `revisao>=1`, `versao_regra>=1`) e **índice único parcial** `(designacao_id, regra_id, versao_regra) WHERE estado='aplicada'`. Invariantes: regra nasce desabilitada e versão muda a cada habilitação/desabilitação (confirmação guarda a versão); confirmação exige autoridade D5 (`identidade.confirmadores_d5`); a decisão de 01/01/2027 atribui autoridade a CG/SG sem exigir segundo aprovador distinto do registrador (ajuste de implementação/testes pendente), mantém referência restrita mínima e não cadastra saúde/frequência; processamento tardio revalida regra/versão/designação sob lock, cancela obsoletas sem efeito, é idempotente (máx. uma transição) e em falha de trilha reverte tudo; conclusão temporal por término (D2) usa `EncerrarMandato::encerrarPorSistema` com ator `job` (sem usuário fictício) e não depende de D5; confirmação sem dispatch é recuperável por `executar`/`reprocessar`; `ConciliarMandatosJob` agendado a cada 5 minutos via scheduler Laravel (`withoutOverlapping`), sem Redis/outbox obrigatório; a autoridade D5 é revalidada também na aplicação e a leitura de referências restritas é auditada sem conteúdo.
 
-**Registro de implementação — Story 1.9 (31/12/2026):** delegações excepcionais em `/admin/delegacoes` com `DelegacaoPolicy` (CG/SG vigente) e `DelegarCapacidade`. Harmonização §6.1/§6.4: o titular da delegação é a **conta pessoal** (`permissoes_usuario.usuario_id → usuarios`), com `concedida_por_usuario_id`, `escopo`, `inicio`, `validade` (UTC, CHECK `validade > inicio`), `motivo`, `revogada_em`/`revogada_por_usuario_id`/`motivo_revogacao` e `revisao` (CHECK `>= 1`) — os campos do fluxo positivo não são dispensados. Catálogo fechado `permissoes(chave, descricao, dominio)` só com capacidades existentes; `kit_ingresso`, `tesouraria` e `root` são barreiras estáticas não delegáveis. D6 aberto: tudo desabilitado por padrão (`identidade.delegacoes_habilitadas=false`, allowlist positiva `identidade.delegacoes_permitidas_d6` vazia); concessor precisa deter a capacidade, não pode autodelegar, destinatário exige conta+pessoa ativas, prazos civis D2; `Capacidades::podePorDelegacao` exige D6+allowlist, **escopo fechado `leitura`** (escrita delegada exige homologação D6 própria; Policies de escrita exigem `gestao_completa` e permanecem só por encargo), conta/pessoa ativa, período sem scheduler, não revogada e **concedente ainda CG/SG vigente**; revogação sob lock preserva histórico e novo registro é legítimo; `motivo`/`motivo_revogacao` aparecem redigidos na tela.
+**Registro de implementação — Story 1.9 (31/12/2026):** delegações excepcionais em `/admin/delegacoes` com `DelegacaoPolicy` (CG/SG vigente) e `DelegarCapacidade`. Harmonização §6.1/§6.4: o titular da delegação é a **conta pessoal** (`permissoes_usuario.usuario_id → usuarios`), com `concedida_por_usuario_id`, `escopo`, `inicio`, `validade` (UTC, CHECK `validade > inicio`), `motivo`, `revogada_em`/`revogada_por_usuario_id`/`motivo_revogacao` e `revisao` (CHECK `>= 1`) — os campos do fluxo positivo não são dispensados. Catálogo fechado `permissoes(chave, descricao, dominio)` só com capacidades existentes; `kit_ingresso`, `tesouraria` e `root` são barreiras estáticas não delegáveis. D6 decidida em 01/01/2027: CG/SG podem delegar e revogar acessos a outros usuários/servidores por períodos determinados, com allowlist de capacidades de gestão, escopo inicial `leitura`, sem Kit/tesouraria escrita/root e sem autodelegação/subdelegação; tudo permanece desabilitado por padrão (`identidade.delegacoes_habilitadas=false`, allowlist positiva `identidade.delegacoes_permitidas_d6` vazia) até configuração/homologação operacional; concessor precisa deter a capacidade, não pode autodelegar, destinatário exige conta+pessoa ativas, prazos civis D2; `Capacidades::podePorDelegacao` exige D6+allowlist, **escopo fechado `leitura`** (escrita delegada exige homologação D6 própria; Policies de escrita exigem `gestao_completa` e permanecem só por encargo), conta/pessoa ativa, período sem scheduler, não revogada e **concedente ainda CG/SG vigente**; revogação sob lock preserva histórico e novo registro é legítimo; `motivo`/`motivo_revogacao` aparecem redigidos na tela.
 
 **Registro de implementação — Story 1.10 (31/12/2026):** consulta institucional em `/admin/trilha` (GET lista/detalhe) com `AuditoriaPolicy` (CG/SG vigente) e `ConsultarTrilha` — filtros D2 por período civil (`de`/`ate`), ator, origem, entidade, ação e correlação; projeção whitelist `Auditoria::projetar($perfil)` (UTC + America/Bahia, ator real, antes/depois redigidos; consulta institucional exclui módulos reservados `kit`/`financeiro` e metadados de rede ficam no perfil `integral`); detalhe audita `trilha.detalhe.lido` (leitura sensível, sem conteúdo, sem cascata). **Append-only efetivo no PostgreSQL** via trigger `auditorias_append_only` (migration `000010`) bloqueando UPDATE/DELETE/TRUNCATE inclusive SQL direto; sem rotas de mutação. Contratos reutilizáveis `RetificarRegistro` (motivo obrigatório, trilha atômica) e `DescarteAutorizado` (classe homologada + fundamento, evidência redigida sem PII); `LeituraSensivel::registrarLeituraTrilha`.
 
@@ -622,7 +622,7 @@ stateDiagram-v2
 | ↳ | `pessoa_id FK NOT NULL` | Titular real **sempre obrigatório** em toda designação, sem linha fictícia para vaga |
 | ↳ | `encargo_id FK` | Encargo |
 | ↳ | `motivo varchar(500)?` + `decisao_ref varchar(200)?` | Motivo e referência institucional versionados (obrigatórios no novo fluxo) |
-| ↳ | `substitui_id FK?` → `designacoes_servico.id` | Substituição explícita (sem quinto estado; sobreposição ativa por encargo é negada — D4) |
+| ↳ | `substitui_id FK?` → `designacoes_servico.id` | Substituição explícita (sem quinto estado; D4 01/01/2027: não acumular dois encargos da Mesa; permite Mesa+moderação e mais de um dia moderando; delegação via CG/SG) |
 | ↳ | `revisao bigint NOT NULL DEFAULT 1` | Revisão otimista (conflito exige recarga) |
 | ↳ | `reuniao_id FK?` | Reunião ou série, quando existente |
 | ↳ | `horario_reuniao_id FK?` | Dia/horário recorrente da dupla; derivação das ocorrências futuras |
@@ -711,7 +711,7 @@ stateDiagram-v2
 | `enderecos_kit` | Endereço usado somente para entrega | kits_ingresso | muito restrito | Kit + AwesomeAPI CEP |
 | `contatos_kit` | Contato para comunicação da entrega | kits_ingresso | muito restrito | Telefone Forms/Kit |
 | `remessas` | Expedições efetivas de kits | kits_ingresso, eventos_rastreio | sensível | Planilha Kit / rastreio |
-| `eventos_rastreio` | Eventos normalizados dos Correios | remessas | restrito | Serviço correios-rastreamento |
+| `eventos_rastreio` | Eventos normalizados dos Correios | remessas | restrito | Serviço rastreio-correios |
 | `historico_kit` | Histórico de transições | kits_ingresso, usuarios | restrito | Status da planilha |
 
 
@@ -1180,55 +1180,50 @@ erDiagram
 ## 8. Contratos de integração e tratamento de falhas
 
 
-### 8.1. Correios: serviço aprovado para o Kit Ingresso
+### 8.1. Rastreio Correios: serviço próprio `rastreio-correios` para o Kit Ingresso
 
 
-**Fonte selecionada pelo projeto:** [`opastorello/correios-rastreamento`](https://github.com/opastorello/correios-rastreamento). O serviço é **Python/FastAPI**, não uma biblioteca nativa Laravel; deve ser executado separadamente no Docker e integrado por HTTP autenticado **apenas na rede privada**.
+**Fonte selecionada pelo projeto:** [`cirinho/rastreio-correios`](https://github.com/cirinho/rastreio-correios), solução própria em **Python/FastAPI** implantada na stack Portainer **`rastreio-correios`** (nó `hermes`, rede host, porta 18000; escuta em `0.0.0.0` e exige firewall/ACL para restringir acesso — requisito operacional a verificar antes do uso real; Chrome headless/Xvfb e volume próprio). O antigo serviço `correios_rastreamento` (`opastorello/correios-rastreamento`) deixou de funcionar e **não** é mais dependência planejada. O serviço não é biblioteca nativa Laravel; deve ser integrado por HTTP autenticado **apenas na rede privada**.
 
-
-| Contrato | Valor/diretriz extraído do repositório | Regra QuarenteNA |
+| Contrato | Valor/diretriz do `cirinho/rastreio-correios` | Regra QuarenteNA |
 |---|---|---|
-| Objeto único | `POST /rastreamento/objeto` com `{"codigo":"AA000000000BR"}` | Laravel chama com código da remessa permitida |
-| Múltiplos | `POST /rastreamento/multiplos`, até 20 códigos por consulta segundo README | Worker agrupa consultas, respeitando limites e sem misturar autorização entre kits |
+| Objeto único | `GET /v1/rastreio/{codigo}`; código SRO (`AA123456789BR`) | Laravel chama com código da remessa permitida; valida contrato e códigos de erro |
+| Múltiplos | `POST /v1/rastreio` com `{"codigos":[...]}` para 2–20 códigos únicos; um token Turnstile por lote | Worker agrupa consultas permitidas, sem misturar autorização entre kits; preserva ordem/erros por item |
 | Health | `GET /health` | Observabilidade técnica; falha não remove dados existentes |
-| Segurança | `API_TOKEN` Bearer opcional; sem token, proteção é desabilitada | Token **obrigatório em produção** + rede privada, segredos Docker |
-| Histórico auxiliar | Histórico global em arquivo do serviço | Não usar como fonte oficial; histórico institucional fica em `eventos_rastreio` |
-| Limites | README indica 20/min por IP objeto; 10/min múltiplos | Job aplica backoff, circuit breaker, jitter e limite inferior ao necessário |
-| Retenção auxiliar | `HISTORY_RETENTION_DAYS`, padrão 90 no README | Isolar/limitar a persistência auxiliar; política final de PII a aprovar operacionalmente |
-| Timezone do serviço | `APP_TIMEZONE=America/Sao_Paulo` por padrão | Configurar `America/Bahia` para consistência de exibição; salvar instantes sem ambiguidades |
-| Tecnologia | Scraping de Correios + CAPTCHA por rede neural | Dependência frágil frente a mudanças externas; oferecer reconsulta manual e alerta |
-| Interface/MCP | Interface web pública e MCP possíveis | Não publicar as rotas do serviço na Internet; usar REST interno e bloquear acesso externo |
-
+| Segurança | `API_TOKEN`/`API_TOKEN_FILE`; com token definido, exige `Authorization: Bearer <token>` (401 `nao_autorizado` antes do cache) | Token **obrigatório em produção**, em variável de ambiente/segredo fora do Git + acesso restrito por firewall/ACL/rede (verificar, pois a porta 18000 escuta em 0.0.0.0); nunca expor no navegador |
+| Resposta | `codigo`, `tipo`, `categoria`, `situacao`, `atrasado`, `previsao_entrega`, `consultado_em`, `cache` e `eventos[]` normalizados (`data`, `hora`, `codigo`, `tipo`, `descricao`, `detalhe`, `local`, `uf`, `unidade`) | Normalizar para `eventos_rastreio`; `consultado_em` em America/Bahia convertido a UTC; `hash_evento` único por remessa/ocorrência |
+| Cache/fila | Cache positivo 60 min (30 min se último evento "saiu para entrega") e negativo 15 min; fila FIFO com 1 consulta por vez e pacing de 8 consultas/10 min | Aplicar backoff, jitter, circuit breaker e limite inferior; não confiar no cache como fonte histórica |
+| Erros | `401 nao_autorizado`, `404 periodo_invalido` (GET fora dos 180 dias), `422 codigo_invalido`, `429 rate_limit`, `502 portal_indisponivel`, `503 desafio_falhou` ou `503 portal_indisponivel` (Chrome/CDP indisponível); lote pode retornar erro por item | Classificar falha transitória/permanente/resultado incerto; timeout, retry limitado e reconsulta manual auditada; nunca simular sucesso |
+| Persistência auxiliar | Cache em memória e volume do perfil Chrome (diretório configurado na stack) | Não usar como fonte oficial; não presumir histórico/retenção configurável não comprovados pelo serviço; histórico institucional fica em `eventos_rastreio` no PostgreSQL; política de PII/expurgo a homologar operacionalmente |
+| Tecnologia | Scraping do portal dos Correios com Chrome headless/Xvfb e resolução de desafio Turnstile | Dependência frágil frente a mudanças externas; oferecer reconsulta manual e alerta; Laravel não inclui scraping PHP |
+| Interface/MCP | API REST com `/docs`/`/openapi.json` no serviço; consumo pelo QuarenteNA via rede restrita por firewall/ACL | Não publicar as rotas do serviço na Internet para uso do QuarenteNA; bloquear acesso externo e usar REST interno |
 
 #### Sequência idempotente de rastreamento
-
 
 ```mermaid
 sequenceDiagram
   participant S as Scheduler Laravel
   participant J as Job de Rastreio
   participant DB as PostgreSQL
-  participant API as Correios Rastreamento
+  participant API as rastreio-correios
   participant M as Evolution API
   S->>J: Enfileirar remessas pendentes
   J->>DB: Carregar remessa e última consulta
-  J->>API: POST /rastreamento/objeto (Bearer)
+  J->>API: GET /v1/rastreio/{codigo} ou POST /v1/rastreio (Bearer)
   alt Resposta válida
-    API-->>J: Eventos e status
+    API-->>J: Eventos e status normalizados
     J->>DB: Transação: upsert por hash_evento
     J->>DB: Atualizar estado do kit/remessa
     J->>DB: Criar aviso outbox único
     J->>M: Enviar aviso autorizado
   else Timeout/erro/limite
-    API-->>J: Erro
+    API-->>J: Erro classificado
     J->>DB: Registrar falha sem PII
     J->>J: Retry com backoff ou fila de intervenção
   end
 ```
 
-
-**Salvaguardas:** não realizar consulta em massa desnecessária; avaliar termos dos Correios e estabilidade do scraper; não exibir CPF, telefone, endereço completo ou dados privados no serviço auxiliar; não confiar em `situacao` sem normalizar eventos e datas; registrar `hash_evento` único por remessa e ocorrência.
-
+**Salvaguardas:** não realizar consulta em massa desnecessária; avaliar termos dos Correios e estabilidade do scraper; não exibir CPF, telefone, endereço completo ou dados privados no serviço auxiliar; não confiar em `situacao` sem normalizar eventos e datas; registrar `hash_evento` único por remessa e ocorrência. Configuração do cliente Laravel: `RASTREIO_CORREIOS_URL` (URL privada, p.ex. `http://hermes:18000`) e `RASTREIO_CORREIOS_TOKEN` em variáveis de ambiente; token nunca no repositório nem no HTML.
 
 ### Consistência entre atas, ingressos e remessas
 
@@ -1307,6 +1302,20 @@ O **Google Drive é a integração documental principal** para atas de serviço,
 | Contagem sugerida | Pré-preenchimento da ata | Secretário pode corrigir com justificativa |
 | Falha de evento | Campo de conferência manual | Ata continua utilizável |
 
+
+### 8.5. E-mail transacional (SMTP Gmail) e avisos
+
+**Decisão D3/D7 (01/01/2027):** o e-mail é capacidade compartilhada da plataforma, não exclusiva da criação de conta. O cadastro de usuário exige e-mail pessoal, gera senha inicial aleatória e a envia por SMTP Gmail; recuperação de senha/acesso, avisos de atendimento e outras comunicações institucionais reutilizam o mesmo serviço/outbox.
+
+| Item | Regra |
+|---|---|
+| Provedor | SMTP Gmail com senha de aplicativo (app password) gerada para a conta institucional; credenciais apenas em variáveis de ambiente/segredo fora do Git (`MAIL_MAILER=smtp`, `MAIL_HOST=smtp.gmail.com`, `MAIL_PORT=587`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION=tls`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`) |
+| Referência de configuração | Modelo da stack `chatwoot_v4` (SMTP Gmail/porta 587/STARTTLS), que usa variáveis `SMTP_ADDRESS`, `SMTP_PORT`, `SMTP_AUTHENTICATION`, `SMTP_DOMAIN`, `SMTP_ENABLE_STARTTLS_AUTO`, `SMTP_USERNAME` e `SMTP_PASSWORD`; no Laravel, mapear para `MAIL_*` ou manter as `SMTP_*` equivalentes, sempre com valores do Grupo QuarenteNA e segredos fora do YAML/Git/logs |
+| Envio transacional | Serviço Laravel comum com outbox/fila, idempotência por efeito, tentativas/backoff e registro de estado (pendente/aceito/falha/incerto); nenhum envio dentro da transação de negócio |
+| Criação de conta (D3) | Gestor informa e-mail pessoal válido; sistema gera senha aleatória dentro da política (12+ caracteres/≤72 bytes) e envia à caixa pessoal; senha não aparece em tela, lista, log, trilha ou resposta; falha de envio deixa a conta em estado pendente autorizado, sem simular sucesso |
+| Recuperação (D7) | Token de uso único com TTL curto, limites de tentativas, revogação, rotação, expiração e auditoria; CG/SG responsáveis pela Mesa; não substitui MFA/root; manter contingência/elevação desabilitadas por padrão até homologação |
+| Aviso de atendimento (RF-ATENDIMENTO-001) | Protocolo gera aviso sanitizado por e-mail para CG e SG e aviso sanitizado no grupo da Mesa via Evolution API/WhatsApp; sem corpo/contato/PII; canais reutilizam outbox do Epic 4 |
+| Segurança/observabilidade | Não logar mensagem integral/token/app password; validar destinatários e templates; e-mail não é prova de leitura humana; quarentena/erro visível em painel autorizado |
 
 ## 9. Plano técnico para migrar todas as fontes
 
@@ -1387,7 +1396,7 @@ As fórmulas concretas do Looker exigem comparação com os relatórios originai
 | Scheduler | Compose profile `scheduler` | Coordenar instância responsável | Lock/sem repetição de tarefas |
 | Redis | Opcional | Opcional conforme métricas | Não é fonte de negócio |
 | NotebookLM-py REST/CLI/MCP | Adaptador de desenvolvimento e testes | Serviço privado no Swarm, perfil autenticado protegido, versionado | Credenciais/perfil em volume e segredo separados |
-| Correios Rastreamento | Container auxiliar em rede privada | Serviço privado separado, com API_TOKEN e health check | Histórico auxiliar descartável/controlado |
+| rastreio-correios | Stack Portainer separada em rede host no nó hermes, porta 18000 escutando em 0.0.0.0 (exige firewall/ACL) | Serviço próprio `cirinho/rastreio-correios` com API_TOKEN/Bearer e health check | Persistência auxiliar controlada; PostgreSQL é a fonte oficial |
 | **Cloudflare Tunnel (`cloudflared`)** | Opcional em dev | **Entrada pública obrigatória da produção**, serviço sem portas ingress publicadas, token via Docker Secret | Token não entra na imagem/Stack em claro |
 | Proxy / TLS | Proxy local opcional | HTTPS termina na borda Cloudflare; salto interno Tunnel → Laravel/proxy pela rede privada, com TLS interno opcional validado | Cabeçalhos confiáveis configurados |
 | Arquivos privados | Volume local protegido | Armazenamento persistente privado | Backup e controle de acesso |
@@ -1476,7 +1485,7 @@ A base normativa da proteção de dados pessoais inclui a **LGPD** (Lei 13.709/2
 | Unit | Status de ata, cálculo de prazo, composição de resumos, mapeamento de evento Correios | Tests Unit |
 | Feature | Login, permissão, edição, formulário de ata, painel/relatórios | Tests Feature |
 | Integration PG | FK/UNIQUE/CHECK, retries, concorrência de webhook, idempotência de kit | Teste PostgreSQL descartável |
-| Contrato API | Respostas simuladas Zoom/ASAAS/Evolution/Correios e timeout | Fixtures anonimizadas |
+| Contrato API | Respostas simuladas Zoom/ASAAS/Evolution/rastreio-correios e timeout | Fixtures anonimizadas |
 | Segurança | 403, cache, cross-user, escopo de kit e finanças | Testes positivos/negativos |
 | Migração | CSV/JSON de legado com homônimos e dados faltantes | Comparação de totais e hashes |
 | E2E/UX | Ata no smartphone, correção, relatório e integração indisponível | Ensaio observado com servidores |
@@ -1508,7 +1517,7 @@ A base normativa da proteção de dados pessoais inclui a **LGPD** (Lei 13.709/2
 | PostgreSQL como fonte de verdade | **Definida pelo usuário** | Brief/PRD aprovados |
 | Docker para produção | **Definida pelo usuário** | Brief/PRD aprovados |
 | BMAD 6.12.4 e Laravel Boost | **Definida pelo usuário** | Template e método |
-| Correios `opastorello/correios-rastreamento` | **Definida pelo usuário** | Repositório do serviço |
+| Rastreio `cirinho/rastreio-correios` (stack `rastreio-correios`) | **Definida pelo usuário em 01/01/2027** | Repositório do serviço próprio; substitui `correios_rastreamento` |
 | PHP 8.5, Laravel 13, PostgreSQL 17 | **Fundação homologada na #33 / PR #34** | Baseline `4ad7814`; versões travadas no lock, runtime e evidências da #33; revalidar ambiente local antes da implementação |
 | Modular monolith e banco único | **Recomendação técnica** | Evita complexidade distribuída precoce |
 | Queue via PostgreSQL inicialmente | **Recomendação técnica** | Reavaliar por volume e confiabilidade |
@@ -1526,7 +1535,7 @@ A base normativa da proteção de dados pessoais inclui a **LGPD** (Lei 13.709/2
 Continuidade após a fundação: conferência cruzada dirigida na #35 → entrada local explícita `quarentena-backlog`, com critérios metodológicos de `bmad-create-epics-and-stories`, índice `epics.md` e detalhamento em `epics/epic-NN.md`, conforme [contrato operacional B](../../docs/git-workflow-bmad.md#backlog-b). Os overrides oficiais carregam o contrato, mas não substituem os passos monolíticos do pacote; não invocar o criador original para regenerar o índice. Os 15 Epics e 101 Stories estão aprovados como planejamento condicionado (1–5 em 23/10 e 6–15 em 24/10/2026); a elaboração documental está encerrada, sem declarar prontidão global enquanto os gates pertinentes permanecem abertos. A avaliação de prontidão utiliza `bmad-sprint-planning`, na intenção exclusivamente de readiness: avaliar, apresentar o parecer e encerrar sem gerar `sprint-status.yaml`, Stories de implementação ou iniciar build. Sprint planning e geração de tracking dependem de decisão posterior e do gate aplicável. Homologar runtime/Boost do checkout escolhido antes da implementação; aceite documental não resolve decisões institucionais pendentes. `bmad-spec` é opcional quando necessário ao contrato de execução, não um documento obrigatório por Epic. Não iniciar deploy nem migração definitiva só pela aprovação documental.
 
 
-**Referências:** [BMAD 6.12.4 — arquitetura e UX](https://github.com/bmad-code-org/BMAD-METHOD/blob/v6.12.4/docs/plan/design-ux-and-architecture.md), [requisitos/specs](https://github.com/bmad-code-org/BMAD-METHOD/blob/v6.12.4/docs/plan/define-requirements-and-a-specification.md), [readiness](https://github.com/bmad-code-org/BMAD-METHOD/blob/v6.12.4/docs/plan/break-work-into-stories-and-track-it.md), [template](https://github.com/cirinho/template-laravel-bmad), [Correios rastreamento](https://github.com/opastorello/correios-rastreamento).
+**Referências:** [BMAD 6.12.4 — arquitetura e UX](https://github.com/bmad-code-org/BMAD-METHOD/blob/v6.12.4/docs/plan/design-ux-and-architecture.md), [requisitos/specs](https://github.com/bmad-code-org/BMAD-METHOD/blob/v6.12.4/docs/plan/define-requirements-and-a-specification.md), [readiness](https://github.com/bmad-code-org/BMAD-METHOD/blob/v6.12.4/docs/plan/break-work-into-stories-and-track-it.md), [template](https://github.com/cirinho/template-laravel-bmad), [Correios rastreamento](https://github.com/cirinho/rastreio-correios).
 
 ---
 

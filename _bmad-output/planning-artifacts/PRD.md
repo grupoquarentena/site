@@ -240,9 +240,9 @@ flowchart TB
 |---|---|---|
 | `RF-ACESSO-001` | Login | O sistema deve permitir login para usuários com senha cadastrada e status ativo. |
 | `RF-ACESSO-002` | Logout | O sistema deve permitir logout seguro. |
-| `RF-ACESSO-003` | Redefinição de senha | O sistema deve permitir redefinir senha por fluxo administrativo, e futuramente por e-mail se configurado. |
+| `RF-ACESSO-003` | Redefinição de senha | O sistema deve permitir redefinir senha por fluxo administrativo e, quando o SMTP estiver configurado, por e-mail transacional com token/expiração e limites (D3/D7); o fluxo administrativo permanece disponível. |
 | `RF-ACESSO-004` | Usuário sem senha | Pessoas operacionais sem login ficam em `pessoas`, separadas de `usuarios` (login exige credencial); não gerar contas de login por ingresso ou Zoom. |
-| `RF-ACESSO-005` | Gestão de usuários | Coordenador Geral e Secretário Geral administram usuários e mandatos; elevação root requer login pessoal prévio, reautenticação forte, justificativa e auditoria; não há login direto root. |
+| `RF-ACESSO-005` | Gestão de usuários | Coordenador Geral e Secretário Geral administram usuários e mandatos; cadastro exige e-mail pessoal e gera senha inicial aleatória enviada por SMTP Gmail, sem exibir a senha ao gestor (D3); elevação root requer login pessoal prévio, reautenticação forte, justificativa e auditoria; não há login direto root. |
 | `RF-ACESSO-006` | Proteção do root | A credencial institucional root de contingência é protegida e usada apenas para elevar sessão pessoal já autenticada, sem conta compartilhada de login direto; exigir MFA, TTL, auditoria e recuperação segura. |
 | `RF-ACESSO-007` | Controle de identidade e privilégios | O projeto **adapta** o template Laravel: `cliente`, `admin` e `super_admin` legados não são perfis normativos. Usuários humanos possuem conta pessoal vinculada obrigatoriamente a `pessoas`; capacidades provêm de encargo vigente. Elevação root temporária requer segunda autenticação, é irrestrita e auditada; desativação de contas, recuperação e rotação institucional têm autor identificado. |
 | `RF-ACESSO-008` | Permissões extras | O sistema atribui capacidades automaticamente por encargo ativo; delegações excepcionais exigem prazo, justificativa e auditoria, sem contornar exclusividade de Tesouraria e Kit no acesso ordinário; elevação root excepcional e explicitamente auditada tem acesso integral. |
@@ -426,7 +426,7 @@ flowchart TB
 
 | ID | Capacidade | Condição/requisito da fonte consolidada |
 |---|---|---|
-| `RF-KIT-015` | Serviço dedicado de rastreamento | Integrar o serviço [opastorello/correios-rastreamento](https://github.com/opastorello/correios-rastreamento) por API REST autenticada em rede privada; as informações oficiais de remessa permanecem no PostgreSQL do QuarenteNA. |
+| `RF-KIT-015` | Serviço dedicado de rastreamento | Integrar o serviço próprio [cirinho/rastreio-correios](https://github.com/cirinho/rastreio-correios) (stack `rastreio-correios`) por API REST autenticada em rede privada, com Bearer token em variável de ambiente/segredo e endpoints `GET /v1/rastreio/{codigo}` e `POST /v1/rastreio` (2–20 códigos); as informações oficiais de remessa permanecem no PostgreSQL do QuarenteNA; indisponibilidade não bloqueia o Kit e há reconsulta manual. |
 | `RF-KIT-016` | Atualização agendada e reprocessamento | Consultar periodicamente remessas não finalizadas com idempotência, limites, tratamento de falhas e mecanismo de reconsulta manual. |
 | `RF-KIT-017` | Proteção e consistência do rastreio | Normalizar eventos, rejeitar duplicatas, registrar data/hora e não divulgar destinatário, endereço ou telefone em interfaces e logs públicos. |
 | `RF-KIT-018` | Exclusividade do coordenador do kit | Somente Coordenador Kit Ingresso com mandato vigente pode acessar filas, contatos, endereços e remessas; mesa e root não possuem acesso de negócio ordinário; root elevado excepcionalmente pode intervir com registro pessoal de auditoria. |
@@ -500,7 +500,7 @@ flowchart TB
 | `RF-ADMINISTRACAO-002` | Tipos de reunião  | O sistema deve permitir configurar tipos/formato de reunião. |
 | `RF-ADMINISTRACAO-003` | Horários  | O sistema deve permitir configurar horários padrão. |
 | `RF-ADMINISTRACAO-004` | Textos de comandos  | O sistema deve permitir configurar textos retornados por comandos WhatsApp quando aplicável. |
-| `RF-ADMINISTRACAO-005` | Integrações  | O sistema deve permitir configurar credenciais e status de integrações em ambiente seguro, sem expor segredos publicamente. |
+| `RF-ADMINISTRACAO-005` | Integrações  | O sistema deve permitir configurar credenciais e status de integrações em ambiente seguro, sem expor segredos publicamente; inclui SMTP Gmail (app password em variável de ambiente) como capacidade compartilhada de e-mail transacional, além de Evolution API, ASAAS, Zoom e rastreio-correios. |
 | `RF-ADMINISTRACAO-006` | Jobs  | O sistema deve permitir ver status de jobs automáticos, como rastreamento, avisos de serviço e backups. |
 | `RF-ADMINISTRACAO-007` | Logs técnicos  | Coordenador Geral e Secretário Geral podem consultar logs técnicos; root somente em sessão excepcional registrada. Nenhuma dessas permissões expõe dados privados de kit ou tesouraria. |
 | `RF-ADMINISTRACAO-008` | Painel de integrações | Coordenador Geral, Secretário Geral e root excepcional podem configurar URL, API, webhook, parâmetros e testes; segredos mascarados/criptografados e alteração auditada. |
@@ -546,7 +546,7 @@ Os itens abaixo formalizam a decisão aprovada de migrar **todas as funções at
 | `RF-AUTOMACOES-003` | Ingresso para kit | Após **envio oficial da ata** (não no autossalvamento), criar pendência de Kit via outbox idempotente, substituindo `ata-kitingresso`; corrigir/anular gera solicitação de revisão humana. |
 | `RF-AUTOMACOES-004` | Solicitação de endereço | Substituir automações de `kit-ingresso` para solicitar endereço ao destinatário somente pelo canal autorizado. |
 | `RF-AUTOMACOES-005` | CEP e expedição | Substituir formatação de CEP, consulta de endereço, status de envio e mensagens previstas nos scripts. |
-| `RF-AUTOMACOES-006` | Rastreio postal | Usar `correios-rastreamento` no lugar das integrações de rastreio dispersas e registrar eventos únicos. |
+| `RF-AUTOMACOES-006` | Rastreio postal | Usar `cirinho/rastreio-correios` (stack `rastreio-correios`) no lugar das integrações de rastreio dispersas e registrar eventos únicos. |
 | `RF-AUTOMACOES-007` | Término de serviço | Reproduzir avisos previstos em `servico-terminio` (90, 60, 30, 15, 7, 3, 2, 1 dia e na conclusão) com regras configuráveis. |
 | `RF-AUTOMACOES-008` | Encargos concluídos | Encerrar encargos por regra aprovada, preservar histórico e refletir `VAGO` sem duplicar linhas. |
 | `RF-AUTOMACOES-009` | Robô WhatsApp | Migrar o workflow n8n `Robô` para processamento de comandos autenticado/autorizado. |
@@ -617,7 +617,7 @@ flowchart LR
 
 | ID | Comportamento obrigatório | Critério de aceite |
 |---|---|---|
-| `RF-ATENDIMENTO-001` | **Fale Conosco geral** recebe dúvidas, sugestões, reclamações, problemas e pedidos de ocultação/retificação, com relato em texto, contato de retorno opcional e protocolo. | Confirmar recebimento e **sempre avisar Coordenador Geral e Secretário Geral** por canal privado sanitizado; permitir pedido sem vínculo a entidade; iniciar análise humana sem alteração automática. |
+| `RF-ATENDIMENTO-001` | **Fale Conosco geral** recebe dúvidas, sugestões, reclamações, problemas e pedidos de ocultação/retificação, com relato em texto, contato de retorno opcional e protocolo. | Confirmar recebimento e **sempre avisar Coordenador Geral e Secretário Geral** por canal privado sanitizado (e-mail transacional) e também publicar aviso sanitizado no grupo da Mesa via Evolution API/WhatsApp, sem PII; permitir pedido sem vínculo a entidade; iniciar análise humana sem alteração automática. |
 | `RF-ATENDIMENTO-002` | Coordenador Geral e Secretário Geral triagem **todos os pedidos**; quando a solicitação identificar um registro, vinculá-lo ao chamado por tipo/ID permitidos ou posteriormente na análise, sem exigir esse dado para um contato genérico. Dados operacionais do Kit são tratados somente pelo Coordenador Kit após encaminhamento seguro. | Registrar responsável, decisão humana e motivo; se procedente, retificar/ocultar dado na fonte e projeções públicas com trilha e correlação ao protocolo, respondendo quando houver contato. Não expor PII do Kit à administração geral. |
 
 ### RF-RSG — Representação e relatório bimestral (1)
@@ -829,7 +829,7 @@ Para dados novos, a divulgação do **primeiro nome/apelido mínimo** segue a pr
 | Zoom | Eventos de reunião/participante | Identificador evento/reunião, horário e contagem derivada | Validar origem; deduplicar; não criar usuário nem perfil de presença |
 | ASAAS | Eventos financeiros | Identificador transação/evento, valor, status e categoria preliminar | Assinatura/autenticidade, idempotência e revisão de divergência |
 | Evolution API | Mensagens e comandos por grupo | Grupo autorizado, comando, resultado e status | Autenticidade, controle de acesso, rate limit, retry e logs minimizados |
-| Serviço `correios-rastreamento` + consulta CEP | Eventos de expedição e complementação de endereço | CEP e código quando necessários | Consentimento/finalidade, indisponibilidade e reconsulta manual |
+| Serviço `rastreio-correios` + consulta CEP | Eventos de expedição e complementação de endereço | CEP e código quando necessários | Consentimento/finalidade, indisponibilidade e reconsulta manual |
 | Google legado | Importação somente até o cutover | Export de cada planilha/documento com versão | Read-only, snapshot, reconciliação e conservação de evidências |
 | Dashboard público | Saída agregada do sistema | Indicadores aprovados | Nenhum acesso direto a PII ou export restrito |
 

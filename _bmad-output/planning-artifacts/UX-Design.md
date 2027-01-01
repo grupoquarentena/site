@@ -379,7 +379,7 @@ flowchart TB
   SOL --> END
   END -->|Sim| PREP[Preparar embalagem]
   PREP --> POST[Registrar código de remessa]
-  POST --> JOB[Consulta Correios por REST]
+  POST --> JOB[Consulta rastreio-correios por REST privado]
   JOB -->|Eventos válidos| HIST[Histórico de rastreamento]
   JOB -->|Falha| RET[Retry / consulta manual]
   RET --> JOB
@@ -399,7 +399,7 @@ flowchart TB
 | Integração indisponível | Apenas Coordenador Kit Ingresso | Última consulta e próximo retry | Atualização manual permitida e rastreável |
 
 
-O rastreio é processado pelo projeto [correios-rastreamento](https://github.com/opastorello/correios-rastreamento). **A interface não chama a API externa diretamente do navegador**: Laravel consulta o serviço por rede privada e aplica suas autorizações.
+O rastreio é processado pelo projeto próprio [cirinho/rastreio-correios](https://github.com/cirinho/rastreio-correios) (stack `rastreio-correios`). **A interface não chama a API externa diretamente do navegador**: Laravel consulta o serviço por rede privada autenticada (`Authorization: Bearer`, `GET /v1/rastreio/{codigo}` ou `POST /v1/rastreio` para 2–20 códigos) e aplica suas autorizações.
 
 
 ## 8. EXPERIÊNCIA — tesouraria e relatórios
@@ -558,7 +558,7 @@ flowchart TD
   G --> I
 ```
 
-Campos da pessoa: nome/apelido, contatos opcionais e localização geral; nunca exigir login para cadastro. **Ao se tornar operador/servidor da plataforma**, criar `usuario` pessoal com credencial e vínculo obrigatório à `pessoa`, sem contas fictícias para webhooks ou jobs. A confirmação de que dois registros históricos pertencem à mesma pessoa é humana; a interface deve exibir pistas úteis sem revelar dados restritos a quem não possui autorização.
+Campos da pessoa: nome/apelido, contatos opcionais e localização geral; nunca exigir login para cadastro. **Ao se tornar operador/servidor da plataforma**, criar `usuario` pessoal com e-mail obrigatório, senha inicial aleatória gerada pelo sistema e enviada por SMTP Gmail, e vínculo obrigatório à `pessoa`, sem contas fictícias para webhooks ou jobs. A confirmação de que dois registros históricos pertencem à mesma pessoa é humana; a interface deve exibir pistas úteis sem revelar dados restritos a quem não possui autorização.
 
 ### Elevação root sem conta compartilhada de login
 
@@ -594,11 +594,11 @@ flowchart LR
   D -->|Não proceder| J[Justificativa + resposta]
 ```
 
-O **Fale Conosco não se limita a anonimato**: também acolhe dúvidas, sugestões e problemas. O corpo da solicitação explica livremente o assunto; o vínculo com um registro específico pode ser incluído na triagem e é opcional. As solicitações poderão conter WhatsApp/e-mail para resposta. O solicitante recebe um protocolo e retorno; **Coordenador Geral e Secretário Geral** recebem alerta de triagem sem PII em grupo. Cabe a eles analisar pedidos editoriais, ocultar ou corrigir *a posteriori* quando procedente e registrar auditoria. **Não há ocultação automática por formulário.** A informação privativa do Kit é encaminhada somente ao Coordenador Kit, sem ampliar o acesso dos administradores aos contatos.
+O **Fale Conosco não se limita a anonimato**: também acolhe dúvidas, sugestões e problemas. O corpo da solicitação explica livremente o assunto; o vínculo com um registro específico pode ser incluído na triagem e é opcional. As solicitações poderão conter WhatsApp/e-mail para resposta. O solicitante recebe um protocolo e retorno; **Coordenador Geral e Secretário Geral** recebem alerta de triagem sem PII por e-mail e no grupo da Mesa via Evolution API/WhatsApp (decisão RF-ATENDIMENTO-001, 01/01/2027). Cabe a eles analisar pedidos editoriais, ocultar ou corrigir *a posteriori* quando procedente e registrar auditoria. **Não há ocultação automática por formulário.** A informação privativa do Kit é encaminhada somente ao Coordenador Kit, sem ampliar o acesso dos administradores aos contatos.
 
 ### Administração de automações para pessoas leigas
 
-**Contrato mínimo de tela — gestão de usuários:** listar/buscar pessoas, criar/ativar/desativar acesso pessoal, designar encargo, mostrar vigência e justificar revogação; impedir duas contas humanas para a mesma pessoa. **Contrato mínimo de tela — Fale Conosco:** caixa de entrada com protocolo, categoria geral, assunto, situação e responsável; detalhe restrito, associação opcional a registro, decisão e resposta. Em ambos, exigir Policy e trilha de auditoria. **Migração é via scripts/CLI + IA assistida com revisão humana**, sem funcionalidade de gestão de lotes no `/admin` nesta versão.
+**Contrato mínimo de tela — gestão de usuários:** listar/buscar pessoas, criar/ativar/desativar acesso pessoal, designar encargo, mostrar vigência e justificar revogação; impedir duas contas humanas para a mesma pessoa; no cadastro, exigir e-mail pessoal, gerar senha aleatória e confirmar apenas o envio por e-mail, sem exibir a senha (D3). **Contrato mínimo de tela — Fale Conosco:** caixa de entrada com protocolo, categoria geral, assunto, situação e responsável; detalhe restrito, associação opcional a registro, decisão e resposta. Em ambos, exigir Policy e trilha de auditoria. **Migração é via scripts/CLI + IA assistida com revisão humana**, sem funcionalidade de gestão de lotes no `/admin` nesta versão.
 
 
 | Tela | Componentes | Permissão usual |
