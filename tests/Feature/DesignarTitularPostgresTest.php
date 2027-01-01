@@ -192,6 +192,7 @@ class DesignarTitularPostgresTest extends TestCase
                 DB::rollBack();
                 DB::statement("SET lock_timeout = '5s'");
             }
+            $b->rollBack();
             // Após liberar, o mesmo insert direto passa; a segunda Mesa sobreposta é recusada pelo trigger.
             DB::beginTransaction();
             try {
