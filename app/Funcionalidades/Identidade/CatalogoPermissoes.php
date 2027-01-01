@@ -22,9 +22,7 @@ class CatalogoPermissoes
     public function garantir(): void
     {
         foreach (self::ITENS as $item) {
-            if (DB::table('permissoes')->where('chave', $item['chave'])->doesntExist()) {
-                DB::table('permissoes')->insert($item + ['created_at' => now(), 'updated_at' => now()]);
-            }
+            DB::table('permissoes')->insertOrIgnore($item + ['created_at' => now(), 'updated_at' => now()]);
         }
     }
 }

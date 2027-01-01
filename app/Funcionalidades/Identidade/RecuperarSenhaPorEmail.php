@@ -112,6 +112,14 @@ class RecuperarSenhaPorEmail
 
         $maxTentativas = max(1, (int) config('identidade.recuperacao_max_tentativas', 5));
         $resultado = DB::transaction(function () use ($email, $token, $novaSenha, $maxTentativas): array {
+            // Ordem única de bloqueio (usuário → token) para evitar deadlock com InvalidarAutenticacao.
+            $usuario = Usuario::query()
+                ->whereRaw('lower(email) = ?', [$email])
+                ->where('ativo', true)
+                ->where('pendente_ativacao', false)
+                ->whereHas('pessoa', fn ($q) => $q->where('ativo', true))
+                ->lockForUpdate()
+                ->first();
             $registro = DB::table('password_reset_tokens')->where('email', $email)->lockForUpdate()->first();
             $agora = CarbonImmutable::now('UTC');
             $expirado = ! $registro instanceof \stdClass
@@ -127,13 +135,6 @@ class RecuperarSenhaPorEmail
 
                 return ['erro' => 'Link de recuperação inválido ou expirado. Solicite uma nova recuperação.'];
             }
-            $usuario = Usuario::query()
-                ->whereRaw('lower(email) = ?', [$email])
-                ->where('ativo', true)
-                ->where('pendente_ativacao', false)
-                ->whereHas('pessoa', fn ($q) => $q->where('ativo', true))
-                ->lockForUpdate()
-                ->first();
             if (! $usuario instanceof Usuario) {
                 return ['erro' => 'Conta indisponível para recuperação por e-mail.'];
             }
