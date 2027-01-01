@@ -87,6 +87,19 @@ RF-MIGRACAO-007 em AC-01/04/05/06 e RF-MIGRACAO-008 em AC-02/03/06.
 
 ## Implementation Notes
 
+- **CLI:** `legado:analisar` (`--saida --ancora --pacote --entrada --pacote-sha256 --autorizacoes --operador --revisao-esperada`) lê o pacote (3.1+3.2) e as cópias autorizadas offline; autorização E3-A ação `analisar` para bootstrap `fontes.json|metadados` e cada fonte/classe do mapa, vinculada ao `pacote_sha256`; revalidação sob lock; negativa registrada.
+- **`VarreduraLegado`:** exige mapa versionado e inventário; lê CSV com os metadados do inventário (dialeto/limite), valida obrigatoriedade/tipo data/decimal/inteiro/booleano, relação incompleta, fórmula sem expressão/critério, linha duplicada e homônimos; achados determinísticos (`ACH-*`, `PEN-*`, ordenados por id) com origem/hash/linha/campo/índice, mapa/regras/parâmetros; nova geração imutável com `analise.jsonl` e contagens por fonte; replay idêntico reproduz o mesmo artefato; revisão obsoleta/hash divergente recusados.
+- **`CorrespondenciaLegado`:** NFKC/trim/espaços/casefold, chave sem acento, telefone normalizado só quando atributo permitido, candidatos com refs opacas, atributos comparados, razões e confiança qualitativa `baixa`, estado `pendente`; nenhum telefone/nome integral no resumo; sem fusão/vínculo/publicação.
+- **Limites:** somente fixtures sintéticas; gates E3-A/F/P/T/N/H seguem abertos; sem banco, rede, migrations, rotas ou admin.
+
+## Verification
+
+**Commands:**
+- `./scripts/testar.sh` — 284 testes PASS (2406 assertions); Pint/PHPStan PASS.
+- `./scripts/testar.sh --postgres` — 284 testes PASS nos dois esquemas (CI).
+- `git diff --check` — saída vazia e código zero.
+- Evidência dedicada: `AnalisarLegadoTest` (2) e `AnalisarLegadoCasosLimiteTest` (2), cobrindo achados, determinismo, negativa, ausência de mapa e correspondência sem PII.
+
 ## Spec Change Log
 
 ## Review Triage Log
