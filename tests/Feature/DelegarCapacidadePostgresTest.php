@@ -13,6 +13,7 @@ use App\Models\Permissao;
 use App\Models\PermissaoUsuario;
 use App\Models\Pessoa;
 use App\Models\Usuario;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\ExigePostgres;
@@ -25,6 +26,7 @@ class DelegarCapacidadePostgresTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-15 12:00:00', 'America/Bahia'));
         app(CatalogoEncargos::class)->garantir();
         foreach ([
             ['chave' => 'gestao_pessoas', 'descricao' => 'Gestão de pessoas', 'dominio' => 'identidade'],
@@ -170,5 +172,11 @@ class DelegarCapacidadePostgresTest extends TestCase
                 $this->addToAssertionCount(1);
             }
         }
+    }
+
+    protected function tearDown(): void
+    {
+        CarbonImmutable::setTestNow();
+        parent::tearDown();
     }
 }

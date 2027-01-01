@@ -178,13 +178,16 @@ class ManterConfiguracao
         });
     }
 
-    public function revogarReferencia(int $referenciaId, Usuario $ator): ReferenciaPublica
+    public function revogarReferencia(int $referenciaId, Usuario $ator, ?int $revisaoEsperada = null): ReferenciaPublica
     {
-        return DB::transaction(function () use ($referenciaId, $ator): ReferenciaPublica {
+        return DB::transaction(function () use ($referenciaId, $ator, $revisaoEsperada): ReferenciaPublica {
             $ator = $this->exigirAutoridadeVigente($ator);
             $referencia = ReferenciaPublica::query()->lockForUpdate()->find($referenciaId);
             if (! $referencia instanceof ReferenciaPublica) {
                 throw new \InvalidArgumentException('Referência inexistente.');
+            }
+            if ($revisaoEsperada !== null && (int) $referencia->revisao !== $revisaoEsperada) {
+                throw new ConflitoRevisaoException('A referência foi alterada por outra sessão. Recarregue antes de executar.');
             }
             if (! $referencia->ativa) {
                 throw new \InvalidArgumentException('Referência já revogada.');

@@ -2,9 +2,9 @@
 title: 'Triar pedidos e registrar decisão, encaminhamento e resposta humanos'
 type: 'feature'
 created: '2026-12-30'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: []
 ---
 
@@ -97,14 +97,36 @@ CL-05 — 4.8 consome o evento de 2.5 via 4.2 após commit. Revalidar flags, aut
 
 ## Implementation Notes
 
+- **Migrations** `2026_12_31_000022_triagem`: `solicitacoes_atendimento` ganha `responsavel_id` (FK restrict), `alvo_tipo`/`alvo_id` (CHECK de par no PostgreSQL), `pendencia`, `projecao_sanitizada`, `projecao_liberada_em`, `conferencia_ref`, `contato_liberado_cifrado` (cast `encrypted`) e CHECK de estado `recebida|em_analise|atendida|indeferida`; `tratamentos_atendimento` (UNIQUE `solicitacao_id, versao`; `autor_id`, `instante_utc`, CHECK de `acao`/`estado`/`resultado`, `decisao`, `motivo`, `conferencia_ref`, `projecao_sanitizada`, `efeito_ref`, `encaminhamento_ref`, `resposta_cifrada`/`destino_canal_cifrado` cifrados por cast, `correlacao`; FK restrict). Snapshot/`docs/banco/db.md` regenerados.
+- **`TratarSolicitacao`** (App\Funcionalidades\Comunicacao): gates **`triagem.habilitada=false`** e **`triagem.resposta_habilitada=false`** por padrão (E2-K/allowlist/canal/parâmetros 03/06/11 pendentes). `listar()` seleciona somente metadados, nunca carrega cifrados originais e **não impõe limite silencioso** (caixa única); filtros protocolo/categoria/estado/responsável e busca `q` restrita a protocolo e **projeção já liberada** (nunca busca no original cifrado); assunto não saneado aparece como "conteúdo aguardando conferência". Ações (todas com versão esperada sob `lockForUpdate`, autoridade revalidada sob lock, tratamento + trilha na mesma transação, rollback total em falha):
+  - **atribuir**: responsável precisa ser conta/pessoa ativas com encargo CG/SG vigente; estado `recebida→em_analise`; reatribuição possível após vacância/inativação; alerta sanitizado no detalhe.
+  - **conferir** (conferente E2-K: e-mail em `triagem.conferentes`, Coordenador do Kit **CKI** vigente ou elevação excepcional ativa): registra `conferencia_ref` e projeção sanitizada em texto puro (≤4000, sem `<>`); não libera ainda; leitura do original exibida apenas ao conferente e depois de **auditoria fail-closed** (`atendimento.original_lido`); CG/SG nunca recebem o original (Kit/PII fora de lista/detalhe/trilha).
+  - **controle de leitura sensível**: antes de entregar original/projeção/contato, o controlador revalida sob bloqueio a autoridade do leitor (conferente com e-mail homologado, CKI vigente bloqueado ou elevação; gestor CG/SG com designação bloqueada) — perda de autoridade entre a checagem e a leitura resulta em 403 sem conteúdo. **liberar**: confere conferência registrada e marca `projecao_liberada_em` (CG/SG passam a ver a projeção; leitura auditada fail-closed `atendimento.projecao_lida`); opcionalmente copia o contato original para `contato_liberado_cifrado` (visível **somente** ao responsável atribuído, leitura auditada fail-closed `atendimento.contato_lido`; trilha registra `atendimento.contato_liberado` sem valor; negar antes de exibir se trilha falhar). Sem contato o pedido segue normalmente.
+  - **vincular**: allowlist homologada `triagem.alvos_permitidos` (default vazia; `referencia_publica` demonstrada); exige par tipo/ID; valida existência e Policy do dono; negativa genérica "Alvo indisponível ou não autorizado." sem revelar existência/desautorização.
+  - **encaminhar**: exige projeção liberada; `encaminhamento_resultado=concluido` registra referência/motivo como providência confirmada; `pendente` deixa pendência "Encaminhamento pendente de confirmação" sem contar como conclusão.
+  - **executar**: exige decisão procedente vigente e **revisão esperada da própria referência** (`alvo_revisao`; obsoleta conflita); efeito real pelo **serviço do dono** (`ManterConfiguracao::revogarReferencia` — ocultação de referência pública), revalidando a autoridade da fonte (permissão de atendimento não substitui a do dono); falha reverte tudo; efeito já registrado não se repete.
+  - **decidir**: `procedente|improcedente` + motivo + situação de resposta explícita (`pendente|inviavel|registrada`); procedente sem efeito executado/encaminhamento fica `em_analise` com pendência "Efeito/encaminhamento pendente"; contato presente com resposta pendente mantém "Resposta pendente"; `inviavel` só sem contato; `registrada` exige tratamento `responder`; finais `atendida`/`indeferida` só com retorno registrado ou retorno inviável sem contato.
+  - **responder**: gate de homologação de canal; somente o responsável atribuído; exige contato liberado; texto/destino cifrados e fora de lista/trilha/flash; registra resultado declarado (`preparada|tentativa|entregue|falha|desconhecido`) sem envio automático; `desconhecido` mantém pendência "reconciliar" e bloqueia nova `tentativa` até reconciliação registrada; falha mantém pendência de nova tentativa.
+- **`SolicitacaoAtendimentoPolicy`** + Gates `atendimento.ver|view|gerir|conferir|liberar|ver_original|ver_contato|responder` (capacidade `gestao_atendimento` CG/SG na matriz; conferente restrito como acima; `atendimento.acesso.negado` auditado) e **`TriagemController`**: `/admin/pedidos` (GET filtros) e `/admin/pedidos/{id}` (GET detalhe + histórico permitido sem resposta/destino decifrados) + POSTs `atribuir|conferir|liberar|vincular|decidir|encaminhar|executar|responder` (validação manual sem flash de projeção/resposta/destino; `papel`/`poderes` proibidos); desabilitada exibe gate sanitizado sem listar/abrir conteúdo; leituras sensíveis fail-closed (falha de trilha → 503 sem conteúdo). Views `admin/pedidos.blade.php` e `admin/pedido.blade.php`; link no painel; CHANGELOG, `Arquitetura.md`, sprint-status (`2-6 done`, `epic-2 done`).
+
 ## Spec Change Log
 
+- Gates **E2-K**, **allowlist de alvos**, **canal/procedimento de resposta** e **parâmetros 03/06/11** permanecem abertos: triagem e resposta reais ficam **desabilitadas por padrão** (`triagem.habilitada=false`, `triagem.resposta_habilitada=false`, `alvos_permitidos=[]`, `conferentes=[]`); habilitação/uso foram provados apenas com configuração sintética de teste e dados sintéticos (recepção real desligada na 2.5); nada real foi triado/coletado.
+- **Kit (E9/parâmetros 05/09/12)**: corpo/contato/dados de Kit nunca entram em projeção/lista/HTML CG/SG nem em trilha; original só é exibido ao conferente legitimado após auditoria fail-closed; contato de retorno só ao responsável após liberação auditada.
+- **Resposta/avisos reais (4.8/4.2, parâmetros 08/13)**: registro mínimo manual com resultado declarado e comprovação de referência; nenhum envio automático, engine futura ou afirmação de entrega sem prova; RF-ATENDIMENTO-001 permanece parcial até integrações posteriores.
+- **E14-recuperação** aberto: análise de retenção/expurgo não exercida; sem dados reais.
+- Escopo não ampliado: sem busca full-text no original, sem anexos/downloads de terceiros, sem criação de destinatário fictício; caixa única inclui encaminhados sem fila paralela.
+
 ## Review Triage Log
+
+- Revisão adicional: leitura sensível, revalidação e auditoria na mesma transação; teste cobre a transação da leitura. Ressalva: a decisão considera qualquer encaminhamento concluído no histórico, inclusive quando há encaminhamento pendente posterior; requer revisão antes de habilitar o fluxo real.
+- Herdr Codex GPT-6.1 Terra medium (revisão): achados atendidos — revalidação da autoridade do conferente sob bloqueio antes de qualquer leitura/liberação (inclusive CKI bloqueado), caixa sem limite silencioso de 100, disputa real entre duas conexões no PostgreSQL (lock da linha + lock_timeout + conclusão única), revisão esperada da referência na execução do efeito, encaminhamento pendente não conta como conclusão, reconciliação de resultado desconhecido exige resultado comprovado e motivo, decisão procedente antes do efeito. Testes de delegação com relógio congelado no período das concessões (virada de data civil).
+- QA independente (3 modelos `gemini-web2api-go`) e revisão independente (todos os modelos + herdr) registradas na sessão; achados aplicados antes do merge.
 
 ## Verification
 
 **Commands:**
 - `./scripts/banco-atualizar.sh` -- snapshot e catálogo regenerados sem divergências inesperadas.
-- `./scripts/testar.sh` -- suíte Feature verde, incluindo TriagemTest e regressões de autenticação.
-- `./scripts/testar.sh --postgres` -- TriagemPostgresTest executado sem falhas nem omissões de concorrência.
+- `./scripts/testar.sh` — 235 testes PASS (1917 assertions), Pint/PHPStan PASS, exit 0.
+- `./scripts/testar.sh --postgres` — 235 testes PASS (2106 assertions) em schema direct e snapshot, exit 0.
 - `git diff --check` -- saída vazia e código zero.

@@ -289,6 +289,14 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | solicitacoes_atendimento | recebida_em | timestamp with time zone | NO |
 | solicitacoes_atendimento | created_at | timestamp with time zone | YES |
 | solicitacoes_atendimento | updated_at | timestamp with time zone | YES |
+| solicitacoes_atendimento | responsavel_id | bigint | YES |
+| solicitacoes_atendimento | alvo_tipo | character varying | YES |
+| solicitacoes_atendimento | alvo_id | character varying | YES |
+| solicitacoes_atendimento | pendencia | character varying | YES |
+| solicitacoes_atendimento | projecao_sanitizada | text | YES |
+| solicitacoes_atendimento | projecao_liberada_em | timestamp with time zone | YES |
+| solicitacoes_atendimento | conferencia_ref | character varying | YES |
+| solicitacoes_atendimento | contato_liberado_cifrado | text | YES |
 | tipos_reuniao | id | bigint | NO |
 | tipos_reuniao | nome | character varying | NO |
 | tipos_reuniao | formato | character varying | NO |
@@ -297,6 +305,25 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | tipos_reuniao | versao | bigint | NO |
 | tipos_reuniao | created_at | timestamp with time zone | YES |
 | tipos_reuniao | updated_at | timestamp with time zone | YES |
+| tratamentos_atendimento | id | bigint | NO |
+| tratamentos_atendimento | solicitacao_id | bigint | NO |
+| tratamentos_atendimento | versao | bigint | NO |
+| tratamentos_atendimento | autor_id | bigint | NO |
+| tratamentos_atendimento | instante_utc | timestamp with time zone | NO |
+| tratamentos_atendimento | acao | character varying | NO |
+| tratamentos_atendimento | estado | character varying | NO |
+| tratamentos_atendimento | decisao | character varying | YES |
+| tratamentos_atendimento | motivo | character varying | YES |
+| tratamentos_atendimento | conferencia_ref | character varying | YES |
+| tratamentos_atendimento | projecao_sanitizada | text | YES |
+| tratamentos_atendimento | efeito_ref | character varying | YES |
+| tratamentos_atendimento | encaminhamento_ref | character varying | YES |
+| tratamentos_atendimento | resposta_cifrada | text | YES |
+| tratamentos_atendimento | destino_canal_cifrado | text | YES |
+| tratamentos_atendimento | resultado | character varying | YES |
+| tratamentos_atendimento | correlacao | character varying | NO |
+| tratamentos_atendimento | created_at | timestamp with time zone | YES |
+| tratamentos_atendimento | updated_at | timestamp with time zone | YES |
 | usuarios | id | bigint | NO |
 | usuarios | pessoa_id | bigint | NO |
 | usuarios | email | character varying | NO |
