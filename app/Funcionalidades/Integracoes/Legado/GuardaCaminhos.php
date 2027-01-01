@@ -117,11 +117,20 @@ final class GuardaCaminhos
         if (! is_dir($dir) || is_link($dir)) {
             throw new DiagnosticoLegadoException('Destino de gravação inválido.', 'CAMINHO_INVALIDO');
         }
-        $fp = @fopen($caminho, 'xb');
+        $umaskAnterior = umask(0077);
+        try {
+            $fp = @fopen($caminho, 'xb');
+        } finally {
+            umask($umaskAnterior);
+        }
         if ($fp === false) {
             throw new DiagnosticoLegadoException('Não foi possível criar arquivo exclusivo.', 'GRAVACAO_FALHA');
         }
         try {
+            $statFp = fstat($fp);
+            if ($statFp === false || (int) $statFp['nlink'] !== 1 || (($statFp['mode'] & 0170000) !== 0100000)) {
+                throw new DiagnosticoLegadoException('Arquivo criado em condição insegura.', 'CAMINHO_INSEGURO');
+            }
             $escrito = 0;
             $total = strlen($conteudo);
             while ($escrito < $total) {
@@ -137,7 +146,6 @@ final class GuardaCaminhos
         } finally {
             fclose($fp);
         }
-        @chmod($caminho, 0600);
     }
 
     /**

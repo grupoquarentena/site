@@ -500,6 +500,16 @@ class CatalogarLegadoCasosLimiteTest extends TestCase
         $this->assertSame(1, $aberto['revisao']);
     }
 
+    public function test_mesmo_pacote_com_outra_ancora_na_mesma_saida_e_recusado(): void
+    {
+        $this->preparar("Nome,Valor\nLia,10\n");
+        $this->artisan('legado:catalogar', $this->legado->comando())->assertSuccessful();
+        $antes = hash_file('sha256', $this->legado->saida.'/geracoes/0001/manifesto.json');
+        $this->artisan('legado:catalogar', $this->legado->comando(['--ancora' => $this->legado->raiz.'/ancora-b']))->assertFailed();
+        $this->assertSame($antes, hash_file('sha256', $this->legado->saida.'/geracoes/0001/manifesto.json'));
+        $this->assertDirectoryDoesNotExist($this->legado->saida.'/geracoes/0002');
+    }
+
     public function test_arquivo_de_dados_ou_metadados_alterado_antes_do_commit_nao_publica(): void
     {
         $this->preparar("Nome,Valor\nLia,10\n");

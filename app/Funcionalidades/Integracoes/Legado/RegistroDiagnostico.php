@@ -36,7 +36,7 @@ class RegistroDiagnostico
         $tmp = null;
         $alvo = null;
         try {
-            $this->fixarPacoteDaSaida($saida, $pacoteId);
+            $this->fixarPacoteDaSaida($saida, $pacoteId, $ancora);
             $fpAncora = $this->abrirTrava($ancora.'/.lock-'.$pacoteId);
             $arquivoAncora = $ancora.'/'.$pacoteId.'.json';
             $revisao = 1;
@@ -255,8 +255,9 @@ class RegistroDiagnostico
             throw new DiagnosticoLegadoException('Identificador de pacote inválido.', 'PACOTE_INVALIDO');
         }
         if (is_file($saida.'/.pacote') || is_link($saida.'/.pacote')) {
-            if (is_link($saida.'/.pacote') || trim((string) file_get_contents($saida.'/.pacote')) !== $pacoteId) {
-                throw new DiagnosticoLegadoException('Saída pertence a outro pacote ou é insegura.', 'PACOTE_DIVERGENTE');
+            $vinculo = $this->lerVinculoPacote($saida);
+            if ($vinculo === null || $vinculo['pacote_id'] !== $pacoteId || ! hash_equals($this->identidadeAncora($ancora), $vinculo['ancora_sha256'])) {
+                throw new DiagnosticoLegadoException('Saída pertence a outro pacote/âncora ou é insegura.', 'PACOTE_DIVERGENTE');
             }
         }
         $caminhoAncora = $ancora.'/'.$pacoteId.'.json';
@@ -474,14 +475,19 @@ class RegistroDiagnostico
             if (is_link($alvo)) {
                 throw new DiagnosticoLegadoException('Registro de auditoria inseguro.', 'CAMINHO_INSEGURO');
             }
-            if (file_exists($alvo)) {
-                $stat = @lstat($alvo);
-                if ($stat === false || ! is_file($alvo) || (int) $stat['nlink'] !== 1) {
+            $existia = file_exists($alvo);
+            $statAntes = null;
+            if ($existia) {
+                $statAntes = @lstat($alvo);
+                if ($statAntes === false || ! is_file($alvo) || (int) $statAntes['nlink'] !== 1) {
                     throw new DiagnosticoLegadoException('Registro de auditoria inseguro.', 'CAMINHO_INSEGURO');
                 }
-                $fp = @fopen($alvo, 'ab');
-            } else {
-                $fp = @fopen($alvo, 'xb');
+            }
+            $umaskAnterior = umask(0077);
+            try {
+                $fp = $existia ? @fopen($alvo, 'ab') : @fopen($alvo, 'xb');
+            } finally {
+                umask($umaskAnterior);
             }
             if ($fp === false) {
                 throw new DiagnosticoLegadoException('Falha ao abrir registro de auditoria.', 'AUDITORIA_FALHA');
@@ -491,11 +497,19 @@ class RegistroDiagnostico
                 if ($statFp === false || (int) $statFp['nlink'] !== 1 || (($statFp['mode'] & 0170000) !== 0100000)) {
                     throw new DiagnosticoLegadoException('Registro de auditoria inseguro.', 'CAMINHO_INSEGURO');
                 }
-                @chmod($alvo, 0600);
+                if ($statAntes !== null && ($statAntes['dev'] !== $statFp['dev'] || $statAntes['ino'] !== $statFp['ino'])) {
+                    throw new DiagnosticoLegadoException('Registro de auditoria alterado durante a abertura.', 'CAMINHO_INSEGURO');
+                }
+                if (($statFp['mode'] & 0077) !== 0) {
+                    throw new DiagnosticoLegadoException('Registro de auditoria com permissões excessivas.', 'CAMINHO_INSEGURO');
+                }
                 $linha = JsonCanonico::codificar(Redator::valor($evento))."\n";
                 $escrito = fwrite($fp, $linha);
                 if ($escrito === false || $escrito !== strlen($linha) || ! fflush($fp)) {
                     throw new DiagnosticoLegadoException('Falha ao persistir registro de auditoria.', 'AUDITORIA_FALHA');
+                }
+                if (function_exists('fsync')) {
+                    @fsync($fp);
                 }
             } finally {
                 fclose($fp);
@@ -514,22 +528,32 @@ class RegistroDiagnostico
         if (is_link($caminho)) {
             throw new DiagnosticoLegadoException('Trava de custódia insegura.', 'CAMINHO_INSEGURO');
         }
+        $statAntes = null;
         if (file_exists($caminho)) {
-            $statTrava = @lstat($caminho);
-            if ($statTrava === false || (int) $statTrava['nlink'] !== 1) {
+            $statAntes = @lstat($caminho);
+            if ($statAntes === false || ! is_file($caminho) || (int) $statAntes['nlink'] !== 1) {
                 throw new DiagnosticoLegadoException('Trava de custódia insegura.', 'CAMINHO_INSEGURO');
             }
         }
-        $fp = @fopen($caminho, 'c+');
+        $umaskAnterior = umask(0077);
+        try {
+            $fp = @fopen($caminho, 'c+');
+        } finally {
+            umask($umaskAnterior);
+        }
         if ($fp === false) {
             throw new DiagnosticoLegadoException('Não foi possível travar a custódia do pacote.', 'CUSTODIA_FALHA');
         }
         $statFp = fstat($fp);
-        if ($statFp === false || (int) $statFp['nlink'] !== 1) {
+        if ($statFp === false || (int) $statFp['nlink'] !== 1 || (($statFp['mode'] & 0170000) !== 0100000)
+            || ($statAntes !== null && ($statAntes['dev'] !== $statFp['dev'] || $statAntes['ino'] !== $statFp['ino']))) {
             fclose($fp);
             throw new DiagnosticoLegadoException('Trava de custódia insegura.', 'CAMINHO_INSEGURO');
         }
-        @chmod($caminho, 0600);
+        if (($statFp['mode'] & 0077) !== 0) {
+            fclose($fp);
+            throw new DiagnosticoLegadoException('Trava de custódia com permissões excessivas.', 'CAMINHO_INSEGURO');
+        }
         if (! flock($fp, LOCK_EX)) {
             fclose($fp);
             throw new DiagnosticoLegadoException('Não foi possível travar a custódia do pacote.', 'CUSTODIA_FALHA');
@@ -538,24 +562,52 @@ class RegistroDiagnostico
         return $fp;
     }
 
-    private function fixarPacoteDaSaida(string $saida, string $pacoteId): void
+    private function identidadeAncora(string $ancora): string
+    {
+        $real = realpath($ancora);
+        if ($real === false) {
+            throw new DiagnosticoLegadoException('Âncora de custódia inválida.', 'CUSTODIA_FALHA');
+        }
+
+        return hash('sha256', $real);
+    }
+
+    /**
+     * @return array{pacote_id: string, ancora_sha256: string}|null
+     */
+    private function lerVinculoPacote(string $saida): ?array
     {
         $arquivo = $saida.'/.pacote';
+        try {
+            $leitura = GuardaCaminhos::lerArquivoEstavel($arquivo, 4096);
+        } catch (DiagnosticoLegadoException) {
+            return null;
+        }
+        $dados = json_decode($leitura['conteudo'], true);
+        if (! is_array($dados) || ! is_string($dados['pacote_id'] ?? null) || ! is_string($dados['ancora_sha256'] ?? null)) {
+            return null;
+        }
+
+        return ['pacote_id' => $dados['pacote_id'], 'ancora_sha256' => $dados['ancora_sha256']];
+    }
+
+    private function fixarPacoteDaSaida(string $saida, string $pacoteId, string $ancora): void
+    {
+        $arquivo = $saida.'/.pacote';
+        $ancoraId = $this->identidadeAncora($ancora);
         if (is_link($arquivo)) {
             throw new DiagnosticoLegadoException('Pacote da saída inseguro.', 'CAMINHO_INSEGURO');
         }
         if (file_exists($arquivo)) {
-            $stat = @lstat($arquivo);
-            if ($stat === false || ! is_file($arquivo) || (int) $stat['nlink'] !== 1) {
-                throw new DiagnosticoLegadoException('Pacote da saída inseguro.', 'CAMINHO_INSEGURO');
-            }
-            if (trim((string) file_get_contents($arquivo)) !== $pacoteId) {
-                throw new DiagnosticoLegadoException('Saída pertence a outro pacote.', 'PACOTE_DIVERGENTE');
+            $vinculo = $this->lerVinculoPacote($saida);
+            if ($vinculo === null || $vinculo['pacote_id'] !== $pacoteId || ! hash_equals($ancoraId, $vinculo['ancora_sha256'])) {
+                throw new DiagnosticoLegadoException('Saída pertence a outro pacote ou âncora.', 'PACOTE_DIVERGENTE');
             }
 
             return;
         }
-        GuardaCaminhos::escreverExclusivo($arquivo, $pacoteId."\n");
+        $conteudo = JsonCanonico::codificar(['ancora_sha256' => $ancoraId, 'pacote_id' => $pacoteId])."\n";
+        GuardaCaminhos::escreverExclusivo($arquivo, $conteudo);
     }
 
     /**
