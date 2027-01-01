@@ -60,7 +60,7 @@ development_status:
   epic-2-retrospective: done
 
   epic-3: backlog
-  3-1-catalogar-fontes-e-rotinas-a-partir-de-cópias-autorizadas-ve: ready-for-dev
+  3-1-catalogar-fontes-e-rotinas-a-partir-de-cópias-autorizadas-ve: done
   3-2-mapear-cada-campo-e-regra-para-destino-ou-tratamento-justifi: ready-for-dev
   3-3-varrer-inconsistências-e-sugerir-correspondências-sem-consol: ready-for-dev
   3-4-registrar-decisões-humanas-e-entregar-diagnóstico-reabrível: ready-for-dev
