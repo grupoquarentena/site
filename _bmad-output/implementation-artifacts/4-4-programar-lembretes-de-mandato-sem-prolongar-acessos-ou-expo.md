@@ -83,11 +83,22 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 
 ## Implementation Notes
 
+- Reutiliza `rotinas_programadas` (chave `lembretes_mandato`, agenda JSON com marcos 90/60/30/15/7/3/2/1, grupo autorizado, contato operacional/consentimento, modelo aprovado), `execucoes_rotinas` e outbox `mensagens_saida`; sem migration nova.
+- `ProgramarLembretes` calcula marcos e conclusão natural em America/Bahia/UTC (D2), sem avalanche retroativa (somente dia exato), reserva idempotente por `lembrete:{designacao}:{marco}:{destino}` com advisory lock PostgreSQL, contato operacional privado de `Pessoa.telefone_cipher` (cifrado) distinto do Kit, grupo sanitizado sem contato/fundamento, pendência explícita `suspenso` quando contato ausente/consentimento negado; trilha e execução na mesma transação; jobs enfileirados após commit; comando `comunicacao:lembretes` agendado a cada minuto.
+- `EnviarMensagem` passou a aceitar destino privado originado de rotina com revalidação de rotina ativa/versão/modelo/consentimento/designação vigente e telefone coincidente; entrega/destituição/expiração/desativação suspendem sem HTTP; envio não altera mandato nem capacidade. Policy `LembreteMandatoPolicy` separa leitura de configuração/habilitação; UI no-store, sanitizada, com última/próxima execução e sem contato.
+- Testes `LembreteMandatoTest` (3/35) cobrem Policy/anônimo/negativa, marcos/idempotência/Jobs/trilha sem telefone, pendência sem contato, conclusão única, revalidação pós-entrega e rollback por falha de trilha. Acessibilidade visual manual pendente.
+
 ## Spec Change Log
 
 ## Review Triage Log
 
+- QA independente (carbon/hydrogen/neon): consentimento passou a ser individual e versionado por pessoa em `configuracoes` (`lembrete.consent.{id}`), com registro auditado e revalidação no worker; toda origem rotina (grupo ou privado) revalida designação/titular, status ativo/concluído, data de término e marco devido hoje em America/Bahia (mudança de término, entrega, destituição ou atraso suspendem); falha durante execução deixa `execucoes_rotinas.status=falha` com erro redigido, sem envio parcial. UI adiciona consentimento individual sem expor telefone; testes ajustados.
+- Herdr rodada 1: destino de grupo restrito à finalidade `servico` na configuração e no worker; lembretes exigem modelo próprio aprovado no catálogo (rejeita legado de teste) e renderiza somente variáveis permitidas com contexto seguro (`prazo` civil, protocolo, categoria, grupo), suspendendo se variável sem contexto; rotina ausente/desabilitada encerra execução como sucesso com erro redigido; teste processa envio real fake com conteúdo renderizado e depois suspende após entrega.
+
 ## Verification
+
+- `LembreteMandatoTest` 3/35; suíte SQLite **329 passed (2932 assertions)**; PostgreSQL direct+snapshot **329 passed (3136 assertions)**; Pint/PHPStan OK; sem migration nova.
+- Acessibilidade visual manual pendente declarada.
 
 **Commands:**
 

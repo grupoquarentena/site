@@ -94,6 +94,26 @@ class VersionarModelo
         }, $valido['conteudo']);
     }
 
+    /** @param array<string, scalar> $contexto */
+    public function renderizarComContexto(string $conteudo, array $contexto): string
+    {
+        $valido = $this->validarConteudo($conteudo, 'mensagem');
+        $permitidas = (array) config('comunicacao.modelos.variaveis', []);
+
+        return (string) preg_replace_callback('/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/', function (array $m) use ($contexto, $permitidas): string {
+            $chave = strtolower((string) $m[1]);
+            if (! array_key_exists($chave, $permitidas) || ! array_key_exists($chave, $contexto)) {
+                throw new MensagemIndisponivelException('Variável do modelo sem contexto autorizado: '.$chave);
+            }
+            $valor = (string) $contexto[$chave];
+            if (preg_match('/[<>\x00-\x1F\x7F]/', $valor) === 1) {
+                throw new MensagemIndisponivelException('Valor de variável contém caracteres não permitidos.');
+            }
+
+            return $valor;
+        }, $valido['conteudo']);
+    }
+
     public function salvar(string $chave, string $nome, string $tipo, string $conteudo, int $versaoEsperada, Usuario $ator): VersaoModelo
     {
         $chave = trim($chave);
