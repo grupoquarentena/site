@@ -74,7 +74,7 @@ development_status:
   4-5-divulgar-cada-ocorrência-no-horário-configurado: done
   4-6-diagnosticar-execuções-e-integrações-sem-acessar-conteúdo-pr: done
   4-7-administrar-configurações-e-rotinas-segundo-dono-e-ação-perm: done
-  4-8-notificar-privadamente-cg-e-sg-de-cada-protocolo-sem-expor-s: ready-for-dev
+  4-8-notificar-privadamente-cg-e-sg-de-cada-protocolo-sem-expor-s: done
   epic-4-retrospective: optional
 
   epic-5: backlog

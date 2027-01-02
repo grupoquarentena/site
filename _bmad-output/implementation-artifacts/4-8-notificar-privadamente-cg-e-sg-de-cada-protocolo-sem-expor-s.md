@@ -105,3 +105,8 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 - `git diff --check` -- saída vazia e código zero.
 
 Observar servidor leigo a 360/375/768/1024/1440 px e zoom 200%, teclado e leitor, contraste AA, movimento reduzido e ausência de rolagem horizontal essencial.
+
+## Retrospectiva (Story 4.8)
+
+- **Funcionou:** obrigações lógicas por evento+papel sem config/autor fictício, resolução atual de titulares, e-mail sanitizado fora da transação com reserva+TLL e revalidação de destinatário/gate, aviso à Mesa pela outbox 4.2 com origem evento e contexto sanitizado, replay/troca de titular sem reabertura e incerteza sem retry cego.
+- **A melhorar:** teste com avanço de relógio entre reserva e SMTP (MINOR Herdr), prova de entrega/aceite real e procedimento de contingência para vacância/guarda (gates abertos).
