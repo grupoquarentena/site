@@ -124,6 +124,7 @@ class ModeloMensagemTest extends TestCase
             ->assertSessionHasErrors('conteudo');
         $this->actingAs($gestor)->post('/admin/modelos/previa', ['modelo_id' => $modelo->id, 'versao' => 1])->assertRedirect()->assertSessionHas('previa_aprovacao');
         $previaId1 = (int) session('previa_aprovacao')['previa_id'];
+        $this->actingAs($gestor)->get('/admin/modelos')->assertOk()->assertSee('name="previa_id" value="'.$previaId1.'"', false);
         $this->actingAs($gestor)->post('/admin/modelos/aprovar', ['modelo_id' => $modelo->id, 'versao' => 1, 'revisao_esperada' => 1, 'previa_id' => $previaId1])->assertRedirect();
         $this->assertTrue($modelo->fresh()->ativo);
         $this->assertSame(1, (int) $modelo->fresh()->versao);

@@ -24,10 +24,16 @@
                     @foreach ($m['versoes'] as $v)
                         v{{ $v['versao'] }} {{ $v['aprovado'] ? 'aprovada' : 'rascunho' }}
                         @if (! $v['aprovado'])
-                            <form method="POST" action="{{ route('admin.modelos.executar', ['acao' => 'aprovar']) }}">
-                                @csrf<input type="hidden" name="modelo_id" value="{{ $m['id'] }}"><input type="hidden" name="versao" value="{{ $v['versao'] }}"><input type="hidden" name="revisao_esperada" value="{{ $m['revisao'] }}">
-                                <button type="submit">Aprovar v{{ $v['versao'] }}</button>
+                            <form method="POST" action="{{ route('admin.modelos.executar', ['acao' => 'previa']) }}">
+                                @csrf<input type="hidden" name="modelo_id" value="{{ $m['id'] }}"><input type="hidden" name="versao" value="{{ $v['versao'] }}"><input type="hidden" name="tipo_previa" value="teste">
+                                <button type="submit">Conferir prévia v{{ $v['versao'] }}</button>
                             </form>
+                            @if (($previaAprovacao['versao_id'] ?? null) === $v['id'])
+                                <form method="POST" action="{{ route('admin.modelos.executar', ['acao' => 'aprovar']) }}">
+                                    @csrf<input type="hidden" name="modelo_id" value="{{ $m['id'] }}"><input type="hidden" name="versao" value="{{ $v['versao'] }}"><input type="hidden" name="revisao_esperada" value="{{ $m['revisao'] }}"><input type="hidden" name="previa_id" value="{{ $previaAprovacao['previa_id'] }}">
+                                    <button type="submit">Aprovar v{{ $v['versao'] }} conferida</button>
+                                </form>
+                            @endif
                         @endif
                     @endforeach
                 </td>
