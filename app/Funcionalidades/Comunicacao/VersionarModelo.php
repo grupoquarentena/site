@@ -188,26 +188,35 @@ class VersionarModelo
 
     public function registrarPrevia(int $modeloId, int $versao, Usuario $ator): PreviaModelo
     {
-        $modelo = ModeloMensagem::query()->find($modeloId);
-        if (! $modelo instanceof ModeloMensagem) {
-            throw new \InvalidArgumentException('Modelo inexistente.');
-        }
-        $registro = VersaoModelo::query()->where('modelo_id', $modeloId)->where('versao', $versao)->first();
-        if (! $registro instanceof VersaoModelo) {
-            throw new \InvalidArgumentException('Versão de rascunho inexistente para prévia.');
-        }
-        $conteudo = (string) $registro->getAttribute('conteudo_cipher');
-        $this->validarConteudo($conteudo, (string) $modelo->tipo);
-        $previa = new PreviaModelo;
-        $previa->modelo_id = $modeloId;
-        $previa->versao = $versao;
-        $previa->hash_conteudo = hash('sha256', $conteudo);
-        $previa->operador_id = $ator->getKey();
-        $previa->criado_em = CarbonImmutable::now()->utc();
-        $previa->usado_em = null;
-        $previa->save();
+        return DB::transaction(function () use ($modeloId, $versao, $ator): PreviaModelo {
+            $ator = $this->exigirAutoridadeLeitura($ator);
+            $modelo = ModeloMensagem::query()->find($modeloId);
+            if (! $modelo instanceof ModeloMensagem) {
+                throw new \InvalidArgumentException('Modelo inexistente.');
+            }
+            $registro = VersaoModelo::query()->where('modelo_id', $modeloId)->where('versao', $versao)->first();
+            if (! $registro instanceof VersaoModelo) {
+                throw new \InvalidArgumentException('Versão de rascunho inexistente para prévia.');
+            }
+            $conteudo = (string) $registro->getAttribute('conteudo_cipher');
+            $this->validarConteudo($conteudo, (string) $modelo->tipo);
+            $previa = new PreviaModelo;
+            $previa->modelo_id = $modeloId;
+            $previa->versao = $versao;
+            $previa->hash_conteudo = hash('sha256', $conteudo);
+            $previa->operador_id = $ator->getKey();
+            $previa->criado_em = CarbonImmutable::now()->utc();
+            $previa->usado_em = null;
+            $previa->save();
+            $this->auditoria->registrar([
+                'usuario_id' => $ator->getKey(), 'ator_tipo' => 'usuario', 'correlacao_id' => (string) Str::uuid(),
+                'origem' => 'web', 'modulo' => 'comunicacao', 'acao' => 'modelo.previa_emitida',
+                'entidade' => 'previas_modelo', 'entidade_id' => (string) $previa->getKey(),
+                'depois' => ['previa_id' => (int) $previa->getKey(), 'modelo_id' => $modeloId, 'versao' => $versao, 'operador_id' => (int) $ator->getKey()],
+            ]);
 
-        return $previa->refresh();
+            return $previa->refresh();
+        });
     }
 
     public function aprovar(int $modeloId, int $versao, int $revisaoEsperada, Usuario $ator, int $previaId): VersaoModelo
@@ -379,6 +388,20 @@ class VersionarModelo
         }
 
         return null;
+    }
+
+    private function exigirAutoridadeLeitura(Usuario $ator): Usuario
+    {
+        $atual = Usuario::query()->lockForUpdate()->find($ator->getKey());
+        $pessoa = $atual instanceof Usuario ? Pessoa::query()->lockForUpdate()->find($atual->pessoa_id) : null;
+        $vigente = $atual instanceof Usuario && $pessoa instanceof Pessoa && $atual->ativo && $pessoa->ativo
+            && $this->capacidades->travarEConfirmarVigencia((int) $atual->pessoa_id)
+            && $this->capacidades->pode((int) $atual->pessoa_id, 'gestao_comunicacao', null, 'leitura');
+        if (! $vigente) {
+            throw new AuthorizationException('Autoridade revogada no momento da operação.');
+        }
+
+        return $atual;
     }
 
     private function exigirAutoridade(Usuario $ator): Usuario

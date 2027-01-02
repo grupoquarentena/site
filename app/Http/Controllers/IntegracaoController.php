@@ -26,6 +26,19 @@ class IntegracaoController extends Controller
     public function index(Request $request): Response
     {
         $this->autorizar($request, 'viewAny');
+        try {
+            $this->auditoria->registrar([
+                'usuario_id' => $request->user() instanceof Usuario ? $request->user()->getKey() : null,
+                'ator_tipo' => $request->user() instanceof Usuario ? 'usuario' : 'sistema',
+                'correlacao_id' => (string) Str::uuid(),
+                'origem' => 'web',
+                'modulo' => 'comunicacao',
+                'acao' => 'integracao.listada',
+                'entidade' => 'integracoes',
+            ]);
+        } catch (Throwable) {
+            abort(503, 'Não foi possível registrar a leitura administrativa.');
+        }
 
         return response()->view('admin.integracoes', [
             'integracoes' => $this->servico->listar(),
