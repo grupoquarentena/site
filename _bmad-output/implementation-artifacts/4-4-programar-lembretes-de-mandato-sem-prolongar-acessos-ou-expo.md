@@ -107,3 +107,8 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 - `git diff --check` -- saída vazia e código zero.
 
 Observar servidor leigo a 360/375/768/1024/1440 px e zoom 200%, teclado e leitor, contraste AA, movimento reduzido e ausência de rolagem horizontal essencial.
+
+## Retrospectiva (Story 4.4)
+
+- **Funcionou:** marcos D2 exatos em America/Bahia/UTC sem avalanche, reserva idempotente com lock, consentimento individual versionado, revalidação de designação/término/marco/entrega no worker, pendência explícita sem contato e grupo sanitizado restrito a serviço; conteúdo usa modelo aprovado com variáveis em contexto seguro.
+- **A melhorar:** usar `Vigencia::terminoExclusivo()` também na apresentação do prazo (MINOR registrado no Herdr); próximas histórias reutilizam rotina/execução e outbox.
