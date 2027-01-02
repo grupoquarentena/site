@@ -72,8 +72,8 @@ development_status:
   4-3-versionar-modelos-de-mensagem-e-textos-de-comandos-com-prévi: done
   4-4-programar-lembretes-de-mandato-sem-prolongar-acessos-ou-expo: done
   4-5-divulgar-cada-ocorrência-no-horário-configurado: done
-  4-6-diagnosticar-execuções-e-integrações-sem-acessar-conteúdo-pr: ready-for-dev
-  4-7-administrar-configurações-e-rotinas-segundo-dono-e-ação-perm: ready-for-dev
+  4-6-diagnosticar-execuções-e-integrações-sem-acessar-conteúdo-pr: done
+  4-7-administrar-configurações-e-rotinas-segundo-dono-e-ação-perm: done
   4-8-notificar-privadamente-cg-e-sg-de-cada-protocolo-sem-expor-s: ready-for-dev
   epic-4-retrospective: optional
 

@@ -105,3 +105,8 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 - `git diff --check` -- saída vazia e código zero.
 
 Observar servidor leigo a 360/375/768/1024/1440 px e zoom 200%, teclado e leitor, contraste AA, movimento reduzido e ausência de rolagem horizontal essencial.
+
+## Retrospectiva (Story 4.7)
+
+- **Funcionou:** catálogo de donos no servidor, capacidades separadas por ação, revalidação sob lock, bloqueio de payload arbitrário e alinhamento da agenda de lembretes aos marcos 4.4.
+- **A melhorar:** leitura filtrada por dono para TR/CKI quando os módulos privados existirem e pré-condições de habilitação revalidadas também no serviço de cada rotina.
