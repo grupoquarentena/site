@@ -46,6 +46,23 @@ return new class extends Migration
             DB::statement('ALTER TABLE versoes_modelo ADD CONSTRAINT versoes_modelo_versao_check CHECK (versao >= 1)');
             DB::statement("ALTER TABLE versoes_modelo ADD CONSTRAINT versoes_modelo_conteudo_check CHECK (conteudo_cipher <> '')");
             DB::statement('ALTER TABLE mensagens_saida ADD CONSTRAINT mensagens_saida_modelo_id_foreign FOREIGN KEY (modelo_id) REFERENCES modelos_mensagem(id) ON DELETE RESTRICT');
+
+            DB::statement("CREATE OR REPLACE FUNCTION quarentena_protege_versao_modelo() RETURNS trigger AS $$
+            BEGIN
+                IF TG_OP = 'DELETE' THEN
+                    RAISE EXCEPTION 'Versão de modelo não pode ser excluída';
+                END IF;
+                IF NEW.modelo_id IS DISTINCT FROM OLD.modelo_id OR NEW.versao IS DISTINCT FROM OLD.versao
+                   OR NEW.conteudo_cipher IS DISTINCT FROM OLD.conteudo_cipher
+                   OR NEW.variaveis::text IS DISTINCT FROM OLD.variaveis::text
+                   OR NEW.autor_id IS DISTINCT FROM OLD.autor_id OR NEW.criado_em IS DISTINCT FROM OLD.criado_em
+                   OR (OLD.aprovado_em IS NOT NULL AND NEW.aprovado_em IS DISTINCT FROM OLD.aprovado_em) THEN
+                    RAISE EXCEPTION 'Versão de modelo é imutável';
+                END IF;
+                RETURN NEW;
+            END;
+            $$ LANGUAGE plpgsql");
+            DB::statement('CREATE TRIGGER versoes_modelo_imutavel BEFORE UPDATE OR DELETE ON versoes_modelo FOR EACH ROW EXECUTE FUNCTION quarentena_protege_versao_modelo()');
         }
     }
 

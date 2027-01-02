@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict HpBaOZz0nuLu69bjIPnyyD8ZZ4easMdhqB3fbcH1Gr9wkcscVEccAy01bA39Ws1
+\restrict v14FHXoH8vaGbDyshp1eQnj7lbjpbrFk3Ru2dYD00p1H0Dyy1ISCanO9yL6tupn
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -112,6 +112,20 @@ BEGIN
     RETURN NEW;
 END;
 $$;
+
+
+--
+-- Name: quarentena_protege_versao_modelo(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.quarentena_protege_versao_modelo() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+ IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'Versão de modelo não pode ser excluída'; END IF;
+ IF NEW.modelo_id IS DISTINCT FROM OLD.modelo_id OR NEW.versao IS DISTINCT FROM OLD.versao OR NEW.conteudo_cipher IS DISTINCT FROM OLD.conteudo_cipher OR NEW.variaveis::text IS DISTINCT FROM OLD.variaveis::text OR NEW.autor_id IS DISTINCT FROM OLD.autor_id OR NEW.criado_em IS DISTINCT FROM OLD.criado_em OR (OLD.aprovado_em IS NOT NULL AND NEW.aprovado_em IS DISTINCT FROM OLD.aprovado_em) THEN RAISE EXCEPTION 'Versão de modelo é imutável'; END IF;
+ RETURN NEW;
+END; $$;
 
 
 SET default_tablespace = '';
@@ -2578,6 +2592,13 @@ CREATE TRIGGER inicializacoes_sem_update_delete BEFORE DELETE OR UPDATE ON publi
 
 
 --
+-- Name: versoes_modelo versoes_modelo_imutavel; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER versoes_modelo_imutavel BEFORE DELETE OR UPDATE ON public.versoes_modelo FOR EACH ROW EXECUTE FUNCTION public.quarentena_protege_versao_modelo();
+
+
+--
 -- Name: auditorias auditorias_sessao_elevada_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3013,13 +3034,13 @@ ALTER TABLE ONLY public.versoes_modelo
 -- PostgreSQL database dump complete
 --
 
-\unrestrict HpBaOZz0nuLu69bjIPnyyD8ZZ4easMdhqB3fbcH1Gr9wkcscVEccAy01bA39Ws1
+\unrestrict v14FHXoH8vaGbDyshp1eQnj7lbjpbrFk3Ru2dYD00p1H0Dyy1ISCanO9yL6tupn
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict xKQNrOxjUIX1kOjLh2fAzhzPswUSBccg8uSjZ5aWMBuCkZh3KfCrXMTbOni5cas
+\restrict wub9meWMsRowVnu6Xmgr7DSB6U2wwoNP682q7qwfgx9Me5CX0eioE325LwwvG9f
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -3085,4 +3106,4 @@ SELECT pg_catalog.setval('public.migrations_id_seq', 30, true);
 -- PostgreSQL database dump complete
 --
 
-\unrestrict xKQNrOxjUIX1kOjLh2fAzhzPswUSBccg8uSjZ5aWMBuCkZh3KfCrXMTbOni5cas
+\unrestrict wub9meWMsRowVnu6Xmgr7DSB6U2wwoNP682q7qwfgx9Me5CX0eioE325LwwvG9f

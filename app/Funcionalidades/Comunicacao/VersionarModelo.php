@@ -35,8 +35,9 @@ class VersionarModelo
         }
         $proibidos = [
             '/<\?/i', '/<script/i', '/<\/?[a-z][^>]*>/i', '/javascript\s*:/i', '/data\s*:/i', '/`/', '/\$\(/',
-            '/\$\{/', '/\b(select|insert|update|delete|drop|truncate|alter|create)\b\s+/i',
-            '/;\s*(rm|curl|wget|sh|bash|sudo|cat|chmod|chown)\b/i',
+            '/\$\{/', '/;/', '/&&/', '/\|\|/', '/\/\*/', '/\*\//',
+            '/\b(select|insert|update|delete|drop|truncate|alter|create)\b/i',
+            '/\b(rm|bash|sh|zsh|curl|wget|sudo|nc|ncat|python3?|perl|ruby|node|chmod|chown|kill|eval|exec)\b/i',
             '/\b(on\w+)\s*=/i',
         ];
         foreach ($proibidos as $padrao) {

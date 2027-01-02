@@ -138,7 +138,7 @@ class ModeloMensagemTest extends TestCase
     {
         $gestor = $this->gestor();
         $this->actingAs($gestor)->post('/admin/modelos/salvar', ['chave' => 'teste_invalido', 'nome' => 'Teste', 'tipo' => 'mensagem', 'conteudo' => 'Texto {{ email }}', 'versao_esperada' => 0])->assertSessionHasErrors('conteudo');
-        foreach (['<script>alert(1)</script>', '<?php echo 1;', 'SELECT * FROM usuarios', '; rm -rf /', '{{ variavel_desconhecida }}', 'javascript:alert(1)'] as $i => $texto) {
+        foreach (['<script>alert(1)</script>', '<?php echo 1;', 'SELECT * FROM usuarios', 'SELECT/*x*/1', '; rm -rf /', 'echo x && rm -rf /', 'bash -c "echo pronto"', 'curl https://exemplo.invalid', '{{ variavel_desconhecida }}', 'javascript:alert(1)'] as $i => $texto) {
             $this->actingAs($gestor)->post('/admin/modelos/salvar', ['chave' => 'teste_invalido', 'nome' => 'Teste', 'tipo' => 'mensagem', 'conteudo' => $texto, 'versao_esperada' => 0])->assertSessionHasErrors('conteudo');
             $this->actingAs($gestor)->post('/admin/modelos/previa', ['conteudo' => $texto])->assertSessionHasErrors('conteudo');
         }

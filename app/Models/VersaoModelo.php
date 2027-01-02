@@ -27,6 +27,23 @@ class VersaoModelo extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        static::updating(function (VersaoModelo $versao): void {
+            foreach (['modelo_id', 'versao', 'conteudo_cipher', 'variaveis', 'autor_id', 'criado_em'] as $imutavel) {
+                if ($versao->isDirty($imutavel)) {
+                    throw new \RuntimeException('Versão de modelo é imutável.');
+                }
+            }
+            if ($versao->getOriginal('aprovado_em') !== null && $versao->isDirty('aprovado_em')) {
+                throw new \RuntimeException('Aprovação de versão é imutável.');
+            }
+        });
+        static::deleting(function (): never {
+            throw new \RuntimeException('Versão de modelo não pode ser excluída.');
+        });
+    }
+
     /** @return BelongsTo<ModeloMensagem, $this> */
     public function modelo(): BelongsTo
     {

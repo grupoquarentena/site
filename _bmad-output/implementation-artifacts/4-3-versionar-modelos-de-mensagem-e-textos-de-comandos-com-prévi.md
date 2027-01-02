@@ -91,9 +91,13 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 
 ## Review Triage Log
 
+## Review Triage Log
+
+- QA independente (carbon/hydrogen/neon): validação reforçada contra payloads SQL/shell com comentários/operadores alternativos; versão de modelo protegida contra mutação/exclusão por evento do modelo e trigger PostgreSQL `versoes_modelo_imutavel`; testes negativos adicionados.
+
 ## Verification
 
-- Testes: `ModeloMensagemTest` 4/74; `ModeloMensagemPostgresTest` 1/4; suíte SQLite **326 passed (2854 assertions)**; PostgreSQL direct+snapshot **326 passed (3057 assertions)**; Pint/PHPStan OK; snapshot atualizado.
+- Testes: `ModeloMensagemTest` 4/74; `ModeloMensagemPostgresTest` 1/4; suíte SQLite **326 passed (2870 assertions)**; PostgreSQL direct+snapshot **326 passed (3074 assertions)**; Pint/PHPStan OK; snapshot atualizado.
 - Determinismo temporal dos testes legados: `tests/TestCase` congela relógio em 01/01/2027 12:00 UTC; apoio sintético usa vigência até 31/12/2027 e o teste de revalidação no commit aponta para 2028.
 - Acessibilidade visual manual pendente declarada.
 
