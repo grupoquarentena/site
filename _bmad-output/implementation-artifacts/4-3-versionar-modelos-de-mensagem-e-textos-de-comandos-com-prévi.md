@@ -111,3 +111,8 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 
 Observar servidor leigo a 360/375/768/1024/1440 px e zoom 200%, teclado e leitor, contraste AA, movimento reduzido e ausência de rolagem horizontal essencial.
 - Herdr rodada 1: aprovação vinculada a prévia emitida pelo servidor (`previas_modelo`, operador/modelo/versão/hash, uso único) com formulário de prévia por rascunho e envio de `previa_id`; CPF/CNPJ formatados rejeitados; teste cobre fluxo de prévia via aplicação.
+
+## Retrospectiva (Story 4.3)
+
+- **Funcionou:** catálogo versionado com prévia emitida pelo servidor e aprovação vinculada ao conteúdo exato, imutabilidade em evento+trigger, integração preservando versão capturada em pendências; achados de validação de código/PII e formulário foram corrigidos.
+- **A melhorar:** separar desde cedo prévia de rascunho e evidência de conferência; próxima Story reutiliza `modelos_mensagem`/`versoes_modelo` e agendamento seguro sem prorrogar vigência.
