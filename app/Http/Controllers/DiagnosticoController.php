@@ -67,6 +67,8 @@ class DiagnosticoController extends Controller
             return redirect()->route('admin.diagnosticos.index')->with('status', 'Mensagem #'.$msg->getKey().' reconciliada como '.$msg->status.'; nenhum envio automático foi feito.');
         } catch (\InvalidArgumentException $e) {
             return back()->withErrors(['mensagem_id' => $e->getMessage()]);
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['mensagem_id' => $e->getMessage()]);
         } catch (AuthorizationException $e) {
             $this->negar($request, 'revalidacao:'.$acao, $e);
         }

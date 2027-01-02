@@ -6,6 +6,7 @@ use App\Funcionalidades\Identidade\Capacidades;
 use App\Funcionalidades\Identidade\RegistrarAuditoria;
 use App\Funcionalidades\Integracoes\ValidarIntegracao;
 use App\Jobs\EnviarMensagem as EnviarMensagemJob;
+use App\Models\Configuracao;
 use App\Models\ExecucaoRotina;
 use App\Models\MensagemSaida;
 use App\Models\Pessoa;
@@ -85,7 +86,26 @@ class ConsultarExecucoes
                 $contagens[$s] = (int) $linha->getAttribute('total');
             }
         }
-        $query = MensagemSaida::query();
+        $schedulerRegistro = Configuracao::query()->where('chave', 'scheduler.heartbeat')->orderByDesc('versao')->first();
+        $schedulerValor = $schedulerRegistro instanceof Configuracao ? $schedulerRegistro->getAttribute('valor_publicavel') : null;
+        $schedulerEm = is_array($schedulerValor) && is_string($schedulerValor['em'] ?? null) ? $schedulerValor['em'] : null;
+        $schedulerData = $this->comoUtc($schedulerEm);
+        $schedulerEstado = $schedulerData instanceof CarbonImmutable && $schedulerData->gte(CarbonImmutable::now()->utc()->subMinutes(5))
+            ? 'heartbeat_recente' : 'desconhecido_sem_heartbeat';
+        $opcionais = [
+            'redis' => $this->estadoOpcional('redis'),
+            'minio' => $this->estadoOpcional('minio'),
+        ];
+        if ($erroFiltro !== null) {
+            return [
+                'rotinas' => $rotinas, 'integracoes' => $integracoes, 'contagens' => $contagens,
+                'mensagens' => [], 'filtro_status' => null, 'pagina' => 1, 'paginas' => 1, 'total' => 0,
+                'erro_filtro' => $erroFiltro, 'opcionais' => $opcionais,
+                'scheduler' => ['heartbeat_em' => $schedulerEm, 'estado' => $schedulerEstado],
+                'failed_jobs_expostos' => false,
+            ];
+        }
+        $query = MensagemSaida::query()->select(['id', 'status', 'modelo_chave', 'modelo_versao', 'origem', 'tentativas', 'correlacao', 'erro_redigido', 'externo_id', 'atualizado_em', 'proxima_tentativa_em']);
         if ($status !== null) {
             $query->where('status', $status);
         }
@@ -109,10 +129,6 @@ class ConsultarExecucoes
                 'proxima_tentativa_em' => $m->proxima_tentativa_em !== null ? (string) $m->getAttribute('proxima_tentativa_em') : null,
             ];
         })->all();
-        $opcionais = [
-            'redis' => $this->estadoOpcional('redis'),
-            'minio' => $this->estadoOpcional('minio'),
-        ];
 
         return [
             'rotinas' => $rotinas,
@@ -125,6 +141,7 @@ class ConsultarExecucoes
             'total' => $total,
             'erro_filtro' => $erroFiltro,
             'opcionais' => $opcionais,
+            'scheduler' => ['heartbeat_em' => $schedulerEm, 'estado' => $schedulerEstado],
             'failed_jobs_expostos' => false,
         ];
     }
@@ -157,7 +174,26 @@ class ConsultarExecucoes
 
             return $atual->refresh();
         });
-        Queue::push(new EnviarMensagemJob((int) $mensagem->getKey()));
+        try {
+            Queue::push(new EnviarMensagemJob((int) $mensagem->getKey()));
+        } catch (\Throwable $e) {
+            DB::transaction(function () use ($mensagem, $ator): void {
+                $atual = MensagemSaida::query()->lockForUpdate()->find($mensagem->getKey());
+                if ($atual instanceof MensagemSaida) {
+                    $atual->status = 'falha';
+                    $atual->erro_redigido = 'Falha ao enfileirar reprocessamento; nenhum envio ocorreu.';
+                    $atual->atualizado_em = CarbonImmutable::now()->utc();
+                    $atual->save();
+                    $this->auditoria->registrar([
+                        'usuario_id' => $ator->getKey(), 'ator_tipo' => 'usuario', 'correlacao_id' => (string) $atual->correlacao,
+                        'origem' => 'web', 'modulo' => 'comunicacao', 'acao' => 'diagnostico.reprocessamento_agendamento_falhou',
+                        'entidade' => 'mensagens_saida', 'entidade_id' => (string) $atual->getKey(),
+                        'depois' => ['mensagem_id' => (int) $atual->getKey(), 'status' => 'falha'],
+                    ]);
+                }
+            });
+            throw new \RuntimeException('Falha ao enfileirar reprocessamento; mensagem voltou para falha.', 0, $e);
+        }
 
         return $mensagem;
     }

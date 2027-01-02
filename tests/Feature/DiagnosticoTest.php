@@ -89,10 +89,10 @@ class DiagnosticoTest extends TestCase
         $this->mensagem('desconhecido');
 
         $this->actingAs($gestor)->get('/admin/diagnosticos')->assertOk()
-            ->assertSee('desconhecido_sem_heartbeat')->assertSee('nao_habilitado_nao_instalado')
-            ->assertDontSee('nao-expor')->assertDontSee('NAO_EXPOR')->assertDontSee('segredo_interno');
+            ->assertSee('desconhecido_sem_heartbeat')->assertSee('nao_habilitado_nao_instalado')->assertSee('Scheduler: desconhecido_sem_heartbeat')
+            ->assertDontSee('nao-expor')->assertDontSee('NAO_EXPOR')->assertDontSee('segredo_interno')->assertDontSee('integracoes.example.com')->assertDontSee('nao-expor', false);
         $this->assertDatabaseHas('auditorias', ['acao' => 'diagnostico.consultado', 'usuario_id' => $gestor->id]);
-        $this->actingAs($gestor)->get('/admin/diagnosticos?status=invalido')->assertOk()->assertSee('Filtro de status inválido');
+        $this->actingAs($gestor)->get('/admin/diagnosticos?status=invalido')->assertOk()->assertSee('Filtro de status inválido')->assertSee('Mensagens (0)');
 
     }
 
@@ -169,5 +169,21 @@ class DiagnosticoTest extends TestCase
             $this->addToAssertionCount(1);
         }
         $this->assertSame('falha', $alvo->fresh()->status);
+    }
+
+    public function test_falha_no_enfileiramento_do_reprocessamento_volta_para_falha(): void
+    {
+        $gestor = $this->gestor();
+        $falha = $this->mensagem('falha');
+        Queue::shouldReceive('push')->andThrow(new \RuntimeException('broker fora'));
+        try {
+            app(ConsultarExecucoes::class)->reprocessar($falha->id, $gestor);
+            $this->fail('Falha de fila deve ser registrada.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('enfileirar', $e->getMessage());
+        }
+        $this->assertSame('falha', $falha->fresh()->status);
+        $this->assertStringContainsString('Falha ao enfileirar', (string) $falha->fresh()->erro_redigido);
+        $this->assertDatabaseHas('auditorias', ['acao' => 'diagnostico.reprocessamento_agendamento_falhou', 'usuario_id' => $gestor->id]);
     }
 }

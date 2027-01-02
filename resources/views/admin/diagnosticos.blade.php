@@ -14,6 +14,7 @@
             <li><a href="{{ route('admin.diagnosticos.index', ['status' => $status]) }}">{{ $status }}</a>: {{ $total }}</li>
         @endforeach
     </ul>
+    <p>Scheduler: {{ $visao['scheduler']['estado'] }} · heartbeat: {{ $visao['scheduler']['heartbeat_em'] ?? '—' }}</p>
     <p>Serviços opcionais: Redis — {{ $visao['opcionais']['redis'] }} · MinIO — {{ $visao['opcionais']['minio'] }} · failed_jobs expostos: {{ $visao['failed_jobs_expostos'] ? 'sim' : 'não' }}</p>
 
     <h2>Rotinas e execuções</h2>
