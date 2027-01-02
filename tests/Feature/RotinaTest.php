@@ -137,13 +137,13 @@ class RotinaTest extends TestCase
 
         $tr = $this->designar($this->pessoa('Tesouraria'), 'TR', 'Tesoureiro');
         try {
-            $servico->alterar('financeiro_fechamento', 'editarAgenda', ['dias_aviso' => 5], 0, $tr);
+            $servico->alterar('financeiro_fechamento', 'editarAgenda', ['dias_aviso' => 5], 1, $tr);
             $this->fail('Agenda financeira não aceita agenda comum.');
         } catch (\InvalidArgumentException) {
             $this->addToAssertionCount(1);
         }
         try {
-            $servico->alterar('financeiro_fechamento', 'editarAgenda', [], 0, $cg);
+            $servico->alterar('financeiro_fechamento', 'editarAgenda', [], 1, $cg);
             $this->fail('CG ordinário não pode rotina financeira.');
         } catch (AuthorizationException) {
             $this->addToAssertionCount(1);
