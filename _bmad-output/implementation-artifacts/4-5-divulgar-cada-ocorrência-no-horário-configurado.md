@@ -95,7 +95,7 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 
 ## Verification
 
-- `DivulgacaoTest` 3/28; suíte SQLite **332 passed (2970 assertions)**; PostgreSQL direct+snapshot **332 passed (3174 assertions)**; Pint/PHPStan OK; `git diff --check` limpo.
+- `DivulgacaoTest` 3/28; suíte SQLite **333 passed (2974 assertions)**; PostgreSQL direct+snapshot **333 passed (3178 assertions)**; Pint/PHPStan OK; `git diff --check` limpo.
 - Acessibilidade visual manual pendente declarada.
 
 **Commands:**
