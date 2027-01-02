@@ -8,6 +8,7 @@ use App\Http\Controllers\ConsentimentoLembreteController;
 use App\Http\Controllers\ConsultarTrilhaController;
 use App\Http\Controllers\DelegarCapacidadeController;
 use App\Http\Controllers\DesignarTitularController;
+use App\Http\Controllers\DiagnosticoController;
 use App\Http\Controllers\DivulgacaoController;
 use App\Http\Controllers\ElevarSessaoController;
 use App\Http\Controllers\EncerrarMandatoController;
@@ -107,6 +108,9 @@ Route::middleware(['auth', 'usuario.ativo'])->group(function (): void {
     Route::put('/admin/atendimento/recepcao', [RecepcaoController::class, 'adminUpdate'])->name('admin.recepcao.update');
     Route::get('/conta/consentimento-lembretes', [ConsentimentoLembreteController::class, 'index'])->name('conta.consentimento-lembretes.index');
     Route::post('/conta/consentimento-lembretes', [ConsentimentoLembreteController::class, 'salvar'])->name('conta.consentimento-lembretes.salvar');
+
+    Route::get('/admin/diagnosticos', [DiagnosticoController::class, 'index'])->name('admin.diagnosticos.index');
+    Route::post('/admin/diagnosticos/{acao}', [DiagnosticoController::class, 'executar'])->whereIn('acao', ['reprocessar', 'reconciliar'])->name('admin.diagnosticos.executar');
 
     Route::get('/admin/divulgacoes', [DivulgacaoController::class, 'index'])->name('admin.divulgacoes.index');
     Route::post('/admin/divulgacoes/{acao}', [DivulgacaoController::class, 'executar'])->whereIn('acao', ['antecedencia', 'destino', 'modelo', 'habilitar', 'desabilitar'])->name('admin.divulgacoes.executar');
