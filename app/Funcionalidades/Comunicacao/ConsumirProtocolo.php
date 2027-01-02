@@ -14,6 +14,7 @@ use App\Models\Usuario;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 
 /** Consumidor restrito do evento 2.5: obrigações privadas CG/SG + aviso sanitizado na Mesa (Story 4.8). */
 class ConsumirProtocolo
@@ -83,10 +84,15 @@ class ConsumirProtocolo
                         continue;
                     }
                     if ($emAndamento) {
+                        $expira = $this->comoUtc($estado['reserva_expira_em'] ?? null);
+                        if ($expira instanceof CarbonImmutable && $expira->gt(CarbonImmutable::now()->utc())) {
+                            continue;
+                        }
                         $this->marcarTodasIncerto($mensagens);
                         $estado['mensagens'] = $mensagens;
                         $estado['estado'] = 'desconhecido';
                         $estado['motivo'] = 'resultado_interrompido_sem_confirmacao';
+                        unset($estado['reserva_id'], $estado['reserva_expira_em']);
                         $this->salvarEstado($evento, $papel, $estado);
                         $this->auditar('protocolo.aviso_email_desconhecido', $evento, ['papel' => $papel, 'protocolo' => $protocolo, 'resultado' => 'desconhecido', 'motivo' => 'interrupcao_sem_confirmacao']);
 
@@ -140,14 +146,20 @@ class ConsumirProtocolo
 
                         continue;
                     }
+                    $reservaId = (string) Str::uuid();
+                    $ttl = max(30, (int) config('comunicacao.avisos_protocolo.reserva_ttl_segundos', 300));
                     $estado['estado'] = 'enviando';
                     $estado['motivo'] = 'aguardando_resultado_smtp';
+                    $estado['reserva_id'] = $reservaId;
+                    $estado['reserva_expira_em'] = CarbonImmutable::now()->utc()->addSeconds($ttl)->toIso8601String();
                     $estado['tentativas'] = (int) ($estado['tentativas'] ?? 0) + count($pendentes);
                     foreach ($pendentes as $pendente) {
                         $mensagens[$pendente['chave']] = ['resultado' => 'enviando', 'destino_hash' => $pendente['destino_hash']];
                         $envios[] = [
                             'evento_id' => (int) $evento->getKey(), 'papel' => $papel, 'email' => (string) $pendente['conta']->getAttribute('email'),
+                            'conta_id' => (int) $pendente['conta']->getKey(),
                             'chave' => $pendente['chave'], 'destino_hash' => $pendente['destino_hash'], 'protocolo' => $protocolo, 'categoria' => $categoria,
+                            'reserva_id' => $reservaId,
                         ];
                     }
                     $estado['mensagens'] = $mensagens;
@@ -162,7 +174,17 @@ class ConsumirProtocolo
             }
         });
         foreach ($envios as $envio) {
-            if (! $this->obrigacaoEmEnviando($envio['evento_id'], $envio['papel'])) {
+            if (! $this->obrigacaoEmEnviando($envio['evento_id'], $envio['papel'], (string) $envio['reserva_id'])) {
+                continue;
+            }
+            if (! (bool) config('comunicacao.avisos_protocolo.habilitado', false)) {
+                $this->cancelarReserva($envio, 'gate_operacional_desligado');
+
+                continue;
+            }
+            if (! $this->contaAindaElegivel((int) $envio['conta_id'], (string) $envio['papel'], (string) $envio['email'])) {
+                $this->cancelarReserva($envio, 'destinatario_alterado_antes_do_envio');
+
                 continue;
             }
             try {
@@ -333,12 +355,73 @@ class ConsumirProtocolo
         $evento->save();
     }
 
-    private function obrigacaoEmEnviando(int $eventoId, string $papel): bool
+    private function obrigacaoEmEnviando(int $eventoId, string $papel, string $reservaId): bool
     {
         $evento = EventoOutbox::query()->find($eventoId);
         $estado = $evento instanceof EventoOutbox ? $this->obterEstado($evento, $papel) : null;
 
-        return is_array($estado) && ($estado['estado'] ?? '') === 'enviando';
+        return is_array($estado) && ($estado['estado'] ?? '') === 'enviando' && hash_equals((string) ($estado['reserva_id'] ?? ''), $reservaId);
+    }
+
+    private function contaAindaElegivel(int $contaId, string $papel, string $email): bool
+    {
+        $conta = Usuario::query()->with('pessoa')->find($contaId);
+        if (! $conta instanceof Usuario || ! $conta->ativo || ! $conta->pessoa?->ativo) {
+            return false;
+        }
+        if (! hash_equals(hash('sha256', strtolower((string) $conta->getAttribute('email'))), hash('sha256', strtolower($email)))) {
+            return false;
+        }
+        $agora = CarbonImmutable::now()->utc();
+
+        return DesignacaoServico::query()
+            ->where('pessoa_id', $conta->pessoa_id)
+            ->where('status', 'ativo')->where('inicio', '<=', $agora)->where('termino', '>', $agora)
+            ->whereHas('pessoa', fn ($q) => $q->where('ativo', true))
+            ->whereHas('encargo', fn ($q) => $q->where('codigo', $papel)->where('ativo', true))->exists();
+    }
+
+    /** @param array<string, mixed> $envio */
+    private function cancelarReserva(array $envio, string $motivo): void
+    {
+        DB::transaction(function () use ($envio, $motivo): void {
+            $evento = EventoOutbox::query()->lockForUpdate()->find((int) $envio['evento_id']);
+            if (! $evento instanceof EventoOutbox) {
+                return;
+            }
+            $estado = $this->obterEstado($evento, (string) $envio['papel']);
+            if (! is_array($estado) || ($estado['estado'] ?? '') !== 'enviando' || ! hash_equals((string) ($estado['reserva_id'] ?? ''), (string) $envio['reserva_id'])) {
+                return;
+            }
+            $mensagens = is_array($estado['mensagens'] ?? null) ? $estado['mensagens'] : [];
+            foreach ($mensagens as $chave => $m) {
+                if (is_array($m) && ($m['resultado'] ?? null) === 'enviando') {
+                    $mensagens[$chave]['resultado'] = 'cancelado';
+                }
+            }
+            $estado['mensagens'] = $mensagens;
+            $estado['estado'] = 'pendente';
+            $estado['motivo'] = $motivo;
+            unset($estado['reserva_id'], $estado['reserva_expira_em']);
+            $this->salvarEstado($evento, (string) $envio['papel'], $estado);
+            $this->auditar('protocolo.aviso_email_nao_enviado', $evento, ['papel' => (string) $envio['papel'], 'destino_hash' => (string) $envio['destino_hash'], 'protocolo' => (string) $envio['protocolo'], 'motivo' => $motivo]);
+        });
+    }
+
+    private function comoUtc(mixed $valor): ?CarbonImmutable
+    {
+        if ($valor instanceof \DateTimeInterface) {
+            return CarbonImmutable::instance($valor)->utc();
+        }
+        if (is_string($valor) && $valor !== '') {
+            try {
+                return CarbonImmutable::parse($valor)->utc();
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+
+        return null;
     }
 
     /** @param array<string, mixed> $envio */
@@ -350,7 +433,7 @@ class ConsumirProtocolo
                 return false;
             }
             $estado = $this->obterEstado($evento, (string) $envio['papel']);
-            if (! is_array($estado) || ($estado['estado'] ?? '') !== 'enviando') {
+            if (! is_array($estado) || ($estado['estado'] ?? '') !== 'enviando' || ! hash_equals((string) ($estado['reserva_id'] ?? ''), (string) $envio['reserva_id'])) {
                 return false;
             }
             $mensagens = is_array($estado['mensagens'] ?? null) ? $estado['mensagens'] : [];
@@ -369,9 +452,11 @@ class ConsumirProtocolo
             $atendida = false;
             if ($incerto) {
                 $estado['estado'] = 'desconhecido';
+                unset($estado['reserva_id'], $estado['reserva_expira_em']);
                 $estado['motivo'] = 'resultado_incerto_requer_reconciliacao';
             } elseif (! $pendente) {
                 $estado['estado'] = 'atendida';
+                unset($estado['reserva_id'], $estado['reserva_expira_em']);
                 $estado['motivo'] = 'aceite_tecnico_transporte';
                 $estado['evidencia'] = 'aceite_smtp_por_papel';
                 $atendida = true;
@@ -395,11 +480,12 @@ class ConsumirProtocolo
                 return;
             }
             $estado = $this->obterEstado($evento, (string) $envio['papel']);
-            if (! is_array($estado)) {
+            if (! is_array($estado) || ($estado['estado'] ?? '') !== 'enviando' || ! hash_equals((string) ($estado['reserva_id'] ?? ''), (string) $envio['reserva_id'])) {
                 return;
             }
             $mensagens = is_array($estado['mensagens'] ?? null) ? $estado['mensagens'] : [];
             $this->marcarTodasIncerto($mensagens);
+            unset($estado['reserva_id'], $estado['reserva_expira_em']);
             $estado['mensagens'] = $mensagens;
             $estado['estado'] = 'desconhecido';
             $estado['motivo'] = 'resultado_incerto_requer_reconciliacao';

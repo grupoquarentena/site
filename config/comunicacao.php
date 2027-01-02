@@ -36,6 +36,7 @@ return [
     'avisos_protocolo' => [
         'habilitado' => (bool) env('QUARENTENA_AVISOS_PROTOCOLO_HABILITADO', false),
         'caminho_caixa' => (string) env('QUARENTENA_AVISOS_PROTOCOLO_CAIXA', '/admin/avisos-protocolo'),
+        'reserva_ttl_segundos' => (int) env('QUARENTENA_AVISOS_PROTOCOLO_RESERVA_TTL', 300),
     ],
 
     'divulgacoes' => [

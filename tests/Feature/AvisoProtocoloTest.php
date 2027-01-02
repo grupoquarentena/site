@@ -365,4 +365,52 @@ class AvisoProtocoloTest extends TestCase
         app(EnviarMensagem::class)->processarMensagem($msg->id, 'teste');
         $this->assertSame('suspenso', $msg->fresh()->status);
     }
+
+    public function test_revogacao_entre_reserva_e_envio_nao_envia_ao_ex_titular(): void
+    {
+        $cg = $this->designar($this->pessoa('CG revogacao'), 'CG', 'Coordenador Geral');
+        $sg = $this->designar($this->pessoa('SG revogacao'), 'SG', 'Secretário Geral');
+        DesignacaoServico::query()->where('pessoa_id', '!=', $cg->pessoa_id)->whereHas('encargo', fn ($q) => $q->where('codigo', 'CG'))->update(['status' => 'concluido', 'termino' => now()->subMinute()]);
+        $evento = $this->evento('PROT-2027-0007', $this->intencoes('PROT-2027-0007'));
+        $this->app->instance(EnviarEmail::class, new class extends EnviarEmail
+        {
+            public function enviar(string $destinatario, Mailable $mensagem): void
+            {
+                DesignacaoServico::query()->where('pessoa_id', '!=', 0)->whereHas('encargo', fn ($q) => $q->where('codigo', 'SG'))->update(['status' => 'concluido', 'termino' => now()->subMinute()]);
+                parent::enviar($destinatario, $mensagem);
+            }
+        });
+        app(ConsumirProtocolo::class)->executar('teste');
+        $this->assertSame('atendida', $this->estadoObrigacao((int) $evento->id, 'CG')['estado']);
+        $this->assertSame('pendente', $this->estadoObrigacao((int) $evento->id, 'SG')['estado']);
+        $this->assertSame('destinatario_alterado_antes_do_envio', $this->estadoObrigacao((int) $evento->id, 'SG')['motivo']);
+        $this->assertSame(1, $this->mailsPara($cg->email));
+        $this->assertSame(0, $this->mailsPara($sg->email));
+    }
+
+    public function test_consumidor_concorrente_nao_classifica_reserva_ativa_como_desconhecida(): void
+    {
+        $cg = $this->designar($this->pessoa('CG concorrente'), 'CG', 'Coordenador Geral');
+        $sg = $this->designar($this->pessoa('SG concorrente'), 'SG', 'Secretário Geral');
+        DesignacaoServico::query()->where('pessoa_id', '!=', $cg->pessoa_id)->whereHas('encargo', fn ($q) => $q->where('codigo', 'CG'))->update(['status' => 'concluido', 'termino' => now()->subMinute()]);
+        $evento = $this->evento('PROT-2027-0008', $this->intencoes('PROT-2027-0008'));
+        $this->app->instance(EnviarEmail::class, new class extends EnviarEmail
+        {
+            private bool $ja = false;
+
+            public function enviar(string $destinatario, Mailable $mensagem): void
+            {
+                if (! $this->ja) {
+                    $this->ja = true;
+                    app(ConsumirProtocolo::class)->executar('outro-consumidor');
+                }
+                parent::enviar($destinatario, $mensagem);
+            }
+        });
+        app(ConsumirProtocolo::class)->executar('teste');
+        $this->assertSame('atendida', $this->estadoObrigacao((int) $evento->id, 'CG')['estado']);
+        $this->assertSame('atendida', $this->estadoObrigacao((int) $evento->id, 'SG')['estado']);
+        $this->assertSame(1, $this->mailsPara($cg->email));
+        $this->assertSame(1, $this->mailsPara($sg->email));
+    }
 }
