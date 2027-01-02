@@ -105,3 +105,8 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 - `git diff --check` -- saída vazia e código zero.
 
 Observar servidor leigo a 360/375/768/1024/1440 px e zoom 200%, teclado e leitor, contraste AA, movimento reduzido e ausência de rolagem horizontal essencial.
+
+## Retrospectiva (Story 4.5)
+
+- **Funcionou:** janela por ocorrência em minuto cheio, disparos independentes, dedupe por ocorrência/versão/destino, revalidação de cancelamento/versão/início e tolerância explícita de atraso, modelo aprovado com contexto publicável e gate persistido.
+- **A melhorar:** cobrir virada de mês e concorrência direta em PostgreSQL, e manter parâmetros de atraso homologados; 4.6 reutiliza outbox/execuções para diagnóstico.
