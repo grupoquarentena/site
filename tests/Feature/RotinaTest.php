@@ -54,10 +54,10 @@ class RotinaTest extends TestCase
 
     private function rotinas(): void
     {
-        RotinaProgramada::query()->create(['chave' => 'divulgacoes_reuniao', 'nome' => 'Divulgação de reuniões', 'ativo' => false, 'agenda' => ['antecedencia_minutos' => 15], 'dono_modulo' => 'comunicacao', 'versao' => 0]);
-        RotinaProgramada::query()->create(['chave' => 'lembretes_mandato', 'nome' => 'Lembretes', 'ativo' => false, 'agenda' => ['dias_aviso' => 7], 'dono_modulo' => 'comunicacao', 'versao' => 0]);
-        RotinaProgramada::query()->create(['chave' => 'financeiro_fechamento', 'nome' => 'Fechamento sintético', 'ativo' => false, 'agenda' => [], 'dono_modulo' => 'financeiro', 'versao' => 0]);
-        RotinaProgramada::query()->create(['chave' => 'kit_entrega', 'nome' => 'Kit sintético', 'ativo' => false, 'agenda' => [], 'dono_modulo' => 'kit', 'versao' => 0]);
+        RotinaProgramada::query()->create(['chave' => 'divulgacoes_reuniao', 'nome' => 'Divulgação de reuniões', 'ativo' => false, 'agenda' => ['antecedencia_minutos' => 15], 'dono_modulo' => 'comunicacao', 'versao' => 1]);
+        RotinaProgramada::query()->create(['chave' => 'lembretes_mandato', 'nome' => 'Lembretes', 'ativo' => false, 'agenda' => ['dias_aviso' => 7], 'dono_modulo' => 'comunicacao', 'versao' => 1]);
+        RotinaProgramada::query()->create(['chave' => 'financeiro_fechamento', 'nome' => 'Fechamento sintético', 'ativo' => false, 'agenda' => [], 'dono_modulo' => 'financeiro', 'versao' => 1]);
+        RotinaProgramada::query()->create(['chave' => 'kit_entrega', 'nome' => 'Kit sintético', 'ativo' => false, 'agenda' => [], 'dono_modulo' => 'kit', 'versao' => 1]);
     }
 
     public function test_anonimo_comum_negados_e_matriz_por_dono_sem_heranca(): void
@@ -116,9 +116,9 @@ class RotinaTest extends TestCase
         $this->rotinas();
         $cg = $this->designar($this->pessoa('CG'), 'CG', 'Coordenador Geral');
         $servico = app(AdministrarRotina::class);
-        $r = $servico->alterar('divulgacoes_reuniao', 'editarAgenda', ['antecedencia_minutos' => 30], 0, $cg);
+        $r = $servico->alterar('divulgacoes_reuniao', 'editarAgenda', ['antecedencia_minutos' => 30], 1, $cg);
         $this->assertSame(30, $r->getAttribute('agenda')['antecedencia_minutos']);
-        $this->assertSame(1, $r->versao);
+        $this->assertSame(2, $r->versao);
         $this->assertDatabaseHas('auditorias', ['acao' => 'rotina.editarAgenda', 'entidade_id' => (string) $r->getKey()]);
 
         try {
@@ -149,7 +149,7 @@ class RotinaTest extends TestCase
             $this->addToAssertionCount(1);
         }
 
-        $servico->alterar('divulgacoes_reuniao', 'editarAgenda', ['antecedencia_minutos' => 20], 1, $cg);
+        $servico->alterar('divulgacoes_reuniao', 'editarAgenda', ['antecedencia_minutos' => 20], 2, $cg);
         $this->app->instance(RegistrarAuditoria::class, new class extends RegistrarAuditoria
         {
             public function registrar(array $dados): Auditoria
@@ -162,7 +162,7 @@ class RotinaTest extends TestCase
             }
         });
         try {
-            app(AdministrarRotina::class)->alterar('divulgacoes_reuniao', 'editarAgenda', ['antecedencia_minutos' => 50], 2, $cg);
+            app(AdministrarRotina::class)->alterar('divulgacoes_reuniao', 'editarAgenda', ['antecedencia_minutos' => 50], 3, $cg);
             $this->fail('Falha de trilha deve reverter.');
         } catch (\RuntimeException) {
             $this->addToAssertionCount(1);
@@ -175,13 +175,13 @@ class RotinaTest extends TestCase
         $this->rotinas();
         $cg = $this->designar($this->pessoa('CG'), 'CG', 'Coordenador Geral');
         $this->actingAs($cg)->get('/admin/rotinas')->assertOk()->assertSee('Dono: CG/SG')->assertSee('fin');
-        $this->actingAs($cg)->post('/admin/rotinas/agenda', ['chave' => 'financeiro_fechamento', 'revisao_esperada' => 0, 'dias_aviso' => 3])->assertForbidden();
+        $this->actingAs($cg)->post('/admin/rotinas/agenda', ['chave' => 'financeiro_fechamento', 'revisao_esperada' => 1, 'dias_aviso' => 3])->assertForbidden();
         $this->assertDatabaseHas('auditorias', ['acao' => 'rotina.acesso.negado', 'usuario_id' => $cg->id]);
-        $this->actingAs($cg)->post('/admin/rotinas/agenda', ['chave' => 'divulgacoes_reuniao', 'revisao_esperada' => 0, 'antecedencia_minutos' => 30])->assertRedirect();
-        $this->assertSame(1, RotinaProgramada::query()->where('chave', 'divulgacoes_reuniao')->firstOrFail()->versao);
+        $this->actingAs($cg)->post('/admin/rotinas/agenda', ['chave' => 'divulgacoes_reuniao', 'revisao_esperada' => 1, 'antecedencia_minutos' => 30])->assertRedirect();
+        $this->assertSame(2, RotinaProgramada::query()->where('chave', 'divulgacoes_reuniao')->firstOrFail()->versao);
         $this->actingAs($cg)->post('/admin/rotinas/agenda', ['chave' => 'divulgacoes_reuniao', 'revisao_esperada' => 0, 'antecedencia_minutos' => 45])->assertSessionHasErrors('rotina');
-        $this->actingAs($cg)->post('/admin/rotinas/agenda', ['chave' => 'divulgacoes_reuniao', 'revisao_esperada' => 1, 'antecedencia_minutos' => 45, 'dono_modulo' => 'kit'])->assertSessionHasErrors('dono_modulo');
-        $this->actingAs($cg)->post('/admin/rotinas/habilitar', ['chave' => 'divulgacoes_reuniao', 'revisao_esperada' => 1, 'ativo' => '1'])->assertSessionHasErrors('rotina');
+        $this->actingAs($cg)->post('/admin/rotinas/agenda', ['chave' => 'divulgacoes_reuniao', 'revisao_esperada' => 2, 'antecedencia_minutos' => 45, 'dono_modulo' => 'kit'])->assertSessionHasErrors('dono_modulo');
+        $this->actingAs($cg)->post('/admin/rotinas/habilitar', ['chave' => 'divulgacoes_reuniao', 'revisao_esperada' => 2, 'ativo' => '1'])->assertSessionHasErrors('rotina');
 
     }
 
