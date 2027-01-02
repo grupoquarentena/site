@@ -30,6 +30,14 @@
         <button type="submit">{{ $estado['ativa'] ? 'Desabilitar rotina' : 'Habilitar rotina' }}</button>
     </form>
 
+    <h2>Consentimento individual</h2>
+    <form method="POST" action="{{ route('admin.lembretes.executar', ['acao' => 'consentimento']) }}">
+        @csrf
+        <p><label for="pessoa_id">ID da pessoa titular</label><input id="pessoa_id" name="pessoa_id" type="number" min="1" required></p>
+        <p><label><input type="checkbox" name="autorizado" value="1"> Consentimento próprio vigente para contato operacional (nunca Kit)</label></p>
+        <button type="submit">Registrar consentimento</button>
+    </form>
+
     <h2>Execuções e intenções (sanitizadas)</h2>
     <table>
         <thead><tr><th>#</th><th>Marco</th><th>Destino</th><th>Status</th><th>Tentativas</th><th>Erro redigido</th><th>Correlação</th></tr></thead>

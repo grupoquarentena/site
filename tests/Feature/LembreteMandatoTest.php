@@ -102,6 +102,7 @@ class LembreteMandatoTest extends TestCase
         $titular = $this->pessoa('Titular Lembrete', '5571999999999');
         $designacao = $this->designacao($titular);
         $servico = app(ProgramarLembretes::class);
+        $servico->registrarConsentimento($titular->id, true, $gestor);
         $this->actingAs($gestor)->post('/admin/lembretes/configurar', ['marcos' => '30,7,1', 'grupo_id' => $grupo->id, 'contato_operacional' => '1', 'contato_autorizado' => '1', 'modelo_chave' => 'teste_institucional_v1', 'versao_esperada' => 0])
             ->assertRedirect();
         $this->assertDatabaseHas('auditorias', ['acao' => 'lembrete.configurado']);
@@ -142,6 +143,7 @@ class LembreteMandatoTest extends TestCase
         $this->assertDatabaseHas('auditorias', ['acao' => 'lembrete.pendencia_contato']);
 
         $concluida = $this->pessoa('Concluída', '5571988887777');
+        $servico->registrarConsentimento($concluida->id, true, $gestor);
         $this->designacao($concluida, 'concluido', '2027-01-05 12:00:00', '2027-01-01 15:00:00');
         $servico->configurar([7], null, true, true, 'teste_institucional_v1', 2, $gestor);
         $servico->habilitar(true, 3, $gestor);
@@ -159,6 +161,7 @@ class LembreteMandatoTest extends TestCase
         $titular = $this->pessoa('Titular Revalidado', '5571966665555');
         $designacao = $this->designacao($titular);
         $servico = app(ProgramarLembretes::class);
+        $servico->registrarConsentimento($titular->id, true, $gestor);
         $servico->configurar([7], null, true, true, 'teste_institucional_v1', 0, $gestor);
         $servico->habilitar(true, 1, $gestor);
         $servico->executar('teste');
@@ -179,6 +182,9 @@ class LembreteMandatoTest extends TestCase
                 return parent::registrar($dados);
             }
         });
+        $outroTitular = $this->pessoa('Outro Titular', '5571955554444');
+        $this->designacao($outroTitular);
+        app(ProgramarLembretes::class)->registrarConsentimento($outroTitular->id, true, $gestor);
         $antes = MensagemSaida::query()->count();
         try {
             app(ProgramarLembretes::class)->executar('teste');

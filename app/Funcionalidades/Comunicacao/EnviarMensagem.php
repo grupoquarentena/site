@@ -535,12 +535,11 @@ class EnviarMensagem
                 if (! is_string($destinoRotina) || $destinoRotina === '' || ! hash_equals($destinoRotina, (string) $grupo->getAttribute('identificador_cipher'))) {
                     return false;
                 }
-
-                return true;
-            }
-            $agendaRotina = $rotina->getAttribute('agenda');
-            if (! is_array($agendaRotina) || ($agendaRotina['contato_operacional'] ?? false) !== true || ($agendaRotina['contato_autorizado'] ?? false) !== true) {
-                return false;
+            } else {
+                $agendaRotina = $rotina->getAttribute('agenda');
+                if (! is_array($agendaRotina) || ($agendaRotina['contato_operacional'] ?? false) !== true) {
+                    return false;
+                }
             }
             $contexto = $mensagem->getAttribute('contexto_cifrado');
             if (! is_array($contexto) || ! isset($contexto['designacao_id'], $contexto['marco'])) {
@@ -551,19 +550,34 @@ class EnviarMensagem
                 return false;
             }
             $marco = (string) $contexto['marco'];
+            $hoje = CarbonImmutable::now('America/Bahia')->startOfDay();
             if ($marco === 'conclusao') {
                 if ((string) $designacao->status !== 'concluido' || $designacao->encerrada_em === null) {
                     return false;
                 }
+                $encerradaDia = CarbonImmutable::parse((string) $designacao->getAttribute('encerrada_em'))->setTimezone('America/Bahia')->startOfDay();
+                if (! $encerradaDia->equalTo($hoje)) {
+                    return false;
+                }
             } else {
-                if ((string) $designacao->status !== 'ativo' || (string) ($designacao->termino ?? '') === '') {
+                if (preg_match('/^\d+$/', $marco) !== 1 || ! in_array((int) $marco, ProgramarLembretes::MARCOS, true)) {
                     return false;
                 }
-                $hoje = CarbonImmutable::now('America/Bahia')->startOfDay();
+                if ((string) $designacao->status !== 'ativo' || trim((string) ($designacao->termino ?? '')) === '') {
+                    return false;
+                }
                 $terminoDia = CarbonImmutable::parse((string) $designacao->getAttribute('termino'))->setTimezone('America/Bahia')->startOfDay();
-                if ($terminoDia->lt($hoje)) {
+                if ($terminoDia->lt($hoje) || ! $terminoDia->subDays((int) $marco)->equalTo($hoje)) {
                     return false;
                 }
+            }
+            if ($grupo instanceof GrupoMensagem) {
+                return true;
+            }
+            $consentimento = Configuracao::query()->where('chave', 'lembrete.consent.'.$designacao->pessoa_id)->orderByDesc('versao')->first();
+            $valorConsent = $consentimento instanceof Configuracao ? $consentimento->getAttribute('valor_publicavel') : null;
+            if (! is_array($valorConsent) || ($valorConsent['autorizado'] ?? false) !== true) {
+                return false;
             }
             $telefone = (string) ($designacao->pessoa->getAttribute('telefone_cipher') ?? '');
 
