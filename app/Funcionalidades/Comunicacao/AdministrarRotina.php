@@ -99,7 +99,7 @@ class AdministrarRotina
     {
         $permitidos = match ((string) $rotina->chave) {
             'divulgacoes_reuniao' => ['antecedencia_minutos'],
-            'lembretes_mandato' => ['dias_aviso'],
+            'lembretes_mandato' => ['marcos'],
             default => [],
         };
         $extras = array_diff(array_keys($dados), $permitidos);
@@ -111,17 +111,34 @@ class AdministrarRotina
                 throw new \InvalidArgumentException('Parâmetro de agenda ausente.');
             }
             $valor = $dados[$campo];
-            if (! is_int($valor) && ! (is_string($valor) && ctype_digit($valor))) {
-                throw new \InvalidArgumentException('Parâmetro de agenda deve ser inteiro permitido.');
+            if ($campo === 'antecedencia_minutos') {
+                if (! is_int($valor) && ! (is_string($valor) && ctype_digit($valor))) {
+                    throw new \InvalidArgumentException('Parâmetro de agenda deve ser inteiro permitido.');
+                }
+                $n = (int) $valor;
+                if ($n < 1 || $n > 1440) {
+                    throw new \InvalidArgumentException('Antecedência fora do intervalo permitido (1–1440).');
+                }
+                $agenda[$campo] = $n;
             }
-            $n = (int) $valor;
-            if ($campo === 'antecedencia_minutos' && ($n < 1 || $n > 1440)) {
-                throw new \InvalidArgumentException('Antecedência fora do intervalo permitido (1–1440).');
+            if ($campo === 'marcos') {
+                if (! is_array($valor) || $valor === []) {
+                    throw new \InvalidArgumentException('Marcos de lembrete devem ser uma lista não vazia do catálogo.');
+                }
+                $marcos = [];
+                foreach ($valor as $item) {
+                    if (! is_int($item) && ! (is_string($item) && ctype_digit($item))) {
+                        throw new \InvalidArgumentException('Marco de lembrete inválido.');
+                    }
+                    $marcos[] = (int) $item;
+                }
+                $marcos = array_values(array_unique($marcos));
+                sort($marcos);
+                if (array_diff($marcos, ProgramarLembretes::MARCOS) !== []) {
+                    throw new \InvalidArgumentException('Marco fora do catálogo permitido da Story 4.4.');
+                }
+                $agenda['marcos'] = $marcos;
             }
-            if ($campo === 'dias_aviso' && ($n < 1 || $n > 60)) {
-                throw new \InvalidArgumentException('Dias de aviso fora do intervalo permitido (1–60).');
-            }
-            $agenda[$campo] = $n;
         }
         if ((string) $rotina->chave === 'divulgacoes_reuniao' && $rotina->modelo_chave !== null) {
             $agenda['modelo_chave'] = (string) $rotina->modelo_chave;
@@ -169,8 +186,27 @@ class AdministrarRotina
         if (! is_bool($habilitar)) {
             throw new \InvalidArgumentException('Estado de ativação deve ser booleano.');
         }
-        if ($habilitar && (! $this->mensagens->habilitada() || (($agenda['grupo_id'] ?? null) === null && (string) $rotina->chave !== 'lembretes_mandato'))) {
-            throw new \InvalidArgumentException('Habilitação exige gate homologado e destino configurado.');
+        if ($habilitar && ! $this->mensagens->habilitada()) {
+            throw new \InvalidArgumentException('Gate operacional de envio desligado; habilitação bloqueada até homologação.');
+        }
+        if ($habilitar && (string) $rotina->chave === 'divulgacoes_reuniao') {
+            $modeloChave = (string) ($agenda['modelo_chave'] ?? $rotina->modelo_chave ?? '');
+            $modeloOk = false;
+            if ($modeloChave !== '') {
+                try {
+                    $modeloOk = $this->versionar->conteudoParaNovoEnvio($modeloChave)['modelo_id'] !== null;
+                } catch (MensagemIndisponivelException) {
+                    $modeloOk = false;
+                }
+            }
+            if (($agenda['grupo_id'] ?? null) === null || ! $modeloOk) {
+                throw new \InvalidArgumentException('Habilitação de divulgação exige destino e modelo próprio aprovado.');
+            }
+        }
+        if ($habilitar && (string) $rotina->chave === 'lembretes_mandato') {
+            if (! is_array($agenda['marcos'] ?? null) || $agenda['marcos'] === []) {
+                throw new \InvalidArgumentException('Habilitação de lembretes exige marcos válidos do catálogo 4.4.');
+            }
         }
         $rotina->ativo = $habilitar;
         $rotina->proxima_execucao = $habilitar ? CarbonImmutable::now()->utc() : null;

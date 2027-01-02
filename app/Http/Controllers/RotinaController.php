@@ -70,7 +70,7 @@ class RotinaController extends Controller
         }
         try {
             $dados = match ($acao) {
-                'agenda' => ['antecedencia_minutos' => $request->input('antecedencia_minutos'), 'dias_aviso' => $request->input('dias_aviso')],
+                'agenda' => ['antecedencia_minutos' => $request->input('antecedencia_minutos'), 'marcos' => $request->input('marcos')],
                 'modelo' => ['modelo_chave' => $request->input('modelo_chave')],
                 'destino' => ['grupo_id' => $request->input('grupo_id')],
                 'habilitar' => ['ativo' => filter_var($request->input('ativo'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)],

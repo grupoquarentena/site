@@ -120,6 +120,14 @@ class RotinaTest extends TestCase
         $this->assertSame(30, $r->getAttribute('agenda')['antecedencia_minutos']);
         $this->assertSame(2, $r->versao);
         $this->assertDatabaseHas('auditorias', ['acao' => 'rotina.editarAgenda', 'entidade_id' => (string) $r->getKey()]);
+        $lemb = $servico->alterar('lembretes_mandato', 'editarAgenda', ['marcos' => [7, 1]], 1, $cg);
+        $this->assertSame([1, 7], $lemb->getAttribute('agenda')['marcos']);
+        try {
+            $servico->alterar('lembretes_mandato', 'editarAgenda', ['marcos' => [99]], 2, $cg);
+            $this->fail('Marco fora do catálogo deve ser rejeitado.');
+        } catch (\InvalidArgumentException) {
+            $this->addToAssertionCount(1);
+        }
 
         try {
             $servico->alterar('divulgacoes_reuniao', 'editarAgenda', ['dono_modulo' => 'financeiro'], 1, $cg);

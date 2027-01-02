@@ -17,7 +17,11 @@
                     @if ($r['chave'] === 'divulgacoes_reuniao')
                         <label for="ant-{{ $r['id'] }}">Antecedência (min)</label><input id="ant-{{ $r['id'] }}" name="antecedencia_minutos" type="number" min="1" max="1440" required>
                     @elseif ($r['chave'] === 'lembretes_mandato')
-                        <label for="dias-{{ $r['id'] }}">Dias de aviso</label><input id="dias-{{ $r['id'] }}" name="dias_aviso" type="number" min="1" max="60" required>
+                        <fieldset><legend>Marcos de lembrete (dias antes)</legend>
+                        @foreach (\App\Funcionalidades\Comunicacao\ProgramarLembretes::MARCOS as $marco)
+                            <label><input type="checkbox" name="marcos[]" value="{{ $marco }}"> {{ $marco }} dias</label>
+                        @endforeach
+                        </fieldset>
                     @else
                         <p>Sem parâmetro de agenda ordinário cadastrado.</p>
                     @endif
