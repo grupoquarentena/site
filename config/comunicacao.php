@@ -20,6 +20,9 @@ return [
         'habilitada' => (bool) env('QUARENTENA_MENSAGENS_HABILITADA', false),
         'evolution_instance' => (string) env('QUARENTENA_EVOLUTION_INSTANCE', 'quarentena'),
         'finalidades_grupo' => ['servico', 'mesa', 'teste_institucional', 'administrativo'],
+        'divulgacoes' => [
+            'tolerancia_atraso_minutos' => (int) env('QUARENTENA_DIVULGACOES_TOLERANCIA_ATRASO_MIN', 1),
+        ],
         'modelos' => [
             'teste_institucional_v1' => [
                 'versao' => 1,

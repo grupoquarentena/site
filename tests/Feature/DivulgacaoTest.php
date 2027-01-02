@@ -236,4 +236,30 @@ class DivulgacaoTest extends TestCase
         $this->assertSame($antes, MensagemSaida::query()->count());
         $this->assertDatabaseHas('execucoes_rotinas', ['rotina_chave' => 'divulgacoes_reuniao', 'status' => 'falha']);
     }
+
+    public function test_gate_desligado_bloqueia_habilitacao_e_leitura_com_falha_de_trilha_nega(): void
+    {
+        $gestor = $this->gestor();
+        $this->criarModeloDivulgacao($gestor);
+        $grupo = app(EnviarMensagem::class)->autorizarGrupo('Grupo Serviço', '120363000000000040@g.us', 'servico', $gestor);
+        $s = app(ProgramarDivulgacao::class);
+        $r = $s->configurarAntecedencia(15, 0, $gestor);
+        $r = $s->configurarDestino($grupo->id, $r->versao, $gestor);
+        $r = $s->configurarModelo('divulgacao_reuniao', $r->versao, $gestor);
+        $this->actingAs($gestor)->post('/admin/divulgacoes/habilitar', ['versao_esperada' => $r->versao])->assertSessionHasErrors('habilitar');
+        $this->assertFalse($s->rotina()->ativo);
+
+        $this->app->instance(RegistrarAuditoria::class, new class extends RegistrarAuditoria
+        {
+            public function registrar(array $dados): Auditoria
+            {
+                if (($dados['acao'] ?? null) === 'divulgacao.listada') {
+                    throw new \RuntimeException('trilha falhou');
+                }
+
+                return parent::registrar($dados);
+            }
+        });
+        $this->actingAs($gestor)->get('/admin/divulgacoes')->assertStatus(503);
+    }
 }

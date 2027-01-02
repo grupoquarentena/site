@@ -184,6 +184,7 @@ class ProgramarDivulgacao
                         'ocorrencia_versao' => (int) $ocorrencia->versao,
                         'inicio_utc' => $this->comoUtc($ocorrencia->getAttribute('inicio_utc'))?->toIso8601String(),
                         'antecedencia_minutos' => $minutos,
+                        'tolerancia_atraso_minutos' => max(1, (int) config('comunicacao.divulgacoes.tolerancia_atraso_minutos', 1)),
                     ]);
                     $msg->save();
                     $this->auditoria->registrar([

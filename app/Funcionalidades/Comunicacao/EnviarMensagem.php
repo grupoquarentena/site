@@ -586,8 +586,10 @@ class EnviarMensagem
                 }
                 $agora = CarbonImmutable::now()->utc();
                 $disparo = $inicioOco->subMinutes((int) $ctxDiv['antecedencia_minutos']);
+                $tolerancia = max(1, (int) ($ctxDiv['tolerancia_atraso_minutos'] ?? config('comunicacao.divulgacoes.tolerancia_atraso_minutos', 1)));
+                $limiteAtraso = $disparo->addMinutes($tolerancia);
 
-                return $agora->gte($disparo) && $agora->lt($inicioOco);
+                return $agora->gte($disparo) && $agora->lt($inicioOco) && $agora->lt($limiteAtraso);
             }
             if ($grupo instanceof GrupoMensagem) {
                 $destinoRotina = $rotina->getAttribute('destino_ref_cipher');

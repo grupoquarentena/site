@@ -84,17 +84,18 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 - Reutiliza `rotinas_programadas` (chave `divulgacoes_reuniao`), `execucoes_rotinas`, `mensagens_saida` e catálogo 4.3 sem migration nova. Configuração separada em `antecedencia` (gestao_agenda), `destino`/`modelo` (gestao_comunicacao) e `habilitar` exige ambas; grupo restrito à finalidade `servico`; modelo próprio aprovado.
 - `ProgramarDivulgacao` varre ocorrências ativas 2.2 cuja janela `inicio_utc - antecedência` cai no minuto corrente (default 15 min; America/Bahia/UTC, atravessa dia/mês), gera intenção idempotente `divulgacao:{ocorrencia}:v{versao}:grupo:{id}` com advisory lock PG, contexto cifrado (ocorrência/versão/início/antecedência) e trilha sanitizada; sem avalanche retroativa; jobs enfileirados após commit; comando `comunicacao:divulgacoes` agendado por minuto.
 - `EnviarMensagem` revalida rotina ativa/versão/modelo/destino/grupo serviço e ocorrência ativa/versão/início/estado/janela `disparo <= agora < início`; cancelamento, edição de versão/início, rotina desligada ou destino inválido suspendem sem enviar; conteúdo renderizado com modelo aprovado e somente variáveis publicáveis (`prazo` local, `protocolo`, `categoria`, `nome_grupo`, `link_portal`), sem Zoom/senha/contatos; erro de mensagem não altera agenda.
-- `DivulgacaoPolicy` registrada via Gate (`divulgacao.*`), UI /admin/divulgacoes no-store sanitizada, negativa auditada com 503 em falha de trilha; testes `DivulgacaoTest` 2/24. Acessibilidade visual manual pendente.
+- `DivulgacaoPolicy` registrada via Gate (`divulgacao.*`), UI /admin/divulgacoes no-store sanitizada, negativa auditada com 503 em falha de trilha; testes `DivulgacaoTest` 3/28. Acessibilidade visual manual pendente.
 
 ## Spec Change Log
 
 ## Review Triage Log
 
+- Herdr rodada 1: tolerância explícita de atraso (default 1 min) capturada no contexto e revalidada no worker (suspende após início ou tolerância); teste negativo de gate desligado e de GET com falha de trilha 503 adicionados.
 - QA independente (carbon/hydrogen/neon): GET `/admin/divulgacoes` registra leitura redigida `divulgacao.listada` e nega com 503 se a trilha falhar; habilitação da rotina exige gate persistido de envio homologado (`EnviarMensagem::habilitada`), bloqueando ativação enquanto pendente; janela usa minuto cheio (`startOfMinute`) para não perder ocorrência por segundos de scheduler, sem acervo retroativo; teste cobre scheduler com segundos e gate. MINOR de virada de mês/concorrência direta registrado para cobertura complementar.
 
 ## Verification
 
-- `DivulgacaoTest` 2/24; suíte SQLite **332 passed (2970 assertions)**; PostgreSQL direct+snapshot **332 passed (3174 assertions)**; Pint/PHPStan OK; `git diff --check` limpo.
+- `DivulgacaoTest` 3/28; suíte SQLite **332 passed (2970 assertions)**; PostgreSQL direct+snapshot **332 passed (3174 assertions)**; Pint/PHPStan OK; `git diff --check` limpo.
 - Acessibilidade visual manual pendente declarada.
 
 **Commands:**
