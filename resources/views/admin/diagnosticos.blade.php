@@ -63,6 +63,7 @@
                         <form method="POST" action="{{ route('admin.diagnosticos.executar', ['acao' => 'reprocessar']) }}">@csrf<input type="hidden" name="mensagem_id" value="{{ $m['id'] }}"><button type="submit">Reprocessar mesma intenção</button></form>
                     @elseif ($m['status'] === 'desconhecido')
                         <form method="POST" action="{{ route('admin.diagnosticos.executar', ['acao' => 'reconciliar']) }}">@csrf<input type="hidden" name="mensagem_id" value="{{ $m['id'] }}">
+                            <label>Referência sanitizada da evidência</label><input name="evidencia_referencia" required minlength="3" maxlength="200" placeholder="ex.: ticket-123/comprovante">
                             <select name="resultado" required><option value="">Reconciliar evidência…</option><option value="nao_enviado">Não enviado</option><option value="aceito">Aceito pelo provedor</option></select>
                             <button type="submit">Registrar reconciliação</button>
                         </form>

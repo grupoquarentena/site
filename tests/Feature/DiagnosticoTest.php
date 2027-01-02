@@ -126,11 +126,12 @@ class DiagnosticoTest extends TestCase
         $incerta = $this->mensagem('desconhecido');
         $this->actingAs($gestor)->post('/admin/diagnosticos/reprocessar', ['mensagem_id' => $incerta->id])->assertSessionHasErrors('mensagem_id');
         $this->assertSame('desconhecido', $incerta->fresh()->status);
-        $this->actingAs($gestor)->post('/admin/diagnosticos/reconciliar', ['mensagem_id' => $incerta->id, 'resultado' => 'nao_enviado'])->assertRedirect();
+        $this->actingAs($gestor)->post('/admin/diagnosticos/reconciliar', ['mensagem_id' => $incerta->id, 'resultado' => 'nao_enviado', 'evidencia_referencia' => 'ticket-123/comprovante'])->assertRedirect();
         $this->assertSame('falha', $incerta->fresh()->status);
-        $this->actingAs($gestor)->post('/admin/diagnosticos/reconciliar', ['mensagem_id' => $incerta->id, 'resultado' => 'aceito'])->assertSessionHasErrors('mensagem_id');
+        $this->actingAs($gestor)->post('/admin/diagnosticos/reconciliar', ['mensagem_id' => $incerta->id, 'resultado' => 'aceito', 'evidencia_referencia' => 'ticket-456'])->assertSessionHasErrors('mensagem_id');
         $outra = $this->mensagem('desconhecido');
-        $this->actingAs($gestor)->post('/admin/diagnosticos/reconciliar', ['mensagem_id' => $outra->id, 'resultado' => 'aceito'])->assertRedirect();
+        $this->actingAs($gestor)->post('/admin/diagnosticos/reconciliar', ['mensagem_id' => $outra->id, 'resultado' => 'aceito'])->assertSessionHasErrors('evidencia_referencia');
+        $this->actingAs($gestor)->post('/admin/diagnosticos/reconciliar', ['mensagem_id' => $outra->id, 'resultado' => 'aceito', 'evidencia_referencia' => 'ticket-789'])->assertRedirect();
         $this->assertSame('aceito_tecnico', $outra->fresh()->status);
         $this->assertDatabaseHas('auditorias', ['acao' => 'diagnostico.reconciliado', 'usuario_id' => $gestor->id]);
         $this->actingAs($gestor)->post('/admin/diagnosticos/reprocessar', ['mensagem_id' => $incerta->id])->assertRedirect();
@@ -180,7 +181,7 @@ class DiagnosticoTest extends TestCase
             app(ConsultarExecucoes::class)->reprocessar($falha->id, $gestor);
             $this->fail('Falha de fila deve ser registrada.');
         } catch (\RuntimeException $e) {
-            $this->assertStringContainsString('enfileirar', $e->getMessage());
+            $this->assertStringContainsString('reprocessamento', $e->getMessage());
         }
         $this->assertSame('falha', $falha->fresh()->status);
         $this->assertStringContainsString('Falha ao enfileirar', (string) $falha->fresh()->erro_redigido);

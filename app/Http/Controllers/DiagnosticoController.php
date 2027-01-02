@@ -57,18 +57,18 @@ class DiagnosticoController extends Controller
 
                 return redirect()->route('admin.diagnosticos.index')->with('status', 'Mensagem #'.$msg->getKey().' reenfileirada com a mesma intenção/chave; nenhum segundo envio foi criado.');
             }
-            $v = Validator::make($request->all(), ['mensagem_id' => ['required', 'integer', 'min:1'], 'resultado' => ['required', 'in:nao_enviado,aceito'], 'papel' => ['prohibited'], 'poderes' => ['prohibited']]);
+            $v = Validator::make($request->all(), ['mensagem_id' => ['required', 'integer', 'min:1'], 'resultado' => ['required', 'in:nao_enviado,aceito'], 'evidencia_referencia' => ['required', 'string', 'min:3', 'max:200', 'regex:/^[A-Za-z0-9 ._:\/-]+$/'], 'papel' => ['prohibited'], 'poderes' => ['prohibited']]);
             if ($v->fails()) {
                 return back()->withErrors($v);
             }
             $d = $v->validated();
-            $msg = $this->servico->reconciliar((int) $d['mensagem_id'], (string) $d['resultado'], $this->ator($request));
+            $msg = $this->servico->reconciliar((int) $d['mensagem_id'], (string) $d['resultado'], (string) $d['evidencia_referencia'], $this->ator($request));
 
             return redirect()->route('admin.diagnosticos.index')->with('status', 'Mensagem #'.$msg->getKey().' reconciliada como '.$msg->status.'; nenhum envio automático foi feito.');
         } catch (\InvalidArgumentException $e) {
             return back()->withErrors(['mensagem_id' => $e->getMessage()]);
-        } catch (\RuntimeException $e) {
-            return back()->withErrors(['mensagem_id' => $e->getMessage()]);
+        } catch (\RuntimeException) {
+            return back()->withErrors(['mensagem_id' => 'Falha ao processar a intervenção; o estado e a trilha foram preservados.']);
         } catch (AuthorizationException $e) {
             $this->negar($request, 'revalidacao:'.$acao, $e);
         }

@@ -174,37 +174,47 @@ class ConsultarExecucoes
 
             return $atual->refresh();
         });
+        $marca = (string) $mensagem->getAttribute('atualizado_em');
         try {
             Queue::push(new EnviarMensagemJob((int) $mensagem->getKey()));
         } catch (\Throwable $e) {
-            DB::transaction(function () use ($mensagem, $ator): void {
+            DB::transaction(function () use ($mensagem, $ator, $marca): void {
                 $atual = MensagemSaida::query()->lockForUpdate()->find($mensagem->getKey());
-                if ($atual instanceof MensagemSaida) {
+                if (! $atual instanceof MensagemSaida) {
+                    return;
+                }
+                $aindaPendenteDestaSolicitacao = $atual->status === 'pendente' && (string) $atual->getAttribute('atualizado_em') === $marca;
+                if ($aindaPendenteDestaSolicitacao) {
                     $atual->status = 'falha';
                     $atual->erro_redigido = 'Falha ao enfileirar reprocessamento; nenhum envio ocorreu.';
                     $atual->atualizado_em = CarbonImmutable::now()->utc();
                     $atual->save();
-                    $this->auditoria->registrar([
-                        'usuario_id' => $ator->getKey(), 'ator_tipo' => 'usuario', 'correlacao_id' => (string) $atual->correlacao,
-                        'origem' => 'web', 'modulo' => 'comunicacao', 'acao' => 'diagnostico.reprocessamento_agendamento_falhou',
-                        'entidade' => 'mensagens_saida', 'entidade_id' => (string) $atual->getKey(),
-                        'depois' => ['mensagem_id' => (int) $atual->getKey(), 'status' => 'falha'],
-                    ]);
                 }
+                $this->auditoria->registrar([
+                    'usuario_id' => $ator->getKey(), 'ator_tipo' => 'usuario', 'correlacao_id' => (string) $atual->correlacao,
+                    'origem' => 'web', 'modulo' => 'comunicacao',
+                    'acao' => $aindaPendenteDestaSolicitacao ? 'diagnostico.reprocessamento_agendamento_falhou' : 'diagnostico.reprocessamento_agendamento_falhou_concorrente',
+                    'entidade' => 'mensagens_saida', 'entidade_id' => (string) $atual->getKey(),
+                    'depois' => ['mensagem_id' => (int) $atual->getKey(), 'status' => (string) $atual->status, 'sobrescreveu' => $aindaPendenteDestaSolicitacao],
+                ]);
             });
-            throw new \RuntimeException('Falha ao enfileirar reprocessamento; mensagem voltou para falha.', 0, $e);
+            throw new \RuntimeException('Falha ao enfileirar reprocessamento; estado preservado conforme solicitação vigente.', 0, $e);
         }
 
         return $mensagem;
     }
 
-    public function reconciliar(int $mensagemId, string $resultado, Usuario $ator): MensagemSaida
+    public function reconciliar(int $mensagemId, string $resultado, string $evidenciaReferencia, Usuario $ator): MensagemSaida
     {
         if (! in_array($resultado, ['nao_enviado', 'aceito'], true)) {
             throw new \InvalidArgumentException('Resultado de reconciliação inválido.');
         }
+        $evidencia = trim($evidenciaReferencia);
+        if (preg_match('/^[A-Za-z0-9 ._:\/-]{3,200}$/', $evidencia) !== 1) {
+            throw new \InvalidArgumentException('Referência de evidência inválida; use 3–200 caracteres sanitizados (sem conteúdo privado).');
+        }
 
-        return DB::transaction(function () use ($mensagemId, $resultado, $ator): MensagemSaida {
+        return DB::transaction(function () use ($mensagemId, $resultado, $evidencia, $ator): MensagemSaida {
             $ator = $this->exigirAutoridade($ator);
             $atual = MensagemSaida::query()->lockForUpdate()->find($mensagemId);
             if (! $atual instanceof MensagemSaida) {
@@ -227,7 +237,7 @@ class ConsultarExecucoes
                 'usuario_id' => $ator->getKey(), 'ator_tipo' => 'usuario', 'correlacao_id' => (string) $atual->correlacao,
                 'origem' => 'web', 'modulo' => 'comunicacao', 'acao' => 'diagnostico.reconciliado',
                 'entidade' => 'mensagens_saida', 'entidade_id' => (string) $atual->getKey(),
-                'depois' => ['mensagem_id' => (int) $atual->getKey(), 'resultado' => $resultado, 'status' => (string) $atual->status],
+                'depois' => ['mensagem_id' => (int) $atual->getKey(), 'resultado' => $resultado, 'evidencia_referencia' => $evidencia, 'status' => (string) $atual->status],
             ]);
 
             return $atual->refresh();
