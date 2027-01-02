@@ -19,7 +19,7 @@
         @csrf
         <p><label for="marcos">Marcos (dias, separados por vírgula; permitidos 90,60,30,15,7,3,2,1)</label><input id="marcos" name="marcos" value="{{ old('marcos', '30,7,1') }}" required></p>
         <p><label for="grupo_id">Grupo autorizado (opcional)</label><select id="grupo_id" name="grupo_id"><option value="">Nenhum</option>@foreach ($estado['grupos'] as $g)@if ($g['ativo'])<option value="{{ $g['id'] }}">{{ $g['nome'] }} ({{ $g['finalidade'] }})</option>@endif @endforeach</select></p>
-        <p><label for="modelo_chave">Modelo aprovado</label><input id="modelo_chave" name="modelo_chave" value="{{ old('modelo_chave', 'teste_institucional_v1') }}" required></p>
+        <p><label for="modelo_chave">Modelo aprovado</label><input id="modelo_chave" name="modelo_chave" value="{{ old('modelo_chave', 'lembrete_mandato') }}" required></p>
         <p><label><input type="checkbox" name="contato_operacional" value="1"> Usar contato operacional privado</label></p>
         <p><label><input type="checkbox" name="contato_autorizado" value="1"> Consentimento próprio confirmado (nunca Kit)</label></p>
         <input type="hidden" name="versao_esperada" value="{{ $estado['versao'] }}">

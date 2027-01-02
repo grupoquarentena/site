@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Funcionalidades\Comunicacao\EnviarMensagem;
 use App\Funcionalidades\Comunicacao\ProgramarLembretes;
+use App\Funcionalidades\Comunicacao\VersionarModelo;
 use App\Funcionalidades\Identidade\RegistrarAuditoria;
 use App\Funcionalidades\Integracoes\ResolverEnderecos;
 use App\Jobs\EnviarMensagem as EnviarMensagemJob;
@@ -13,6 +14,7 @@ use App\Models\DesignacaoServico;
 use App\Models\Encargo;
 use App\Models\Integracao;
 use App\Models\MensagemSaida;
+use App\Models\ModeloMensagem;
 use App\Models\Pessoa;
 use App\Models\Usuario;
 use Carbon\CarbonImmutable;
@@ -90,6 +92,15 @@ class LembreteMandatoTest extends TestCase
         app(EnviarMensagem::class)->definirHabilitada(true, $gestor);
     }
 
+    private function criarModeloLembrete(Usuario $gestor): void
+    {
+        $s = app(VersionarModelo::class);
+        $s->salvar('lembrete_mandato', 'Lembrete de mandato', 'mensagem', 'Lembrete institucional: prazo {{ prazo }}, protocolo {{ protocolo }}.', 0, $gestor);
+        $m = ModeloMensagem::query()->where('chave', 'lembrete_mandato')->firstOrFail();
+        $p = $s->registrarPrevia($m->id, 1, $gestor);
+        $s->aprovar($m->id, 1, 1, $gestor, (int) $p->getKey());
+    }
+
     public function test_policy_configuracao_e_marcos_idempotentes_com_contato_e_grupo(): void
     {
         $gestor = $this->gestor();
@@ -102,8 +113,9 @@ class LembreteMandatoTest extends TestCase
         $titular = $this->pessoa('Titular Lembrete', '5571999999999');
         $designacao = $this->designacao($titular);
         $servico = app(ProgramarLembretes::class);
+        $this->criarModeloLembrete($gestor);
         $servico->registrarConsentimento($titular->id, true, $gestor);
-        $this->actingAs($gestor)->post('/admin/lembretes/configurar', ['marcos' => '30,7,1', 'grupo_id' => $grupo->id, 'contato_operacional' => '1', 'contato_autorizado' => '1', 'modelo_chave' => 'teste_institucional_v1', 'versao_esperada' => 0])
+        $this->actingAs($gestor)->post('/admin/lembretes/configurar', ['marcos' => '30,7,1', 'grupo_id' => $grupo->id, 'contato_operacional' => '1', 'contato_autorizado' => '1', 'modelo_chave' => 'lembrete_mandato', 'versao_esperada' => 0])
             ->assertRedirect();
         $this->assertDatabaseHas('auditorias', ['acao' => 'lembrete.configurado']);
         $r = $servico->rotina();
@@ -129,9 +141,10 @@ class LembreteMandatoTest extends TestCase
     {
         $gestor = $this->gestor();
         $servico = app(ProgramarLembretes::class);
+        $this->criarModeloLembrete($gestor);
         $semContato = $this->pessoa('Sem Contato');
         $this->designacao($semContato);
-        $servico->configurar([7], null, true, true, 'teste_institucional_v1', 0, $gestor);
+        $servico->configurar([7], null, true, true, 'lembrete_mandato', 0, $gestor);
         $servico->habilitar(true, 1, $gestor);
         $r = $servico->executar('teste');
         $this->assertSame(0, $r['criadas']);
@@ -145,7 +158,7 @@ class LembreteMandatoTest extends TestCase
         $concluida = $this->pessoa('Concluída', '5571988887777');
         $servico->registrarConsentimento($concluida->id, true, $gestor);
         $this->designacao($concluida, 'concluido', '2027-01-05 12:00:00', '2027-01-01 15:00:00');
-        $servico->configurar([7], null, true, true, 'teste_institucional_v1', 2, $gestor);
+        $servico->configurar([7], null, true, true, 'lembrete_mandato', 2, $gestor);
         $servico->habilitar(true, 3, $gestor);
         $r2 = $servico->executar('teste');
         $conclusao = MensagemSaida::query()->where('chave_idempotencia', 'like', '%:conclusao:privado')->get();
@@ -161,15 +174,25 @@ class LembreteMandatoTest extends TestCase
         $titular = $this->pessoa('Titular Revalidado', '5571966665555');
         $designacao = $this->designacao($titular);
         $servico = app(ProgramarLembretes::class);
+        $this->criarModeloLembrete($gestor);
         $servico->registrarConsentimento($titular->id, true, $gestor);
-        $servico->configurar([7], null, true, true, 'teste_institucional_v1', 0, $gestor);
+        $servico->configurar([7], null, true, true, 'lembrete_mandato', 0, $gestor);
         $servico->habilitar(true, 1, $gestor);
         $servico->executar('teste');
         $msg = MensagemSaida::query()->where('origem', 'rotina')->firstOrFail();
-        $designacao->update(['status' => 'entregue', 'encerrada_em' => now()->utc()]);
+        Http::fake(['https://integracoes.example.com/api/message/sendText/quarentena' => Http::response(['key' => ['id' => 'ext-lembrete']], 200, ['Content-Type' => 'application/json'])]);
         app(EnviarMensagem::class)->processarMensagem($msg->id, 'teste');
-        $this->assertSame('suspenso', $msg->fresh()->status);
-        Http::assertNothingSent();
+        $this->assertSame('aceito_tecnico', $msg->fresh()->status);
+        Http::assertSent(fn ($request): bool => is_string($request['text']) && str_contains($request['text'], 'Lembrete institucional: prazo 08/01/2027') && ! str_contains($request['text'], '5571966665555'));
+
+        $segundaPessoa = $this->pessoa('Segunda Titular', '5571944443333');
+        $segunda = $this->designacao($segundaPessoa);
+        $servico->registrarConsentimento($segundaPessoa->id, true, $gestor);
+        $servico->executar('teste');
+        $msg2 = MensagemSaida::query()->where('origem', 'rotina')->orderByDesc('id')->firstOrFail();
+        $segunda->update(['status' => 'entregue', 'encerrada_em' => now()->utc()]);
+        app(EnviarMensagem::class)->processarMensagem($msg2->id, 'teste');
+        $this->assertSame('suspenso', $msg2->fresh()->status);
 
         $this->app->instance(RegistrarAuditoria::class, new class extends RegistrarAuditoria
         {

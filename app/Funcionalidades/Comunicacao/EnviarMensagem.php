@@ -315,6 +315,22 @@ class EnviarMensagem
         } catch (MensagemIndisponivelException) {
             return $this->suspender($mensagem, 'Versão/modelo aprovado não está mais vigente no momento do disparo.', $atorRef);
         }
+        if ($mensagem->rotina_id !== null) {
+            try {
+                $ctxLembrete = $mensagem->getAttribute('contexto_cifrado');
+                $desig = is_array($ctxLembrete) && isset($ctxLembrete['designacao_id']) ? DesignacaoServico::query()->find((int) $ctxLembrete['designacao_id']) : null;
+                $prazo = $desig instanceof DesignacaoServico ? CarbonImmutable::parse((string) ($desig->termino ?? $desig->getAttribute('encerrada_em') ?? ''))->setTimezone('America/Bahia')->format('d/m/Y') : '';
+                $conteudoModelo = $this->versionar->renderizarComContexto($conteudoModelo, [
+                    'nome_grupo' => $grupo instanceof GrupoMensagem ? (string) $grupo->nome : (string) config('app.name'),
+                    'protocolo' => 'LEMB-'.($desig instanceof DesignacaoServico ? (int) $desig->getKey() : 0),
+                    'prazo' => $prazo,
+                    'categoria' => 'lembrete_mandato',
+                    'link_portal' => (string) config('app.url'),
+                ]);
+            } catch (\Throwable) {
+                return $this->suspender($mensagem, 'Variável de modelo sem contexto autorizado; lembrete suspenso.', $atorRef);
+            }
+        }
 
         $reserva = $this->reservarCapacidade($mensagem);
         if ($reserva['motivo'] !== null) {
@@ -532,7 +548,7 @@ class EnviarMensagem
             }
             if ($grupo instanceof GrupoMensagem) {
                 $destinoRotina = $rotina->getAttribute('destino_ref_cipher');
-                if (! is_string($destinoRotina) || $destinoRotina === '' || ! hash_equals($destinoRotina, (string) $grupo->getAttribute('identificador_cipher'))) {
+                if ((string) $grupo->finalidade !== 'servico' || ! is_string($destinoRotina) || $destinoRotina === '' || ! hash_equals($destinoRotina, (string) $grupo->getAttribute('identificador_cipher'))) {
                     return false;
                 }
             } else {

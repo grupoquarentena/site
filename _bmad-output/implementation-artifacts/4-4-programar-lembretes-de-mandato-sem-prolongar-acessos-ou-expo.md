@@ -93,6 +93,7 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 ## Review Triage Log
 
 - QA independente (carbon/hydrogen/neon): consentimento passou a ser individual e versionado por pessoa em `configuracoes` (`lembrete.consent.{id}`), com registro auditado e revalidação no worker; toda origem rotina (grupo ou privado) revalida designação/titular, status ativo/concluído, data de término e marco devido hoje em America/Bahia (mudança de término, entrega, destituição ou atraso suspendem); falha durante execução deixa `execucoes_rotinas.status=falha` com erro redigido, sem envio parcial. UI adiciona consentimento individual sem expor telefone; testes ajustados.
+- Herdr rodada 1: destino de grupo restrito à finalidade `servico` na configuração e no worker; lembretes exigem modelo próprio aprovado no catálogo (rejeita legado de teste) e renderiza somente variáveis permitidas com contexto seguro (`prazo` civil, protocolo, categoria, grupo), suspendendo se variável sem contexto; rotina ausente/desabilitada encerra execução como sucesso com erro redigido; teste processa envio real fake com conteúdo renderizado e depois suspende após entrega.
 
 ## Verification
 

@@ -53,15 +53,18 @@ class ProgramarLembretes
             throw new \InvalidArgumentException('Chave de modelo inválida.');
         }
         try {
-            $this->versionar->conteudoParaNovoEnvio($modeloChave);
+            $modelo = $this->versionar->conteudoParaNovoEnvio($modeloChave);
         } catch (MensagemIndisponivelException $e) {
             throw new \InvalidArgumentException($e->getMessage());
+        }
+        if ($modelo['modelo_id'] === null) {
+            throw new \InvalidArgumentException('Lembretes exigem modelo próprio aprovado no catálogo, não o modelo legado de teste.');
         }
         $grupo = null;
         if ($grupoId !== null) {
             $grupo = GrupoMensagem::query()->find($grupoId);
-            if (! $grupo instanceof GrupoMensagem || ! $grupo->ativo || ! in_array((string) $grupo->finalidade, (array) config('comunicacao.mensagens.finalidades_grupo', []), true)) {
-                throw new \InvalidArgumentException('Destino de grupo inválido ou inativo.');
+            if (! $grupo instanceof GrupoMensagem || ! $grupo->ativo || (string) $grupo->finalidade !== 'servico') {
+                throw new \InvalidArgumentException('Lembretes exigem grupo autorizado com finalidade serviço.');
             }
         }
         if ($contatoOperacional && ! $contatoAutorizado) {
@@ -185,6 +188,12 @@ class ProgramarLembretes
                 }
                 $rotina = RotinaProgramada::query()->where('chave', self::CHAVE_ROTINA)->lockForUpdate()->first();
                 if (! $rotina instanceof RotinaProgramada || ! $rotina->ativo) {
+                    $execucao->terminada_em = CarbonImmutable::now()->utc();
+                    $execucao->heartbeat_em = $execucao->terminada_em;
+                    $execucao->status = 'sucesso';
+                    $execucao->erro_redigido = 'Rotina ausente ou desabilitada; nenhum lembrete programado.';
+                    $execucao->save();
+
                     return ['execucao_id' => (int) $execucao->getKey(), 'criadas' => 0, 'pendencias' => 0];
                 }
                 $agenda = $rotina->getAttribute('agenda');
@@ -194,7 +203,10 @@ class ProgramarLembretes
                 $marcos = array_map('intval', (array) ($agenda['marcos'] ?? []));
                 $grupoId = isset($agenda['grupo_id']) ? (int) $agenda['grupo_id'] : null;
                 $contatoOp = ($agenda['contato_operacional'] ?? false) === true;
-                $modeloChave = (string) ($agenda['modelo_chave'] ?? 'teste_institucional_v1');
+                $modeloChave = (string) ($agenda['modelo_chave'] ?? '');
+                if ($modeloChave === '') {
+                    throw new \InvalidArgumentException('Rotina sem modelo aprovado configurado.');
+                }
                 $modelo = $this->versionar->conteudoParaNovoEnvio($modeloChave);
                 $hoje = CarbonImmutable::now('America/Bahia')->startOfDay();
                 $criadas = 0;
@@ -377,7 +389,7 @@ class ProgramarLembretes
                 'grupo_id' => $agenda['grupo_id'] ?? null,
                 'contato_operacional' => (bool) ($agenda['contato_operacional'] ?? false),
                 'contato_autorizado' => (bool) ($agenda['contato_autorizado'] ?? false),
-                'modelo_chave' => (string) ($agenda['modelo_chave'] ?? 'teste_institucional_v1'),
+                'modelo_chave' => (string) ($agenda['modelo_chave'] ?? ''),
             ] : null,
             'ultima_execucao' => $ultima instanceof ExecucaoRotina ? [
                 'id' => (int) $ultima->getKey(), 'status' => (string) $ultima->status, 'iniciada_em' => $ultima->getAttribute('iniciada_em'),
