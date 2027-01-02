@@ -359,8 +359,39 @@ class ConsumirProtocolo
     {
         $evento = EventoOutbox::query()->find($eventoId);
         $estado = $evento instanceof EventoOutbox ? $this->obterEstado($evento, $papel) : null;
+        if (! is_array($estado) || ($estado['estado'] ?? '') !== 'enviando' || ! hash_equals((string) ($estado['reserva_id'] ?? ''), $reservaId)) {
+            return false;
+        }
+        $expira = $this->comoUtc($estado['reserva_expira_em'] ?? null);
+        if (! $expira instanceof CarbonImmutable || $expira->lte(CarbonImmutable::now()->utc())) {
+            $this->marcarReservaExpirada($eventoId, $papel, $reservaId);
 
-        return is_array($estado) && ($estado['estado'] ?? '') === 'enviando' && hash_equals((string) ($estado['reserva_id'] ?? ''), $reservaId);
+            return false;
+        }
+
+        return true;
+    }
+
+    private function marcarReservaExpirada(int $eventoId, string $papel, string $reservaId): void
+    {
+        DB::transaction(function () use ($eventoId, $papel, $reservaId): void {
+            $evento = EventoOutbox::query()->lockForUpdate()->find($eventoId);
+            if (! $evento instanceof EventoOutbox) {
+                return;
+            }
+            $estado = $this->obterEstado($evento, $papel);
+            if (! is_array($estado) || ($estado['estado'] ?? '') !== 'enviando' || ! hash_equals((string) ($estado['reserva_id'] ?? ''), $reservaId)) {
+                return;
+            }
+            $mensagens = is_array($estado['mensagens'] ?? null) ? $estado['mensagens'] : [];
+            $this->marcarTodasIncerto($mensagens);
+            $estado['mensagens'] = $mensagens;
+            $estado['estado'] = 'desconhecido';
+            $estado['motivo'] = 'reserva_expirada_sem_confirmacao';
+            unset($estado['reserva_id'], $estado['reserva_expira_em']);
+            $this->salvarEstado($evento, $papel, $estado);
+            $this->auditar('protocolo.aviso_email_desconhecido', $evento, ['papel' => $papel, 'protocolo' => (string) ($estado['protocolo'] ?? ''), 'resultado' => 'desconhecido', 'motivo' => 'reserva_expirada_sem_confirmacao']);
+        });
     }
 
     private function contaAindaElegivel(int $contaId, string $papel, string $email): bool

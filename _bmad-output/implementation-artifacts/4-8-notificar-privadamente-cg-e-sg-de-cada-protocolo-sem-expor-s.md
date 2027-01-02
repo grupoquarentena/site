@@ -79,7 +79,7 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 - `ConsumirProtocolo` consome eventos `recepcao_solicitacao_recebida` (2.5) sem migration, sob advisory lock PostgreSQL e lock do evento; obrigações lógicas independentes `evento_id+papel` (CG e SG) gravadas no próprio envelope (`intencoes[].protocolo_estado`, sem config/autor fictício), com estado/motivo/tentativas/evidência e chaves físicas de e-mail `evento+papel+hash(destino)` — papel não é apagado por acúmulo; endereços nunca persistidos/expostos, só hash.
 - E-mail transacional SMTP via `EnviarEmail` + `AvisoProtocoloMail` (texto sanitizado só com protocolo, categoria de catálogo e link da caixa restrita; sem assunto/relato/contato/PII); resolução atual de titulares/contas vigentes dos encargos CG/SG em `designacoes_servico` + `usuarios` ativos com e-mail; sem titular -> pendência `sem_titular_elegivel`, sem conta/canal -> `sem_canal_homologado`; aceite SMTP registrado como evidência técnica (`aceito_tecnico_transporte`), nunca entrega humana; exceção SMTP vira `desconhecido` sem retry cego; obrigação `atendida` não reabre por replay/troca de titular; pendência preservada.
 - Aviso sanitizado ao grupo da Mesa via Evolution API/outbox 4.2: `MensagemSaida` `origem='evento'` (allowlist existente) com contexto sanitizado de protocolo, chave física `protocolo:{evento}:grupo:{grupo}`, modelo próprio aprovado `aviso_protocolo_v1`, contexto cifrado só com evento/protocolo/categoria; `EnviarMensagem` revalida grupo ativo finalidade `mesa`, evento 2.5 existente e renderiza somente variáveis publicáveis (sem Zoom/contatos/relato); sem grupo/modelo/gate fica pendência sanitizada; job após commit; comando `comunicacao:avisos-protocolo` agendado por minuto.
-- `AvisoProtocoloPolicy` `consultarPendencias` para CG/SG com leitura de comunicação + vigência; `/admin/avisos-protocolo` no-store COM projeção sanitizada (sem conteúdo/contato/PII), leitura auditada `aviso_protocolo.consultado` com 503 se falhar e negativa auditada; gates E2-K/E14/homologação/continuidade/vacância/dedup permanecem pendentes; testes `AvisoProtocoloTest` 10/65.
+- `AvisoProtocoloPolicy` `consultarPendencias` para CG/SG com leitura de comunicação + vigência; `/admin/avisos-protocolo` no-store COM projeção sanitizada (sem conteúdo/contato/PII), leitura auditada `aviso_protocolo.consultado` com 503 se falhar e negativa auditada; gates E2-K/E14/homologação/continuidade/vacância/dedup permanecem pendentes; testes `AvisoProtocoloTest` 11/68.
 
 
 ## Spec Change Log
@@ -88,13 +88,14 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 
 ## Review Triage Log
 
+- Herdr rodada 3: `obrigacaoEmEnviando` verifica TTL imediatamente antes do SMTP; reserva vencida é marcada desconhecida (`reserva_expirada_sem_confirmacao`) sem envio/retry; teste de reserva expirada adicionado.
 - Herdr rodada 2: destinatário revalidado imediatamente antes do SMTP (conta ativa, hash de e-mail e encargo vigente); reserva com token proprietário e expiração TTL (default 300s) impede consumidor concorrente de classificar como desconhecido enquanto ativa, e reserva expirada vira desconhecida sem retry; gate revalidado antes do envio; testes de revogação entre reserva/envio e consumidor concorrente.
 - Herdr rodada 1: SMTP saiu da transação do lote — reserva `enviando` persistida antes do envio, resultado gravado por destinatário em transação própria, interrupção vira `desconhecido` sem retry cego e aceite anterior não é revertido por falha posterior; removido limite fixo de 200 eventos (todos processados; eventos sem intenções ignorados); worker revalida `avisos_protocolo.habilitado` antes do disparo; UI projeta status real da mensagem do grupo; testes cobrindo rollback entre papeis, evento além de 200 e gate desligado no worker.
 
 
 ## Verification
 
-- `AvisoProtocoloTest` 10/65; suíte SQLite **352 passed (3151 assertions)**; PostgreSQL direct+snapshot **352 passed (3355 assertions)**; Pint/PHPStan OK.
+- `AvisoProtocoloTest` 11/68; suíte SQLite **352 passed (3151 assertions)**; PostgreSQL direct+snapshot **352 passed (3355 assertions)**; Pint/PHPStan OK.
 
 
 **Commands:**

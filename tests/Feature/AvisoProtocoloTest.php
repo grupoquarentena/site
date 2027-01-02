@@ -413,4 +413,30 @@ class AvisoProtocoloTest extends TestCase
         $this->assertSame(1, $this->mailsPara($cg->email));
         $this->assertSame(1, $this->mailsPara($sg->email));
     }
+
+    public function test_reserva_expirada_antes_do_envio_vira_desconhecida_sem_retry(): void
+    {
+        $this->prepararGrupoEModelo();
+        $this->designar($this->pessoa('CG expirada'), 'CG', 'Coordenador Geral');
+        $this->designar($this->pessoa('SG expirada'), 'SG', 'Secretário Geral');
+        $evento = $this->evento('PROT-2027-0009', $this->intencoes('PROT-2027-0009'));
+        $int = $evento->getAttribute('intencoes');
+        foreach ($int as $idx => $item) {
+            if (is_array($item) && in_array($item['papel'] ?? null, ['CG', 'SG'], true)) {
+                $int[$idx]['protocolo_estado'] = [
+                    'evento_id' => (int) $evento->id, 'papel' => $item['papel'], 'protocolo' => 'PROT-2027-0009', 'categoria' => 'acolhimento',
+                    'estado' => 'enviando', 'motivo' => 'aguardando_resultado_smtp', 'tentativas' => 1,
+                    'mensagens' => ['protocolo:'.$evento->id.':'.$item['papel'].':email:expirado' => ['resultado' => 'enviando', 'destino_hash' => 'expirado']],
+                    'reserva_id' => 'reserva-expirada-'.$item['papel'],
+                    'reserva_expira_em' => CarbonImmutable::now()->utc()->subMinute()->toIso8601String(),
+                ];
+            }
+        }
+        $evento->setAttribute('intencoes', $int);
+        $evento->save();
+        app(ConsumirProtocolo::class)->executar('teste');
+        $this->assertSame('desconhecido', $this->estadoObrigacao((int) $evento->id, 'CG')['estado']);
+        $this->assertSame('resultado_interrompido_sem_confirmacao', $this->estadoObrigacao((int) $evento->id, 'CG')['motivo']);
+        $this->assertSame(0, count(Mail::sent(AvisoProtocoloMail::class)));
+    }
 }
