@@ -183,7 +183,7 @@ class AvisoProtocoloTest extends TestCase
         });
         $this->assertSame('atendida', $this->estadoObrigacao((int) $evento->id, 'CG')['estado']);
         $this->assertSame('atendida', $this->estadoObrigacao((int) $evento->id, 'SG')['estado']);
-        $msg = MensagemSaida::query()->where('origem', 'protocolo')->firstOrFail();
+        $msg = MensagemSaida::query()->where('origem', 'evento')->where('chave_idempotencia', 'like', 'protocolo:%')->firstOrFail();
         $this->assertSame('protocolo:'.$evento->id.':grupo:'.$msg->grupo_id, $msg->chave_idempotencia);
         $this->assertSame(['evento_id', 'protocolo', 'categoria'], array_keys($msg->getAttribute('contexto_cifrado')));
         $audit = (string) json_encode(Auditoria::query()->where('acao', 'like', 'protocolo.%')->get()->toArray());
@@ -197,7 +197,7 @@ class AvisoProtocoloTest extends TestCase
         $this->assertSame(0, $r2['mensagens_grupo_criadas']);
         $this->assertSame(1, $this->mailsPara($cg->email));
         $this->assertSame(1, $this->mailsPara($sg->email));
-        $this->assertSame(1, MensagemSaida::query()->where('origem', 'protocolo')->count());
+        $this->assertSame(1, MensagemSaida::query()->where('origem', 'evento')->where('chave_idempotencia', 'like', 'protocolo:%')->count());
     }
 
     public function test_vacancia_transporte_incerto_e_replay_nao_reabre(): void
@@ -222,7 +222,7 @@ class AvisoProtocoloTest extends TestCase
         $this->assertSame('pendente', $obCg['estado']);
         $this->assertSame('sem_titular_elegivel', $obCg['motivo']);
         $this->assertSame('atendida', $obSg['estado']);
-        $this->assertSame(2, MensagemSaida::query()->where('origem', 'protocolo')->count());
+        $this->assertSame(2, MensagemSaida::query()->where('origem', 'evento')->where('chave_idempotencia', 'like', 'protocolo:%')->count());
         $this->assertSame(2, $this->mailsPara($sg->email));
         $this->assertSame(1, $this->mailsPara($cg->email));
 
@@ -256,13 +256,13 @@ class AvisoProtocoloTest extends TestCase
         Mail::assertNothingSent();
         $ob = $this->estadoObrigacao((int) $evento->id, 'CG');
         $this->assertSame('gate_operacional_desligado', $ob['motivo']);
-        $this->assertSame(0, MensagemSaida::query()->where('origem', 'protocolo')->count());
+        $this->assertSame(0, MensagemSaida::query()->where('origem', 'evento')->where('chave_idempotencia', 'like', 'protocolo:%')->count());
 
         config(['comunicacao.avisos_protocolo.habilitado' => true]);
         app(ConsumirProtocolo::class)->executar('teste');
         $this->assertSame(1, $this->mailsPara($cg3->email));
         $this->assertSame(1, $this->mailsPara($sg3->email));
-        $msg = MensagemSaida::query()->where('origem', 'protocolo')->firstOrFail();
+        $msg = MensagemSaida::query()->where('origem', 'evento')->where('chave_idempotencia', 'like', 'protocolo:%')->firstOrFail();
         Http::fake(['https://integracoes.example.com/api/message/sendText/quarentena' => Http::response(['key' => ['id' => 'ext-prot']], 200, ['Content-Type' => 'application/json'])]);
         app(EnviarMensagem::class)->processarMensagem($msg->id, 'teste');
         $this->assertSame('aceito_tecnico', $msg->fresh()->status, (string) $msg->fresh()->erro_redigido);

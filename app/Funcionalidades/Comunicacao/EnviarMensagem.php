@@ -316,7 +316,7 @@ class EnviarMensagem
         } catch (MensagemIndisponivelException) {
             return $this->suspender($mensagem, 'Versão/modelo aprovado não está mais vigente no momento do disparo.', $atorRef);
         }
-        if ($mensagem->rotina_id === null && (string) $mensagem->origem === 'protocolo') {
+        if ($mensagem->rotina_id === null && (string) $mensagem->origem === 'evento' && $this->avisoProtocoloSanitizado($mensagem)) {
             try {
                 $ctxProt = $mensagem->getAttribute('contexto_cifrado');
                 if (! is_array($ctxProt) || ! isset($ctxProt['protocolo'], $ctxProt['categoria'])) {
@@ -565,6 +565,13 @@ class EnviarMensagem
             && in_array((string) $grupo->finalidade, (array) config('comunicacao.mensagens.finalidades_grupo', []), true);
     }
 
+    private function avisoProtocoloSanitizado(MensagemSaida $mensagem): bool
+    {
+        $ctx = $mensagem->getAttribute('contexto_cifrado');
+
+        return is_array($ctx) && isset($ctx['evento_id'], $ctx['protocolo'], $ctx['categoria']);
+    }
+
     private function origemVigente(MensagemSaida $mensagem, ?GrupoMensagem $grupo): bool
     {
         if ($mensagem->rotina_id !== null) {
@@ -661,7 +668,7 @@ class EnviarMensagem
 
             return $telefone !== '' && hash_equals($telefone, (string) $mensagem->getAttribute('destinatario_cipher'));
         }
-        if ($mensagem->origem === 'protocolo') {
+        if ($mensagem->origem === 'evento' && $this->avisoProtocoloSanitizado($mensagem)) {
             if (! $grupo instanceof GrupoMensagem || (string) $grupo->finalidade !== 'mesa') {
                 return false;
             }

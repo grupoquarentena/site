@@ -220,7 +220,7 @@ class ConsumirProtocolo
         $msg->modelo_chave = self::MODELO_CHAVE;
         $msg->modelo_versao = $modelo['versao'];
         $msg->dono_modulo = 'comunicacao';
-        $msg->origem = 'protocolo';
+        $msg->origem = 'evento';
         $msg->correlacao = (string) $evento->correlacao;
         $msg->status = 'pendente';
         $msg->chave_idempotencia = $chave;
