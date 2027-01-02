@@ -12,6 +12,7 @@ use App\Http\Controllers\EncerrarMandatoController;
 use App\Http\Controllers\EscalaController;
 use App\Http\Controllers\GerirContaController;
 use App\Http\Controllers\IntegracaoController;
+use App\Http\Controllers\LembreteMandatoController;
 use App\Http\Controllers\ManterEncargoController;
 use App\Http\Controllers\ManterPessoaController;
 use App\Http\Controllers\MensagemSaidaController;
@@ -102,6 +103,9 @@ Route::middleware(['auth', 'usuario.ativo'])->group(function (): void {
     Route::post('/admin/pedidos/{solicitacao}/responder', [TriagemController::class, 'responder'])->whereNumber('solicitacao')->name('admin.pedidos.responder');
     Route::get('/admin/atendimento/recepcao', [RecepcaoController::class, 'adminIndex'])->name('admin.recepcao.index');
     Route::put('/admin/atendimento/recepcao', [RecepcaoController::class, 'adminUpdate'])->name('admin.recepcao.update');
+    Route::get('/admin/lembretes', [LembreteMandatoController::class, 'index'])->name('admin.lembretes.index');
+    Route::post('/admin/lembretes/{acao}', [LembreteMandatoController::class, 'executar'])->whereIn('acao', ['configurar', 'habilitar', 'desabilitar'])->name('admin.lembretes.executar');
+
     Route::get('/admin/modelos', [ModeloMensagemController::class, 'index'])->name('admin.modelos.index');
     Route::post('/admin/modelos/{acao}', [ModeloMensagemController::class, 'executar'])->whereIn('acao', ['salvar', 'aprovar', 'desativar', 'previa', 'testar'])->name('admin.modelos.executar');
 

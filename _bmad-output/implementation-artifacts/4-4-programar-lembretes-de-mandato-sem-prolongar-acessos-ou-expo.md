@@ -83,11 +83,19 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 
 ## Implementation Notes
 
+- Reutiliza `rotinas_programadas` (chave `lembretes_mandato`, agenda JSON com marcos 90/60/30/15/7/3/2/1, grupo autorizado, contato operacional/consentimento, modelo aprovado), `execucoes_rotinas` e outbox `mensagens_saida`; sem migration nova.
+- `ProgramarLembretes` calcula marcos e conclusão natural em America/Bahia/UTC (D2), sem avalanche retroativa (somente dia exato), reserva idempotente por `lembrete:{designacao}:{marco}:{destino}` com advisory lock PostgreSQL, contato operacional privado de `Pessoa.telefone_cipher` (cifrado) distinto do Kit, grupo sanitizado sem contato/fundamento, pendência explícita `suspenso` quando contato ausente/consentimento negado; trilha e execução na mesma transação; jobs enfileirados após commit; comando `comunicacao:lembretes` agendado a cada minuto.
+- `EnviarMensagem` passou a aceitar destino privado originado de rotina com revalidação de rotina ativa/versão/modelo/consentimento/designação vigente e telefone coincidente; entrega/destituição/expiração/desativação suspendem sem HTTP; envio não altera mandato nem capacidade. Policy `LembreteMandatoPolicy` separa leitura de configuração/habilitação; UI no-store, sanitizada, com última/próxima execução e sem contato.
+- Testes `LembreteMandatoTest` (3/35) cobrem Policy/anônimo/negativa, marcos/idempotência/Jobs/trilha sem telefone, pendência sem contato, conclusão única, revalidação pós-entrega e rollback por falha de trilha. Acessibilidade visual manual pendente.
+
 ## Spec Change Log
 
 ## Review Triage Log
 
 ## Verification
+
+- `LembreteMandatoTest` 3/35; suíte SQLite **329 passed (2933 assertions)**; PostgreSQL direct+snapshot **329 passed (3137 assertions)**; Pint/PHPStan OK; sem migration nova.
+- Acessibilidade visual manual pendente declarada.
 
 **Commands:**
 

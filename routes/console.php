@@ -7,3 +7,4 @@ use Illuminate\Support\Facades\Schedule;
 // Manutenção de mandatos: conclui vencidos (D2) e aplica confirmações pendentes de forma idempotente.
 Schedule::job(new ConciliarMandatos)->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('comunicacao:mensagens')->everyMinute()->withoutOverlapping();
+Schedule::command('comunicacao:lembretes')->everyMinute()->withoutOverlapping();

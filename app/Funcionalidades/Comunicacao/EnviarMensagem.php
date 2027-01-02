@@ -8,6 +8,7 @@ use App\Funcionalidades\Integracoes\Evolution;
 use App\Funcionalidades\Integracoes\ValidarIntegracao;
 use App\Jobs\EnviarMensagem as EnviarMensagemJob;
 use App\Models\Configuracao;
+use App\Models\DesignacaoServico;
 use App\Models\EventoOutbox;
 use App\Models\GrupoMensagem;
 use App\Models\Integracao;
@@ -296,8 +297,14 @@ class EnviarMensagem
         if (! $this->habilitada() || ! $this->integrationPronta()) {
             return $this->suspender($mensagem, 'Envio desabilitado ou integração/credencial inválida no momento do disparo.', $atorRef);
         }
-        $grupo = GrupoMensagem::query()->find($mensagem->grupo_id);
-        if (! $grupo instanceof GrupoMensagem || ! $grupo->ativo || ! $this->grupoValido($grupo)) {
+        $grupo = $mensagem->grupo_id !== null ? GrupoMensagem::query()->find($mensagem->grupo_id) : null;
+        $privada = $mensagem->grupo_id === null;
+        if ($privada) {
+            $destinoPrivado = (string) $mensagem->getAttribute('destinatario_cipher');
+            if (preg_match('/^\+?\d{10,15}$/', $destinoPrivado) !== 1) {
+                return $this->suspender($mensagem, 'Contato operacional privado ausente ou inválido.', $atorRef);
+            }
+        } elseif (! $grupo instanceof GrupoMensagem || ! $grupo->ativo || ! $this->grupoValido($grupo)) {
             return $this->suspender($mensagem, 'Destino inativo, revogado ou fora da allowlist no momento do disparo.', $atorRef);
         }
         if (! $this->origemVigente($mensagem, $grupo)) {
@@ -315,7 +322,7 @@ class EnviarMensagem
         }
         $tentativaId = $reserva['tentativa_id'];
 
-        $destino = (string) $grupo->getAttribute('identificador_cipher');
+        $destino = $privada ? (string) $mensagem->getAttribute('destinatario_cipher') : (string) $grupo->getAttribute('identificador_cipher');
         $resultado = $this->evolution->enviarTexto($destino, $conteudoModelo, (string) $mensagem->correlacao);
 
         return DB::transaction(function () use ($mensagem, $resultado, $atorRef, $tentativaId): MensagemSaida {
@@ -510,7 +517,7 @@ class EnviarMensagem
             && in_array((string) $grupo->finalidade, (array) config('comunicacao.mensagens.finalidades_grupo', []), true);
     }
 
-    private function origemVigente(MensagemSaida $mensagem, GrupoMensagem $grupo): bool
+    private function origemVigente(MensagemSaida $mensagem, ?GrupoMensagem $grupo): bool
     {
         if ($mensagem->rotina_id !== null) {
             $rotina = RotinaProgramada::query()->find($mensagem->rotina_id);
@@ -523,12 +530,44 @@ class EnviarMensagem
             if ($rotina->modelo_chave === null || $rotina->modelo_chave !== $mensagem->modelo_chave) {
                 return false;
             }
-            $destinoRotina = $rotina->getAttribute('destino_ref_cipher');
-            if (! is_string($destinoRotina) || $destinoRotina === '' || ! hash_equals($destinoRotina, (string) $grupo->getAttribute('identificador_cipher'))) {
+            if ($grupo instanceof GrupoMensagem) {
+                $destinoRotina = $rotina->getAttribute('destino_ref_cipher');
+                if (! is_string($destinoRotina) || $destinoRotina === '' || ! hash_equals($destinoRotina, (string) $grupo->getAttribute('identificador_cipher'))) {
+                    return false;
+                }
+
+                return true;
+            }
+            $agendaRotina = $rotina->getAttribute('agenda');
+            if (! is_array($agendaRotina) || ($agendaRotina['contato_operacional'] ?? false) !== true || ($agendaRotina['contato_autorizado'] ?? false) !== true) {
                 return false;
             }
+            $contexto = $mensagem->getAttribute('contexto_cifrado');
+            if (! is_array($contexto) || ! isset($contexto['designacao_id'], $contexto['marco'])) {
+                return false;
+            }
+            $designacao = DesignacaoServico::query()->with('pessoa')->find((int) $contexto['designacao_id']);
+            if (! $designacao instanceof DesignacaoServico || ! $designacao->pessoa instanceof Pessoa || ! $designacao->pessoa->ativo) {
+                return false;
+            }
+            $marco = (string) $contexto['marco'];
+            if ($marco === 'conclusao') {
+                if ((string) $designacao->status !== 'concluido' || $designacao->encerrada_em === null) {
+                    return false;
+                }
+            } else {
+                if ((string) $designacao->status !== 'ativo' || (string) ($designacao->termino ?? '') === '') {
+                    return false;
+                }
+                $hoje = CarbonImmutable::now('America/Bahia')->startOfDay();
+                $terminoDia = CarbonImmutable::parse((string) $designacao->getAttribute('termino'))->setTimezone('America/Bahia')->startOfDay();
+                if ($terminoDia->lt($hoje)) {
+                    return false;
+                }
+            }
+            $telefone = (string) ($designacao->pessoa->getAttribute('telefone_cipher') ?? '');
 
-            return true;
+            return $telefone !== '' && hash_equals($telefone, (string) $mensagem->getAttribute('destinatario_cipher'));
         }
         if ($mensagem->origem === 'evento') {
             if ($mensagem->evento_id === null || $mensagem->papel === null || $mensagem->origem_versao === null) {
