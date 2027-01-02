@@ -2,7 +2,7 @@
 title: 'Programar lembretes de mandato sem prolongar acessos ou expor contatos'
 type: 'feature'
 created: '2026-12-30'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
