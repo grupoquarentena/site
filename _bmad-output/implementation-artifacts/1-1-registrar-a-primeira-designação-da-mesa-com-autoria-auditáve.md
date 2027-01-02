@@ -135,5 +135,3 @@ Matriz principal — RF-ACESSO-001 AC-13 · RF-ACESSO-002 AC-13 · RF-ACESSO-005
 - **Funcionou:** D1 (Ed25519 + JSON canônico), estado externo com HMAC/`flock` e transação única com lock global + rollback; QA/revisão independentes acharam lacunas reais (HMAC, token de reautenticação, janela estrita, revalidação de pessoa) que foram corrigidas antes do merge.
 - **A melhorar:** rodar QA/revisão com o diff congelado (os subagentes executaram testes em paralelo e colidiram no `postgres_test`); incluir desde o início um ensaio de concorrência real (duas conexões PostgreSQL) e a segregação de privilégios DDL; evitar prometer no AC o que depende de infraestrutura externa sem registrá-lo como gate operacional.
 - **Ações (open):** (1) ensaio de concorrência com duas conexões e privilégios separados (Epic 14/operação); (2) aprovador independente com vínculo institucional verificável (evoluir D1 quando a instituição definir identidade do aprovador).
-
-

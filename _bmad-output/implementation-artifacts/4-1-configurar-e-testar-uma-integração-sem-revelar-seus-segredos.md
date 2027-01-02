@@ -2,7 +2,7 @@
 title: 'Configurar e testar uma integração sem revelar seus segredos'
 type: 'feature'
 created: '2026-12-30'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
