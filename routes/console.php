@@ -9,3 +9,4 @@ Schedule::job(new ConciliarMandatos)->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('comunicacao:mensagens')->everyMinute()->withoutOverlapping();
 Schedule::command('comunicacao:lembretes')->everyMinute()->withoutOverlapping();
 Schedule::command('comunicacao:divulgacoes')->everyMinute()->withoutOverlapping();
+Schedule::command('comunicacao:avisos-protocolo')->everyMinute()->withoutOverlapping();

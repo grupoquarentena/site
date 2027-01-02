@@ -33,6 +33,12 @@ return [
         'circuit_breaker_segundos' => (int) env('QUARENTENA_MENSAGENS_CIRCUITO_SEGUNDOS', 300),
     ],
 
+    'avisos_protocolo' => [
+        'habilitado' => (bool) env('QUARENTENA_AVISOS_PROTOCOLO_HABILITADO', false),
+        'caminho_caixa' => (string) env('QUARENTENA_AVISOS_PROTOCOLO_CAIXA', '/admin/avisos-protocolo'),
+        'reserva_ttl_segundos' => (int) env('QUARENTENA_AVISOS_PROTOCOLO_RESERVA_TTL', 300),
+    ],
+
     'divulgacoes' => [
         'tolerancia_atraso_minutos' => (int) env('QUARENTENA_DIVULGACOES_TOLERANCIA_ATRASO_MIN', 1),
     ],
