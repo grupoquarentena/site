@@ -137,6 +137,7 @@ class DivulgacaoTest extends TestCase
         $this->criarModeloDivulgacao($gestor);
         $grupo = app(EnviarMensagem::class)->autorizarGrupo('Grupo Serviço', '120363000000000030@g.us', 'servico', $gestor);
         $s = app(ProgramarDivulgacao::class);
+        app(EnviarMensagem::class)->definirHabilitada(true, $gestor);
         $r = $s->configurarAntecedencia(15, 0, $gestor);
         $r = $s->configurarDestino($grupo->id, $r->versao, $gestor);
         $r = $s->configurarModelo('divulgacao_reuniao', $r->versao, $gestor);
@@ -157,7 +158,7 @@ class DivulgacaoTest extends TestCase
         $o1 = $this->ocorrencia('2027-01-02 00:05:00');
         $o2 = $this->ocorrencia('2027-01-02 19:00:00');
         $s = app(ProgramarDivulgacao::class);
-        $this->agora('2027-01-02 02:50:00'); // 23:50 de 01/01 em America/Bahia, 15 min antes de 00:05 local
+        $this->agora('2027-01-02 02:50:30'); // 23:50 de 01/01 em America/Bahia, 15 min antes de 00:05 local
         $r1 = $s->executar('teste');
         $this->assertSame(1, $r1['criadas']);
         $msg1 = MensagemSaida::query()->where('origem', 'rotina')->firstOrFail();

@@ -28,6 +28,7 @@ class ProgramarDivulgacao
         private readonly RegistrarAuditoria $auditoria,
         private readonly Capacidades $capacidades,
         private readonly VersionarModelo $versionar,
+        private readonly EnviarMensagem $mensagens,
     ) {}
 
     public function rotina(): ?RotinaProgramada
@@ -97,6 +98,9 @@ class ProgramarDivulgacao
             if ($habilitada && (empty($agenda['grupo_id']) || empty($agenda['modelo_chave']))) {
                 throw new \InvalidArgumentException('Configure grupo e modelo antes de habilitar a divulgação.');
             }
+            if ($habilitada && ! $this->mensagens->habilitada()) {
+                throw new \InvalidArgumentException('Gate operacional de envio desligado; habilitação da divulgação bloqueada até homologação.');
+            }
             $r->ativo = $habilitada;
             $r->proxima_execucao = $habilitada ? CarbonImmutable::now()->utc() : null;
 
@@ -147,7 +151,7 @@ class ProgramarDivulgacao
                 if ($modelo['modelo_id'] === null) {
                     throw new \InvalidArgumentException('Divulgação exige modelo próprio aprovado.');
                 }
-                $inicioJanela = $agora->addMinutes($minutos);
+                $inicioJanela = $agora->startOfMinute()->addMinutes($minutos);
                 $fimJanela = $inicioJanela->addMinute();
                 $ocorrencias = OcorrenciaReuniao::query()
                     ->where('estado', 'ativa')

@@ -22,6 +22,16 @@ class DivulgacaoController extends Controller
     public function index(Request $request): Response
     {
         $this->autorizar($request, 'viewAny');
+        try {
+            $this->auditoria->registrar([
+                'usuario_id' => $request->user() instanceof Usuario ? $request->user()->getKey() : null,
+                'ator_tipo' => $request->user() instanceof Usuario ? 'usuario' : 'sistema',
+                'correlacao_id' => (string) Str::uuid(), 'origem' => 'web', 'modulo' => 'comunicacao',
+                'acao' => 'divulgacao.listada', 'entidade' => 'rotinas_programadas',
+            ]);
+        } catch (Throwable) {
+            abort(503, 'Não foi possível registrar a leitura administrativa.');
+        }
 
         return response()->view('admin.divulgacoes', ['estado' => $this->servico->estadoSanitizado()])
             ->header('Cache-Control', 'no-store, max-age=0')->header('Pragma', 'no-cache');
