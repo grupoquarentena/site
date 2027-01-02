@@ -116,3 +116,4 @@ Observar servidor leigo a 360/375/768/1024/1440 px e zoom 200%, teclado e leitor
 
 - **Funcionou:** catálogo versionado com prévia emitida pelo servidor e aprovação vinculada ao conteúdo exato, imutabilidade em evento+trigger, integração preservando versão capturada em pendências; achados de validação de código/PII e formulário foram corrigidos.
 - **A melhorar:** separar desde cedo prévia de rascunho e evidência de conferência; próxima Story reutiliza `modelos_mensagem`/`versoes_modelo` e agendamento seguro sem prorrogar vigência.
+- Review independente (correções #102): `registrarPrevia` revalida capacidade de leitura sob lock e registra trilha redigida `modelo.previa_emitida` na mesma transação.

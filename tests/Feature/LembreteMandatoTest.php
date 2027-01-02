@@ -18,6 +18,7 @@ use App\Models\ModeloMensagem;
 use App\Models\Pessoa;
 use App\Models\Usuario;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -114,7 +115,7 @@ class LembreteMandatoTest extends TestCase
         $designacao = $this->designacao($titular);
         $servico = app(ProgramarLembretes::class);
         $this->criarModeloLembrete($gestor);
-        $servico->registrarConsentimento($titular->id, true, $gestor);
+        $servico->registrarConsentimento($titular->id, true, $this->conta($titular));
         $this->actingAs($gestor)->post('/admin/lembretes/configurar', ['marcos' => '30,7,1', 'grupo_id' => $grupo->id, 'contato_operacional' => '1', 'contato_autorizado' => '1', 'modelo_chave' => 'lembrete_mandato', 'versao_esperada' => 0])
             ->assertRedirect();
         $this->assertDatabaseHas('auditorias', ['acao' => 'lembrete.configurado']);
@@ -156,7 +157,7 @@ class LembreteMandatoTest extends TestCase
         $this->assertDatabaseHas('auditorias', ['acao' => 'lembrete.pendencia_contato']);
 
         $concluida = $this->pessoa('Concluída', '5571988887777');
-        $servico->registrarConsentimento($concluida->id, true, $gestor);
+        $servico->registrarConsentimento($concluida->id, true, $this->conta($concluida));
         $this->designacao($concluida, 'concluido', '2027-01-05 12:00:00', '2027-01-01 15:00:00');
         $servico->configurar([7], null, true, true, 'lembrete_mandato', 2, $gestor);
         $servico->habilitar(true, 3, $gestor);
@@ -175,7 +176,7 @@ class LembreteMandatoTest extends TestCase
         $designacao = $this->designacao($titular);
         $servico = app(ProgramarLembretes::class);
         $this->criarModeloLembrete($gestor);
-        $servico->registrarConsentimento($titular->id, true, $gestor);
+        $servico->registrarConsentimento($titular->id, true, $this->conta($titular));
         $servico->configurar([7], null, true, true, 'lembrete_mandato', 0, $gestor);
         $servico->habilitar(true, 1, $gestor);
         $servico->executar('teste');
@@ -187,7 +188,7 @@ class LembreteMandatoTest extends TestCase
 
         $segundaPessoa = $this->pessoa('Segunda Titular', '5571944443333');
         $segunda = $this->designacao($segundaPessoa);
-        $servico->registrarConsentimento($segundaPessoa->id, true, $gestor);
+        $servico->registrarConsentimento($segundaPessoa->id, true, $this->conta($segundaPessoa));
         $servico->executar('teste');
         $msg2 = MensagemSaida::query()->where('origem', 'rotina')->orderByDesc('id')->firstOrFail();
         $segunda->update(['status' => 'entregue', 'encerrada_em' => now()->utc()]);
@@ -207,7 +208,7 @@ class LembreteMandatoTest extends TestCase
         });
         $outroTitular = $this->pessoa('Outro Titular', '5571955554444');
         $this->designacao($outroTitular);
-        app(ProgramarLembretes::class)->registrarConsentimento($outroTitular->id, true, $gestor);
+        app(ProgramarLembretes::class)->registrarConsentimento($outroTitular->id, true, $this->conta($outroTitular));
         $antes = MensagemSaida::query()->count();
         try {
             app(ProgramarLembretes::class)->executar('teste');
@@ -216,5 +217,40 @@ class LembreteMandatoTest extends TestCase
             $this->addToAssertionCount(1);
         }
         $this->assertSame($antes, MensagemSaida::query()->count());
+    }
+
+    public function test_consentimento_exige_proprio_titular_e_retirada_suspende_envio(): void
+    {
+        $gestor = $this->gestor();
+        $this->prepararEnvio($gestor);
+        $this->criarModeloLembrete($gestor);
+        $titular = $this->pessoa('Titular Consentimento', '5571933332222');
+        $contaTitular = $this->conta($titular);
+        $designacao = $this->designacao($titular);
+        $servico = app(ProgramarLembretes::class);
+        try {
+            $servico->registrarConsentimento($titular->id, true, $gestor);
+            $this->fail('Gestor não pode consentir em nome de terceiro.');
+        } catch (AuthorizationException) {
+            $this->addToAssertionCount(1);
+        }
+        $servico->configurar([7], null, true, true, 'lembrete_mandato', 0, $gestor);
+        $servico->habilitar(true, 1, $gestor);
+        $this->actingAs($gestor)->post('/admin/lembretes/consentimento', ['pessoa_id' => $titular->id, 'autorizado' => 1])->assertNotFound();
+
+        $this->actingAs($contaTitular)->get('/conta/consentimento-lembretes')->assertOk()->assertDontSee('5571933332222');
+        $this->actingAs($contaTitular)->post('/conta/consentimento-lembretes', ['autorizado' => 1])->assertRedirect();
+        $this->assertTrue($servico->consentimentoVigente($titular));
+        $servico->executar('teste');
+        $msg = MensagemSaida::query()->where('origem', 'rotina')->firstOrFail();
+        $this->assertSame('pendente', $msg->status);
+
+        $this->actingAs($contaTitular)->post('/conta/consentimento-lembretes', [])->assertRedirect();
+        $this->assertFalse($servico->consentimentoVigente($titular));
+        app(EnviarMensagem::class)->processarMensagem($msg->id, 'teste');
+        $this->assertSame('suspenso', $msg->fresh()->status);
+        Http::assertNothingSent();
+        $this->assertDatabaseHas('auditorias', ['acao' => 'lembrete.consentimento_alterado', 'usuario_id' => $contaTitular->id]);
+        $this->assertSame('ativo', $designacao->fresh()->status);
     }
 }

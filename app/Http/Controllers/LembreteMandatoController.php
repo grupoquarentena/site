@@ -30,7 +30,7 @@ class LembreteMandatoController extends Controller
 
     public function executar(Request $request, string $acao): RedirectResponse
     {
-        $mapa = ['configurar' => 'configurar', 'habilitar' => 'habilitar', 'desabilitar' => 'habilitar', 'consentimento' => 'configurar'];
+        $mapa = ['configurar' => 'configurar', 'habilitar' => 'habilitar', 'desabilitar' => 'habilitar'];
         if (! isset($mapa[$acao])) {
             abort(404);
         }
@@ -38,7 +38,6 @@ class LembreteMandatoController extends Controller
         try {
             return match ($acao) {
                 'configurar' => $this->configurar($request),
-                'consentimento' => $this->consentimento($request),
                 'habilitar' => $this->habilitar($request, true),
                 default => $this->habilitar($request, false),
             };
@@ -70,26 +69,6 @@ class LembreteMandatoController extends Controller
         }
 
         return redirect()->route('admin.lembretes.index')->with('status', 'Configuração salva; rotina continua no estado anterior até habilitação explícita. Nenhum contato é exibido.');
-    }
-
-    private function consentimento(Request $request): RedirectResponse
-    {
-        $v = Validator::make($request->all(), [
-            'pessoa_id' => ['required', 'integer', 'min:1'],
-            'autorizado' => ['nullable', 'boolean'],
-            'papel' => ['prohibited'], 'poderes' => ['prohibited'],
-        ]);
-        if ($v->fails()) {
-            return back()->withErrors($v);
-        }
-        $d = $v->validated();
-        try {
-            $this->servico->registrarConsentimento((int) $d['pessoa_id'], (bool) ($d['autorizado'] ?? false), $this->ator($request));
-        } catch (\InvalidArgumentException $e) {
-            return back()->withErrors(['pessoa_id' => $e->getMessage()]);
-        }
-
-        return redirect()->route('admin.lembretes.index')->with('status', 'Consentimento operacional individual registrado de forma versionada; contato e telefone não são exibidos.');
     }
 
     private function habilitar(Request $request, bool $habilitar): RedirectResponse

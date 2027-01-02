@@ -124,3 +124,4 @@ Observar servidor leigo a 360/375/768/1024/1440 px e zoom 200%, teclado e leitor
 
 - **Funcionou:** arquitetura de allowlist/pinning, segredo cifrado versionado, revisão otimista, trilha transacional e testes SQLite/PostgreSQL direct+snapshot; rodada de QA/revisão independente capturou SSRF/rebinding, flash de segredo, JSON semanticamente inválido e corrida de teste.
 - **A melhorar:** manter validação de contrato JSON/lista e vínculo endpoint-credencial desde a primeira implementação; próxima Story reutiliza estes padrões.
+- Review independente (correções #102): leitura de integrações registra evento redigido `integracao.listada` após autorização e nega com 503 se a trilha falhar.

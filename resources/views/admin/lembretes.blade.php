@@ -31,12 +31,7 @@
     </form>
 
     <h2>Consentimento individual</h2>
-    <form method="POST" action="{{ route('admin.lembretes.executar', ['acao' => 'consentimento']) }}">
-        @csrf
-        <p><label for="pessoa_id">ID da pessoa titular</label><input id="pessoa_id" name="pessoa_id" type="number" min="1" required></p>
-        <p><label><input type="checkbox" name="autorizado" value="1"> Consentimento próprio vigente para contato operacional (nunca Kit)</label></p>
-        <button type="submit">Registrar consentimento</button>
-    </form>
+    <p>O consentimento é registrado e retirado exclusivamente pelo próprio titular em <a href="{{ route('conta.consentimento-lembretes.index') }}">Minha conta — consentimento de lembretes</a>. Esta tela administrativa não registra consentimento em nome de terceiros e não exibe telefones.</p>
 
     <h2>Execuções e intenções (sanitizadas)</h2>
     <table>

@@ -136,26 +136,36 @@ class ProgramarLembretes
     public function registrarConsentimento(int $pessoaId, bool $autorizado, Usuario $ator): void
     {
         DB::transaction(function () use ($pessoaId, $autorizado, $ator): void {
-            $ator = $this->exigirAutoridade($ator);
+            $atual = Usuario::query()->lockForUpdate()->find($ator->getKey());
             $pessoa = Pessoa::query()->lockForUpdate()->find($pessoaId);
-            if (! $pessoa instanceof Pessoa || ! $pessoa->ativo) {
-                throw new \InvalidArgumentException('Pessoa inexistente ou inativa.');
+            if (! $atual instanceof Usuario || ! $pessoa instanceof Pessoa || (int) $atual->pessoa_id !== $pessoaId) {
+                throw new AuthorizationException('Somente o próprio titular pode registrar ou retirar este consentimento.');
+            }
+            if (! $atual->ativo || ! $pessoa->ativo) {
+                throw new AuthorizationException('Titular sem autoridade vigente para registrar consentimento.');
             }
             $chave = 'lembrete.consent.'.$pessoaId;
             $ultimo = Configuracao::query()->where('chave', $chave)->orderByDesc('versao')->lockForUpdate()->first();
             $versao = ($ultimo instanceof Configuracao ? (int) $ultimo->versao : 0) + 1;
+            $agora = CarbonImmutable::now()->utc();
             $registro = new Configuracao;
             $registro->chave = $chave;
             $registro->versao = $versao;
-            $registro->setAttribute('valor_publicavel', ['autorizado' => $autorizado]);
-            $registro->autor_id = $ator->getKey();
-            $registro->criado_em = CarbonImmutable::now()->utc();
+            $registro->setAttribute('valor_publicavel', [
+                'autorizado' => $autorizado,
+                'origem' => 'autoatendimento',
+                'pessoa_id' => $pessoaId,
+                'usuario_id' => (int) $atual->getKey(),
+                'registrado_em' => $agora->toIso8601String(),
+            ]);
+            $registro->autor_id = $atual->getKey();
+            $registro->criado_em = $agora;
             $registro->save();
             $this->auditoria->registrar([
-                'usuario_id' => $ator->getKey(), 'ator_tipo' => 'usuario', 'correlacao_id' => (string) Str::uuid(),
+                'usuario_id' => $atual->getKey(), 'ator_tipo' => 'usuario', 'correlacao_id' => (string) Str::uuid(),
                 'origem' => 'web', 'modulo' => 'comunicacao', 'acao' => 'lembrete.consentimento_alterado',
                 'entidade' => 'configuracoes', 'entidade_id' => (string) $registro->getKey(),
-                'depois' => ['pessoa_id' => $pessoaId, 'autorizado' => $autorizado, 'versao' => $versao],
+                'depois' => ['pessoa_id' => $pessoaId, 'autorizado' => $autorizado, 'versao' => $versao, 'origem' => 'autoatendimento'],
             ]);
         });
     }
@@ -164,8 +174,29 @@ class ProgramarLembretes
     {
         $registro = Configuracao::query()->where('chave', 'lembrete.consent.'.$pessoa->getKey())->orderByDesc('versao')->first();
         $valor = $registro instanceof Configuracao ? $registro->getAttribute('valor_publicavel') : null;
+        if (! is_array($valor) || ($valor['autorizado'] ?? false) !== true || ($valor['origem'] ?? '') !== 'autoatendimento') {
+            return false;
+        }
+        if ((int) ($valor['pessoa_id'] ?? 0) !== (int) $pessoa->getKey() || ! isset($valor['usuario_id'])) {
+            return false;
+        }
+        $usuario = Usuario::query()->find((int) $valor['usuario_id']);
 
-        return is_array($valor) && ($valor['autorizado'] ?? false) === true;
+        return $usuario instanceof Usuario && $usuario->ativo && (int) $usuario->pessoa_id === (int) $pessoa->getKey();
+    }
+
+    /** @return array{autorizado: bool, versao: int, registrado_em: ?string} */
+    public function consentimentoDoTitular(Pessoa $pessoa): array
+    {
+        $registro = Configuracao::query()->where('chave', 'lembrete.consent.'.$pessoa->getKey())->orderByDesc('versao')->first();
+        $valor = $registro instanceof Configuracao ? $registro->getAttribute('valor_publicavel') : null;
+        $ativo = $this->consentimentoVigente($pessoa);
+
+        return [
+            'autorizado' => $ativo,
+            'versao' => $registro instanceof Configuracao ? (int) $registro->versao : 0,
+            'registrado_em' => is_array($valor) && is_string($valor['registrado_em'] ?? null) ? $valor['registrado_em'] : null,
+        ];
     }
 
     /** @return array{execucao_id: int, criadas: int, pendencias: int} */

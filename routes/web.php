@@ -4,6 +4,7 @@ use App\Http\Controllers\AgendaController;
 use App\Http\Controllers\AutenticacaoController;
 use App\Http\Controllers\ConciliarMandatosController;
 use App\Http\Controllers\ConfiguracaoController;
+use App\Http\Controllers\ConsentimentoLembreteController;
 use App\Http\Controllers\ConsultarTrilhaController;
 use App\Http\Controllers\DelegarCapacidadeController;
 use App\Http\Controllers\DesignarTitularController;
@@ -103,6 +104,9 @@ Route::middleware(['auth', 'usuario.ativo'])->group(function (): void {
     Route::post('/admin/pedidos/{solicitacao}/responder', [TriagemController::class, 'responder'])->whereNumber('solicitacao')->name('admin.pedidos.responder');
     Route::get('/admin/atendimento/recepcao', [RecepcaoController::class, 'adminIndex'])->name('admin.recepcao.index');
     Route::put('/admin/atendimento/recepcao', [RecepcaoController::class, 'adminUpdate'])->name('admin.recepcao.update');
+    Route::get('/conta/consentimento-lembretes', [ConsentimentoLembreteController::class, 'index'])->name('conta.consentimento-lembretes.index');
+    Route::post('/conta/consentimento-lembretes', [ConsentimentoLembreteController::class, 'salvar'])->name('conta.consentimento-lembretes.salvar');
+
     Route::get('/admin/lembretes', [LembreteMandatoController::class, 'index'])->name('admin.lembretes.index');
     Route::post('/admin/lembretes/{acao}', [LembreteMandatoController::class, 'executar'])->whereIn('acao', ['configurar', 'habilitar', 'desabilitar'])->name('admin.lembretes.executar');
 
