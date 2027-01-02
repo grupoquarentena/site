@@ -33,6 +33,10 @@ return [
         'circuit_breaker_segundos' => (int) env('QUARENTENA_MENSAGENS_CIRCUITO_SEGUNDOS', 300),
     ],
 
+    'divulgacoes' => [
+        'tolerancia_atraso_minutos' => (int) env('QUARENTENA_DIVULGACOES_TOLERANCIA_ATRASO_MIN', 1),
+    ],
+
     'modelos' => [
         'limite_conteudo' => 4000,
         'variaveis' => [

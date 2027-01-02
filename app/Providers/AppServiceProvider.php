@@ -25,6 +25,7 @@ use App\Policies\ConfiguracaoPolicy;
 use App\Policies\CustodiaPolicy;
 use App\Policies\DelegacaoPolicy;
 use App\Policies\DesignacaoServicoPolicy;
+use App\Policies\DivulgacaoPolicy;
 use App\Policies\EncargoPolicy;
 use App\Policies\EncerramentoPolicy;
 use App\Policies\EscalaReuniaoPolicy;
@@ -69,6 +70,10 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(MensagemSaida::class, MensagemSaidaPolicy::class);
         Gate::policy(ModeloMensagem::class, ModeloMensagemPolicy::class);
         Gate::policy(RotinaProgramada::class, LembreteMandatoPolicy::class);
+        foreach (['viewAny', 'consultar', 'editarAgenda', 'editarModelo', 'editarDestino', 'habilitar'] as $habilidade) {
+            Gate::define('divulgacao.'.$habilidade, [DivulgacaoPolicy::class, $habilidade]);
+        }
+
         Gate::policy(SessaoElevada::class, SessaoElevadaPolicy::class);
         $this->app->singleton(ContextoElevacao::class);
         Gate::define('agenda.viewAny', fn (Usuario $usuario): bool => app(AgendaPolicy::class)->viewAny($usuario));
