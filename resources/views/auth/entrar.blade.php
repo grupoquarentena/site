@@ -3,6 +3,7 @@
 @section('content')
 <section class="painel">
     <h1>Acesso pessoal</h1>
+    @if (session('status'))<p role="status">{{ session('status') }}</p>@endif
     <p>Reservado a pessoas com conta institucional previamente autorizada.</p>
     <form method="POST" action="{{ route('entrar.enviar') }}">
         @csrf
@@ -11,5 +12,6 @@
         @error('email')<p class="erro" role="alert">{{ $message }}</p>@enderror
         <button type="submit">Entrar</button>
     </form>
+    <p><a href="{{ route('recuperar-senha.form') }}">Esqueci minha senha / recuperar por e-mail</a></p>
 </section>
 @endsection
