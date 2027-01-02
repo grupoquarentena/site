@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AgendaController;
 use App\Http\Controllers\AutenticacaoController;
+use App\Http\Controllers\AvisoProtocoloController;
 use App\Http\Controllers\ConciliarMandatosController;
 use App\Http\Controllers\ConfiguracaoController;
 use App\Http\Controllers\ConsentimentoLembreteController;
@@ -109,6 +110,8 @@ Route::middleware(['auth', 'usuario.ativo'])->group(function (): void {
     Route::put('/admin/atendimento/recepcao', [RecepcaoController::class, 'adminUpdate'])->name('admin.recepcao.update');
     Route::get('/conta/consentimento-lembretes', [ConsentimentoLembreteController::class, 'index'])->name('conta.consentimento-lembretes.index');
     Route::post('/conta/consentimento-lembretes', [ConsentimentoLembreteController::class, 'salvar'])->name('conta.consentimento-lembretes.salvar');
+
+    Route::get('/admin/avisos-protocolo', [AvisoProtocoloController::class, 'index'])->name('admin.avisos-protocolo.index');
 
     Route::get('/admin/rotinas', [RotinaController::class, 'index'])->name('admin.rotinas.index');
     Route::post('/admin/rotinas/{acao}', [RotinaController::class, 'executar'])->whereIn('acao', ['agenda', 'modelo', 'destino', 'habilitar', 'disparar'])->name('admin.rotinas.executar');

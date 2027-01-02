@@ -20,6 +20,9 @@
     @can('agenda.viewAny')
         <p><a href="{{ route('admin.agenda.index') }}">Agenda</a> — tipos, reuniões, horários recorrentes e ocorrências.</p>
     @endcan
+    @can('aviso_protocolo.consultarPendencias')
+        <p><a href="{{ route('admin.avisos-protocolo.index') }}">Avisos privados de protocolo</a> — pendências CG/SG e aviso sanitizado à Mesa.</p>
+    @endcan
     @can('rotina.viewAny')
         <p><a href="{{ route('admin.rotinas.index') }}">Rotinas e donos de módulo</a> — agenda/modelo/destino/habilitar/disparar por escopo autorizado.</p>
     @endcan

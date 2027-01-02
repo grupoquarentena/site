@@ -76,13 +76,25 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 
 ## Implementation Notes
 
+- `ConsumirProtocolo` consome eventos `recepcao_solicitacao_recebida` (2.5) sem migration, sob advisory lock PostgreSQL e lock do evento; obrigações lógicas independentes `evento_id+papel` (CG e SG) gravadas no próprio envelope (`intencoes[].protocolo_estado`, sem config/autor fictício), com estado/motivo/tentativas/evidência e chaves físicas de e-mail `evento+papel+hash(destino)` — papel não é apagado por acúmulo; endereços nunca persistidos/expostos, só hash.
+- E-mail transacional SMTP via `EnviarEmail` + `AvisoProtocoloMail` (texto sanitizado só com protocolo, categoria de catálogo e link da caixa restrita; sem assunto/relato/contato/PII); resolução atual de titulares/contas vigentes dos encargos CG/SG em `designacoes_servico` + `usuarios` ativos com e-mail; sem titular -> pendência `sem_titular_elegivel`, sem conta/canal -> `sem_canal_homologado`; aceite SMTP registrado como evidência técnica (`aceito_tecnico_transporte`), nunca entrega humana; exceção SMTP vira `desconhecido` sem retry cego; obrigação `atendida` não reabre por replay/troca de titular; pendência preservada.
+- Aviso sanitizado ao grupo da Mesa via Evolution API/outbox 4.2: `MensagemSaida` `origem='protocolo'`, chave física `protocolo:{evento}:grupo:{grupo}`, modelo próprio aprovado `aviso_protocolo_v1`, contexto cifrado só com evento/protocolo/categoria; `EnviarMensagem` revalida grupo ativo finalidade `mesa`, evento 2.5 existente e renderiza somente variáveis publicáveis (sem Zoom/contatos/relato); sem grupo/modelo/gate fica pendência sanitizada; job após commit; comando `comunicacao:avisos-protocolo` agendado por minuto.
+- `AvisoProtocoloPolicy` `consultarPendencias` para CG/SG com leitura de comunicação + vigência; `/admin/avisos-protocolo` no-store COM projeção sanitizada (sem conteúdo/contato/PII), leitura auditada `aviso_protocolo.consultado` com 503 se falhar e negativa auditada; gates E2-K/E14/homologação/continuidade/vacância/dedup permanecem pendentes; testes `AvisoProtocoloTest` 5/45.
+
+
 ## Spec Change Log
 
 - 01/01/2027 — Hotfix BMAD (Issue #90): RF-ATENDIMENTO-001 (01/01/2027): aviso sanitizado por e-mail a CG e SG e no grupo da Mesa via Evolution API/WhatsApp; sem corpo/contato/PII; reutilizar 4.2 e SMTP comum.
 
 ## Review Triage Log
 
+- Pendente de QA/Herdr; testes direcionados verdes.
+
+
 ## Verification
+
+- `AvisoProtocoloTest` 5/45; suíte SQLite/PG a executar; Pint/PHPStan OK.
+
 
 **Commands:**
 

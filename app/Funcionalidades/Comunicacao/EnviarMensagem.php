@@ -316,6 +316,23 @@ class EnviarMensagem
         } catch (MensagemIndisponivelException) {
             return $this->suspender($mensagem, 'Versão/modelo aprovado não está mais vigente no momento do disparo.', $atorRef);
         }
+        if ($mensagem->rotina_id === null && (string) $mensagem->origem === 'protocolo') {
+            try {
+                $ctxProt = $mensagem->getAttribute('contexto_cifrado');
+                if (! is_array($ctxProt) || ! isset($ctxProt['protocolo'], $ctxProt['categoria'])) {
+                    return $this->suspender($mensagem, 'Aviso de protocolo sem contexto sanitizado; suspenso.', $atorRef);
+                }
+                $conteudoModelo = $this->versionar->renderizarComContexto($conteudoModelo, [
+                    'nome_grupo' => $grupo instanceof GrupoMensagem ? (string) $grupo->nome : (string) config('app.name'),
+                    'protocolo' => (string) $ctxProt['protocolo'],
+                    'prazo' => '—',
+                    'categoria' => (string) $ctxProt['categoria'],
+                    'link_portal' => rtrim((string) config('app.url'), '/').(string) config('comunicacao.avisos_protocolo.caminho_caixa', '/admin/avisos-protocolo'),
+                ]);
+            } catch (\Throwable) {
+                return $this->suspender($mensagem, 'Variável de modelo sem contexto autorizado; aviso suspenso.', $atorRef);
+            }
+        }
         if ($mensagem->rotina_id !== null) {
             try {
                 $rotinaRender = RotinaProgramada::query()->find($mensagem->rotina_id);
@@ -643,6 +660,18 @@ class EnviarMensagem
             $telefone = (string) ($designacao->pessoa->getAttribute('telefone_cipher') ?? '');
 
             return $telefone !== '' && hash_equals($telefone, (string) $mensagem->getAttribute('destinatario_cipher'));
+        }
+        if ($mensagem->origem === 'protocolo') {
+            if (! $grupo instanceof GrupoMensagem || (string) $grupo->finalidade !== 'mesa') {
+                return false;
+            }
+            $ctxProt = $mensagem->getAttribute('contexto_cifrado');
+            if (! is_array($ctxProt) || ! isset($ctxProt['evento_id'], $ctxProt['protocolo'], $ctxProt['categoria'])) {
+                return false;
+            }
+            $eventoProt = EventoOutbox::query()->find((int) $ctxProt['evento_id']);
+
+            return $eventoProt instanceof EventoOutbox && (string) $eventoProt->tipo === ReceberSolicitacao::TIPO_EVENTO;
         }
         if ($mensagem->origem === 'evento') {
             if ($mensagem->evento_id === null || $mensagem->papel === null || $mensagem->origem_versao === null) {

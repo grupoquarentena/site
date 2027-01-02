@@ -21,6 +21,7 @@ use App\Models\SolicitacaoAtendimento;
 use App\Models\Usuario;
 use App\Policies\AgendaPolicy;
 use App\Policies\AuditoriaPolicy;
+use App\Policies\AvisoProtocoloPolicy;
 use App\Policies\ConfiguracaoPolicy;
 use App\Policies\CustodiaPolicy;
 use App\Policies\DelegacaoPolicy;
@@ -72,6 +73,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(MensagemSaida::class, MensagemSaidaPolicy::class);
         Gate::policy(ModeloMensagem::class, ModeloMensagemPolicy::class);
         Gate::policy(RotinaProgramada::class, LembreteMandatoPolicy::class);
+        Gate::define('aviso_protocolo.consultarPendencias', [AvisoProtocoloPolicy::class, 'consultarPendencias']);
         Gate::define('rotina.viewAny', [RotinaPolicy::class, 'viewAny']);
         foreach (RotinaPolicy::ACOES as $habilidade) {
             Gate::define('rotina.'.$habilidade, [RotinaPolicy::class, $habilidade]);
