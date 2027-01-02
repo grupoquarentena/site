@@ -31,14 +31,16 @@ class ConsumirProtocolo
     /** @return array{eventos: int, obrigacoes_atendidas: int, mensagens_grupo_criadas: int} */
     public function executar(string $atorRef = 'command'): array
     {
-        $eventos = $criadas = $atendidas = 0;
+        $eventos = $criadas = 0;
+        $atendidas = 0;
         $jobs = [];
-        DB::transaction(function () use (&$eventos, &$criadas, &$atendidas, &$jobs): void {
+        $envios = [];
+        DB::transaction(function () use (&$eventos, &$criadas, &$atendidas, &$jobs, &$envios): void {
             if (DB::getDriverName() === 'pgsql') {
                 DB::select('select pg_advisory_xact_lock(hashtext(?)::bigint)', ['quarentena:avisos-protocolo']);
             }
             $gate = (bool) config('comunicacao.avisos_protocolo.habilitado', false);
-            $lista = EventoOutbox::query()->where('tipo', ReceberSolicitacao::TIPO_EVENTO)->orderBy('id')->limit(200)->get();
+            $lista = EventoOutbox::query()->where('tipo', ReceberSolicitacao::TIPO_EVENTO)->orderBy('id')->get();
             foreach ($lista as $evento) {
                 $eventos++;
                 $evento = EventoOutbox::query()->lockForUpdate()->find($evento->getKey());
@@ -52,6 +54,9 @@ class ConsumirProtocolo
                 $protocolo = (string) $solicitacao->protocolo;
                 $categoria = (string) $solicitacao->categoria;
                 $intencoes = is_array($evento->getAttribute('intencoes')) ? $evento->getAttribute('intencoes') : [];
+                if ($intencoes === []) {
+                    continue;
+                }
                 foreach (self::PAPEIS as $papel) {
                     $intencao = null;
                     foreach ($intencoes as $i) {
@@ -67,7 +72,37 @@ class ConsumirProtocolo
                         'evento_id' => (int) $evento->getKey(), 'papel' => $papel, 'protocolo' => $protocolo, 'categoria' => $categoria,
                         'estado' => 'pendente', 'motivo' => 'iniciado', 'mensagens' => [], 'tentativas' => 0,
                     ];
+                    $mensagens = is_array($estado['mensagens'] ?? null) ? $estado['mensagens'] : [];
+                    $emAndamento = ($estado['estado'] ?? '') === 'enviando';
+                    foreach ($mensagens as $m) {
+                        if (is_array($m) && ($m['resultado'] ?? null) === 'enviando') {
+                            $emAndamento = true;
+                        }
+                    }
                     if (in_array($estado['estado'] ?? 'pendente', ['atendida', 'desconhecido'], true)) {
+                        continue;
+                    }
+                    if ($emAndamento) {
+                        $this->marcarTodasIncerto($mensagens);
+                        $estado['mensagens'] = $mensagens;
+                        $estado['estado'] = 'desconhecido';
+                        $estado['motivo'] = 'resultado_interrompido_sem_confirmacao';
+                        $this->salvarEstado($evento, $papel, $estado);
+                        $this->auditar('protocolo.aviso_email_desconhecido', $evento, ['papel' => $papel, 'protocolo' => $protocolo, 'resultado' => 'desconhecido', 'motivo' => 'interrupcao_sem_confirmacao']);
+
+                        continue;
+                    }
+                    $anteriorIncerto = false;
+                    foreach ($mensagens as $m) {
+                        if (is_array($m) && ($m['resultado'] ?? null) === 'desconhecido') {
+                            $anteriorIncerto = true;
+                        }
+                    }
+                    if ($anteriorIncerto) {
+                        $estado['estado'] = 'desconhecido';
+                        $estado['motivo'] = 'resultado_incerto_requer_reconciliacao';
+                        $this->salvarEstado($evento, $papel, $estado);
+
                         continue;
                     }
                     if (! $gate) {
@@ -86,45 +121,38 @@ class ConsumirProtocolo
 
                         continue;
                     }
-                    $mensagens = is_array($estado['mensagens'] ?? null) ? $estado['mensagens'] : [];
-                    $incerto = false;
+                    $pendentes = [];
                     foreach ($contas as $conta) {
                         $destinoHash = hash('sha256', strtolower((string) $conta->getAttribute('email')));
                         $chaveFisica = 'protocolo:'.$evento->getKey().':'.$papel.':email:'.$destinoHash;
-                        $anterior = is_array($mensagens[$chaveFisica] ?? null) ? $mensagens[$chaveFisica] : null;
-                        if ($anterior !== null && in_array($anterior['resultado'], ['aceito_tecnico', 'desconhecido'], true)) {
-                            if ($anterior['resultado'] === 'desconhecido') {
-                                $estado['estado'] = 'desconhecido';
-                                $estado['motivo'] = 'resultado_incerto_requer_reconciliacao';
-                                $incerto = true;
-                                break;
-                            }
-
+                        if (is_array($mensagens[$chaveFisica] ?? null) && ($mensagens[$chaveFisica]['resultado'] ?? null) === 'aceito_tecnico') {
                             continue;
                         }
-                        $estado['tentativas'] = (int) ($estado['tentativas'] ?? 0) + 1;
-                        try {
-                            $this->emails->enviar((string) $conta->getAttribute('email'), new AvisoProtocoloMail($protocolo, $categoria));
-                            $mensagens[$chaveFisica] = ['resultado' => 'aceito_tecnico', 'destino_hash' => $destinoHash];
-                            $this->auditar('protocolo.aviso_email_aceito', $evento, ['papel' => $papel, 'destino_hash' => $destinoHash, 'protocolo' => $protocolo, 'resultado' => 'aceito_tecnico']);
-                        } catch (\Throwable) {
-                            $mensagens[$chaveFisica] = ['resultado' => 'desconhecido', 'destino_hash' => $destinoHash];
-                            $estado['estado'] = 'desconhecido';
-                            $estado['motivo'] = 'resultado_incerto_requer_reconciliacao';
-                            $incerto = true;
-                            $this->auditar('protocolo.aviso_email_desconhecido', $evento, ['papel' => $papel, 'destino_hash' => $destinoHash, 'protocolo' => $protocolo, 'resultado' => 'desconhecido']);
-                            break;
-                        }
+                        $pendentes[] = ['conta' => $conta, 'destino_hash' => $destinoHash, 'chave' => $chaveFisica];
                     }
-                    $estado['mensagens'] = $mensagens;
-                    if (! $incerto) {
+                    if ($pendentes === []) {
                         $estado['estado'] = 'atendida';
                         $estado['motivo'] = 'aceite_tecnico_transporte';
                         $estado['evidencia'] = 'aceite_smtp_por_papel';
                         $atendidas++;
+                        $this->salvarEstado($evento, $papel, $estado);
                         $this->auditar('protocolo.obrigacao_atendida', $evento, ['papel' => $papel, 'protocolo' => $protocolo, 'evidencia' => 'aceite_smtp_por_papel']);
+
+                        continue;
                     }
+                    $estado['estado'] = 'enviando';
+                    $estado['motivo'] = 'aguardando_resultado_smtp';
+                    $estado['tentativas'] = (int) ($estado['tentativas'] ?? 0) + count($pendentes);
+                    foreach ($pendentes as $pendente) {
+                        $mensagens[$pendente['chave']] = ['resultado' => 'enviando', 'destino_hash' => $pendente['destino_hash']];
+                        $envios[] = [
+                            'evento_id' => (int) $evento->getKey(), 'papel' => $papel, 'email' => (string) $pendente['conta']->getAttribute('email'),
+                            'chave' => $pendente['chave'], 'destino_hash' => $pendente['destino_hash'], 'protocolo' => $protocolo, 'categoria' => $categoria,
+                        ];
+                    }
+                    $estado['mensagens'] = $mensagens;
                     $this->salvarEstado($evento, $papel, $estado);
+                    $this->auditar('protocolo.aviso_email_reservado', $evento, ['papel' => $papel, 'protocolo' => $protocolo, 'reservas' => count($pendentes)]);
                 }
                 $job = $this->agendarAvisoGrupo($evento, $protocolo, $categoria, $gate);
                 if ($job !== null) {
@@ -133,6 +161,19 @@ class ConsumirProtocolo
                 }
             }
         });
+        foreach ($envios as $envio) {
+            if (! $this->obrigacaoEmEnviando($envio['evento_id'], $envio['papel'])) {
+                continue;
+            }
+            try {
+                $this->emails->enviar((string) $envio['email'], new AvisoProtocoloMail((string) $envio['protocolo'], (string) $envio['categoria']));
+                if ($this->registrarAceite($envio)) {
+                    $atendidas++;
+                }
+            } catch (\Throwable) {
+                $this->registrarDesconhecido($envio);
+            }
+        }
         foreach ($jobs as $jobId) {
             Queue::push(new EnviarMensagemJob((int) $jobId));
         }
@@ -164,7 +205,7 @@ class ConsumirProtocolo
             }
             $msg = MensagemSaida::query()->where('chave_idempotencia', 'like', 'protocolo:'.$evento->getKey().':grupo:%')->first();
             if ($msg instanceof MensagemSaida) {
-                $grupos[] = ['evento_id' => (int) $evento->getKey(), 'protocolo' => $protocolo, 'estado' => 'mensagem_criada', 'motivo' => 'aguardando_worker', 'mensagem_id' => (int) $msg->getKey()];
+                $grupos[] = ['evento_id' => (int) $evento->getKey(), 'protocolo' => $protocolo, 'estado' => 'mensagem_criada', 'motivo' => $msg->erro_redigido ?? 'worker', 'mensagem_id' => (int) $msg->getKey(), 'status_mensagem' => (string) $msg->status];
             } else {
                 $motivo = 'pendente';
                 if (! $gate) {
@@ -181,7 +222,7 @@ class ConsumirProtocolo
                         $motivo = 'modelo_pendente';
                     }
                 }
-                $grupos[] = ['evento_id' => (int) $evento->getKey(), 'protocolo' => $protocolo, 'estado' => 'pendente', 'motivo' => $motivo, 'mensagem_id' => null];
+                $grupos[] = ['evento_id' => (int) $evento->getKey(), 'protocolo' => $protocolo, 'estado' => 'pendente', 'motivo' => $motivo, 'mensagem_id' => null, 'status_mensagem' => null];
             }
         }
 
@@ -290,6 +331,91 @@ class ConsumirProtocolo
         }
         $evento->setAttribute('intencoes', $intencoes);
         $evento->save();
+    }
+
+    private function obrigacaoEmEnviando(int $eventoId, string $papel): bool
+    {
+        $evento = EventoOutbox::query()->find($eventoId);
+        $estado = $evento instanceof EventoOutbox ? $this->obterEstado($evento, $papel) : null;
+
+        return is_array($estado) && ($estado['estado'] ?? '') === 'enviando';
+    }
+
+    /** @param array<string, mixed> $envio */
+    private function registrarAceite(array $envio): bool
+    {
+        return DB::transaction(function () use ($envio): bool {
+            $evento = EventoOutbox::query()->lockForUpdate()->find((int) $envio['evento_id']);
+            if (! $evento instanceof EventoOutbox) {
+                return false;
+            }
+            $estado = $this->obterEstado($evento, (string) $envio['papel']);
+            if (! is_array($estado) || ($estado['estado'] ?? '') !== 'enviando') {
+                return false;
+            }
+            $mensagens = is_array($estado['mensagens'] ?? null) ? $estado['mensagens'] : [];
+            $mensagens[$envio['chave']] = ['resultado' => 'aceito_tecnico', 'destino_hash' => $envio['destino_hash']];
+            $estado['mensagens'] = $mensagens;
+            $pendente = false;
+            $incerto = false;
+            foreach ($mensagens as $m) {
+                if (is_array($m) && ($m['resultado'] ?? null) === 'enviando') {
+                    $pendente = true;
+                }
+                if (is_array($m) && ($m['resultado'] ?? null) === 'desconhecido') {
+                    $incerto = true;
+                }
+            }
+            $atendida = false;
+            if ($incerto) {
+                $estado['estado'] = 'desconhecido';
+                $estado['motivo'] = 'resultado_incerto_requer_reconciliacao';
+            } elseif (! $pendente) {
+                $estado['estado'] = 'atendida';
+                $estado['motivo'] = 'aceite_tecnico_transporte';
+                $estado['evidencia'] = 'aceite_smtp_por_papel';
+                $atendida = true;
+            }
+            $this->salvarEstado($evento, (string) $envio['papel'], $estado);
+            $this->auditar('protocolo.aviso_email_aceito', $evento, ['papel' => (string) $envio['papel'], 'destino_hash' => (string) $envio['destino_hash'], 'protocolo' => (string) $envio['protocolo'], 'resultado' => 'aceito_tecnico']);
+            if ($atendida) {
+                $this->auditar('protocolo.obrigacao_atendida', $evento, ['papel' => (string) $envio['papel'], 'protocolo' => (string) $envio['protocolo'], 'evidencia' => 'aceite_smtp_por_papel']);
+            }
+
+            return $atendida;
+        });
+    }
+
+    /** @param array<string, mixed> $envio */
+    private function registrarDesconhecido(array $envio): void
+    {
+        DB::transaction(function () use ($envio): void {
+            $evento = EventoOutbox::query()->lockForUpdate()->find((int) $envio['evento_id']);
+            if (! $evento instanceof EventoOutbox) {
+                return;
+            }
+            $estado = $this->obterEstado($evento, (string) $envio['papel']);
+            if (! is_array($estado)) {
+                return;
+            }
+            $mensagens = is_array($estado['mensagens'] ?? null) ? $estado['mensagens'] : [];
+            $this->marcarTodasIncerto($mensagens);
+            $estado['mensagens'] = $mensagens;
+            $estado['estado'] = 'desconhecido';
+            $estado['motivo'] = 'resultado_incerto_requer_reconciliacao';
+            $this->salvarEstado($evento, (string) $envio['papel'], $estado);
+            $this->auditar('protocolo.aviso_email_desconhecido', $evento, ['papel' => (string) $envio['papel'], 'destino_hash' => (string) $envio['destino_hash'], 'protocolo' => (string) $envio['protocolo'], 'resultado' => 'desconhecido']);
+        });
+    }
+
+    /** @param array<string, mixed> $mensagens */
+    private function marcarTodasIncerto(array &$mensagens): void
+    {
+        foreach ($mensagens as $chave => $m) {
+            if (is_array($m) && ($m['resultado'] ?? null) === 'enviando') {
+                $mensagens[$chave]['resultado'] = 'desconhecido';
+            }
+        }
     }
 
     /** @param array<string, mixed> $dados */

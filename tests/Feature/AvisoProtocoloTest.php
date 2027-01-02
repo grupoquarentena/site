@@ -298,4 +298,60 @@ class AvisoProtocoloTest extends TestCase
         });
         $this->actingAs($cg)->get('/admin/avisos-protocolo')->assertStatus(503);
     }
+
+    public function test_aceite_anterior_nao_e_revertido_por_falha_posterior_e_gate_no_worker(): void
+    {
+        $cg = $this->designar($this->pessoa('CG rollback'), 'CG', 'Coordenador Geral');
+        $sg = $this->designar($this->pessoa('SG rollback'), 'SG', 'Secretário Geral');
+        // Remove CG extras para controlar dois envios: um aceite e um incerto.
+        DesignacaoServico::query()->where('pessoa_id', '!=', $cg->pessoa_id)->whereHas('encargo', fn ($q) => $q->where('codigo', 'CG'))->update(['status' => 'concluido', 'termino' => now()->subMinute()]);
+        $evento = $this->evento('PROT-2027-0006', $this->intencoes('PROT-2027-0006'));
+        $chamadas = 0;
+        $this->app->instance(EnviarEmail::class, new class($chamadas) extends EnviarEmail
+        {
+            public function __construct(public int &$chamadas) {}
+
+            public function enviar(string $destinatario, Mailable $mensagem): void
+            {
+                $this->chamadas++;
+                if ($this->chamadas === 2) {
+                    throw new \RuntimeException('segundo envio incerto');
+                }
+                parent::enviar($destinatario, $mensagem);
+            }
+        });
+        app(ConsumirProtocolo::class)->executar('teste');
+        $this->assertSame('atendida', $this->estadoObrigacao((int) $evento->id, 'CG')['estado']);
+        $this->assertSame('desconhecido', $this->estadoObrigacao((int) $evento->id, 'SG')['estado']);
+        $this->assertSame(1, $this->mailsPara($cg->email));
+        $this->assertSame(0, $this->mailsPara($sg->email));
+        app(ConsumirProtocolo::class)->executar('teste');
+        $this->assertSame(1, $this->mailsPara($cg->email));
+        $this->assertSame(0, $this->mailsPara($sg->email));
+        $this->assertSame('desconhecido', $this->estadoObrigacao((int) $evento->id, 'SG')['estado']);
+    }
+
+    public function test_evento_alem_dos_primeiros_200_e_processado_e_worker_respeita_gate(): void
+    {
+        $this->prepararEnvio();
+        $this->prepararGrupoEModelo();
+        $cg = $this->designar($this->pessoa('CG 201'), 'CG', 'Coordenador Geral');
+        $sg = $this->designar($this->pessoa('SG 201'), 'SG', 'Secretário Geral');
+        for ($i = 1; $i <= 200; $i++) {
+            $this->evento('PROT-DUMMY-'.$i, []);
+        }
+        config(['comunicacao.avisos_protocolo.habilitado' => false]);
+        $evento = $this->evento('PROT-2027-0201', $this->intencoes('PROT-2027-0201'));
+        $this->assertGreaterThan(200, (int) $evento->id);
+        app(ConsumirProtocolo::class)->executar('teste');
+        $this->assertSame('gate_operacional_desligado', $this->estadoObrigacao((int) $evento->id, 'CG')['motivo']);
+        $this->assertSame(0, MensagemSaida::query()->count());
+
+        config(['comunicacao.avisos_protocolo.habilitado' => true]);
+        app(ConsumirProtocolo::class)->executar('teste');
+        $msg = MensagemSaida::query()->where('chave_idempotencia', 'like', 'protocolo:'.$evento->id.':grupo:%')->firstOrFail();
+        config(['comunicacao.avisos_protocolo.habilitado' => false]);
+        app(EnviarMensagem::class)->processarMensagem($msg->id, 'teste');
+        $this->assertSame('suspenso', $msg->fresh()->status);
+    }
 }

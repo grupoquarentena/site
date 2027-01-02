@@ -669,6 +669,9 @@ class EnviarMensagem
             return $telefone !== '' && hash_equals($telefone, (string) $mensagem->getAttribute('destinatario_cipher'));
         }
         if ($mensagem->origem === 'evento' && $this->avisoProtocoloSanitizado($mensagem)) {
+            if (! (bool) config('comunicacao.avisos_protocolo.habilitado', false)) {
+                return false;
+            }
             if (! $grupo instanceof GrupoMensagem || (string) $grupo->finalidade !== 'mesa') {
                 return false;
             }

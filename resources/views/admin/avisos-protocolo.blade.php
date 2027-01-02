@@ -17,12 +17,12 @@
     </table>
     <h2>Avisos sanitizados ao grupo da Mesa</h2>
     <table>
-        <thead><tr><th>Evento</th><th>Protocolo</th><th>Estado</th><th>Motivo</th><th>Mensagem</th></tr></thead>
+        <thead><tr><th>Evento</th><th>Protocolo</th><th>Estado</th><th>Status da mensagem</th><th>Motivo</th><th>Mensagem</th></tr></thead>
         <tbody>
         @forelse ($estado['grupos'] as $g)
-            <tr><td>{{ $g['evento_id'] }}</td><td>{{ $g['protocolo'] }}</td><td>{{ $g['estado'] }}</td><td>{{ $g['motivo'] ?: '—' }}</td><td>{{ $g['mensagem_id'] ?? '—' }}</td></tr>
+            <tr><td>{{ $g['evento_id'] }}</td><td>{{ $g['protocolo'] }}</td><td>{{ $g['estado'] }}</td><td>{{ $g['status_mensagem'] ?? '—' }}</td><td>{{ $g['motivo'] ?: '—' }}</td><td>{{ $g['mensagem_id'] ?? '—' }}</td></tr>
         @empty
-            <tr><td colspan="5">Nenhum aviso de grupo registrado.</td></tr>
+            <tr><td colspan="6">Nenhum aviso de grupo registrado.</td></tr>
         @endforelse
         </tbody>
     </table>
