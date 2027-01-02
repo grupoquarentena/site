@@ -13,6 +13,7 @@ use App\Models\EventoOutbox;
 use App\Models\GrupoMensagem;
 use App\Models\Integracao;
 use App\Models\MensagemSaida;
+use App\Models\OcorrenciaReuniao;
 use App\Models\Pessoa;
 use App\Models\RotinaProgramada;
 use App\Models\TentativaMensagem;
@@ -317,18 +318,32 @@ class EnviarMensagem
         }
         if ($mensagem->rotina_id !== null) {
             try {
-                $ctxLembrete = $mensagem->getAttribute('contexto_cifrado');
-                $desig = is_array($ctxLembrete) && isset($ctxLembrete['designacao_id']) ? DesignacaoServico::query()->find((int) $ctxLembrete['designacao_id']) : null;
-                $prazo = $desig instanceof DesignacaoServico ? CarbonImmutable::parse((string) ($desig->termino ?? $desig->getAttribute('encerrada_em') ?? ''))->setTimezone('America/Bahia')->format('d/m/Y') : '';
-                $conteudoModelo = $this->versionar->renderizarComContexto($conteudoModelo, [
-                    'nome_grupo' => $grupo instanceof GrupoMensagem ? (string) $grupo->nome : (string) config('app.name'),
-                    'protocolo' => 'LEMB-'.($desig instanceof DesignacaoServico ? (int) $desig->getKey() : 0),
-                    'prazo' => $prazo,
-                    'categoria' => 'lembrete_mandato',
-                    'link_portal' => (string) config('app.url'),
-                ]);
+                $rotinaRender = RotinaProgramada::query()->find($mensagem->rotina_id);
+                $ctxRender = $mensagem->getAttribute('contexto_cifrado');
+                if ($rotinaRender instanceof RotinaProgramada && (string) $rotinaRender->chave === ProgramarDivulgacao::CHAVE_ROTINA) {
+                    $oco = is_array($ctxRender) && isset($ctxRender['ocorrencia_id']) ? OcorrenciaReuniao::query()->find((int) $ctxRender['ocorrencia_id']) : null;
+                    $inicioUtc = $oco instanceof OcorrenciaReuniao ? $this->comoUtc($oco->getAttribute('inicio_utc')) : null;
+                    $inicioLocal = $inicioUtc instanceof CarbonImmutable ? $inicioUtc->setTimezone('America/Bahia')->format('d/m/Y H:i') : '';
+                    $conteudoModelo = $this->versionar->renderizarComContexto($conteudoModelo, [
+                        'nome_grupo' => $grupo instanceof GrupoMensagem ? (string) $grupo->nome : (string) config('app.name'),
+                        'protocolo' => 'REU-'.($oco instanceof OcorrenciaReuniao ? (int) $oco->getKey() : 0),
+                        'prazo' => $inicioLocal,
+                        'categoria' => 'divulgacao',
+                        'link_portal' => (string) config('app.url'),
+                    ]);
+                } else {
+                    $desig = is_array($ctxRender) && isset($ctxRender['designacao_id']) ? DesignacaoServico::query()->find((int) $ctxRender['designacao_id']) : null;
+                    $prazo = $desig instanceof DesignacaoServico ? CarbonImmutable::parse((string) ($desig->termino ?? $desig->getAttribute('encerrada_em') ?? ''))->setTimezone('America/Bahia')->format('d/m/Y') : '';
+                    $conteudoModelo = $this->versionar->renderizarComContexto($conteudoModelo, [
+                        'nome_grupo' => $grupo instanceof GrupoMensagem ? (string) $grupo->nome : (string) config('app.name'),
+                        'protocolo' => 'LEMB-'.($desig instanceof DesignacaoServico ? (int) $desig->getKey() : 0),
+                        'prazo' => $prazo,
+                        'categoria' => 'lembrete_mandato',
+                        'link_portal' => (string) config('app.url'),
+                    ]);
+                }
             } catch (\Throwable) {
-                return $this->suspender($mensagem, 'Variável de modelo sem contexto autorizado; lembrete suspenso.', $atorRef);
+                return $this->suspender($mensagem, 'Variável de modelo sem contexto autorizado; aviso suspenso.', $atorRef);
             }
         }
 
@@ -545,6 +560,34 @@ class EnviarMensagem
             }
             if ($rotina->modelo_chave === null || $rotina->modelo_chave !== $mensagem->modelo_chave) {
                 return false;
+            }
+            if ((string) $rotina->chave === ProgramarDivulgacao::CHAVE_ROTINA) {
+                if (! $grupo instanceof GrupoMensagem || (string) $grupo->finalidade !== 'servico') {
+                    return false;
+                }
+                $destinoRotina = $rotina->getAttribute('destino_ref_cipher');
+                if (! is_string($destinoRotina) || $destinoRotina === '' || ! hash_equals($destinoRotina, (string) $grupo->getAttribute('identificador_cipher'))) {
+                    return false;
+                }
+                $ctxDiv = $mensagem->getAttribute('contexto_cifrado');
+                if (! is_array($ctxDiv) || ! isset($ctxDiv['ocorrencia_id'], $ctxDiv['ocorrencia_versao'], $ctxDiv['inicio_utc'], $ctxDiv['antecedencia_minutos'])) {
+                    return false;
+                }
+                $ocorrencia = OcorrenciaReuniao::query()->find((int) $ctxDiv['ocorrencia_id']);
+                if (! $ocorrencia instanceof OcorrenciaReuniao || (string) $ocorrencia->estado !== 'ativa' || (int) $ocorrencia->versao !== (int) $ctxDiv['ocorrencia_versao']) {
+                    return false;
+                }
+                $inicioOco = $this->comoUtc($ocorrencia->getAttribute('inicio_utc'));
+                if (! $inicioOco instanceof CarbonImmutable) {
+                    return false;
+                }
+                if ($inicioOco->toIso8601String() !== (string) $ctxDiv['inicio_utc']) {
+                    return false;
+                }
+                $agora = CarbonImmutable::now()->utc();
+                $disparo = $inicioOco->subMinutes((int) $ctxDiv['antecedencia_minutos']);
+
+                return $agora->gte($disparo) && $agora->lt($inicioOco);
             }
             if ($grupo instanceof GrupoMensagem) {
                 $destinoRotina = $rotina->getAttribute('destino_ref_cipher');
