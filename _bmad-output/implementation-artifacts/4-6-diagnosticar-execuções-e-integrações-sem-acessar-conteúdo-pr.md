@@ -109,3 +109,8 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 - `git diff --check` -- saída vazia e código zero.
 
 Observar servidor leigo a 360/375/768/1024/1440 px e zoom 200%, teclado e leitor, contraste AA, movimento reduzido e ausência de rolagem horizontal essencial.
+
+## Retrospectiva (Story 4.6)
+
+- **Funcionou:** projeção sanitizada com select explícito, heartbeat desconhecido explícito, reconciliação com evidência sanitizada e proteção contra sobrescrita concorrente; leitura auditada com 503.
+- **A melhorar:** identificador único da solicitação de reprocessamento (MINOR Herdr) e prova de falha/recuperação com Redis/MinIO reais para homologação.
