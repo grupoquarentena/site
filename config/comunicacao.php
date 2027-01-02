@@ -20,9 +20,6 @@ return [
         'habilitada' => (bool) env('QUARENTENA_MENSAGENS_HABILITADA', false),
         'evolution_instance' => (string) env('QUARENTENA_EVOLUTION_INSTANCE', 'quarentena'),
         'finalidades_grupo' => ['servico', 'mesa', 'teste_institucional', 'administrativo'],
-        'divulgacoes' => [
-            'tolerancia_atraso_minutos' => (int) env('QUARENTENA_DIVULGACOES_TOLERANCIA_ATRASO_MIN', 1),
-        ],
         'modelos' => [
             'teste_institucional_v1' => [
                 'versao' => 1,
@@ -34,6 +31,10 @@ return [
         'rate_limit_por_minuto' => (int) env('QUARENTENA_MENSAGENS_RATE_MIN', 20),
         'circuit_breaker_falhas' => (int) env('QUARENTENA_MENSAGENS_CIRCUITO_FALHAS', 5),
         'circuit_breaker_segundos' => (int) env('QUARENTENA_MENSAGENS_CIRCUITO_SEGUNDOS', 300),
+    ],
+
+    'divulgacoes' => [
+        'tolerancia_atraso_minutos' => (int) env('QUARENTENA_DIVULGACOES_TOLERANCIA_ATRASO_MIN', 1),
     ],
 
     'modelos' => [
