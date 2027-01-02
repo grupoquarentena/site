@@ -25,6 +25,7 @@ use App\Policies\ConfiguracaoPolicy;
 use App\Policies\CustodiaPolicy;
 use App\Policies\DelegacaoPolicy;
 use App\Policies\DesignacaoServicoPolicy;
+use App\Policies\DiagnosticoPolicy;
 use App\Policies\DivulgacaoPolicy;
 use App\Policies\EncargoPolicy;
 use App\Policies\EncerramentoPolicy;
@@ -70,6 +71,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(MensagemSaida::class, MensagemSaidaPolicy::class);
         Gate::policy(ModeloMensagem::class, ModeloMensagemPolicy::class);
         Gate::policy(RotinaProgramada::class, LembreteMandatoPolicy::class);
+        foreach (['viewAny', 'consultar', 'reprocessar', 'reconciliar'] as $habilidade) {
+            Gate::define('diagnostico.'.$habilidade, [DiagnosticoPolicy::class, $habilidade]);
+        }
         foreach (['viewAny', 'consultar', 'editarAgenda', 'editarModelo', 'editarDestino', 'habilitar'] as $habilidade) {
             Gate::define('divulgacao.'.$habilidade, [DivulgacaoPolicy::class, $habilidade]);
         }

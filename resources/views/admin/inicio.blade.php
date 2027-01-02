@@ -20,6 +20,9 @@
     @can('agenda.viewAny')
         <p><a href="{{ route('admin.agenda.index') }}">Agenda</a> — tipos, reuniões, horários recorrentes e ocorrências.</p>
     @endcan
+    @can('diagnostico.viewAny')
+        <p><a href="{{ route('admin.diagnosticos.index') }}">Diagnóstico operacional</a> — execuções, integrações, fila e intervenção autorizada sem conteúdo privado.</p>
+    @endcan
     @can('divulgacao.viewAny')
         <p><a href="{{ route('admin.divulgacoes.index') }}">Divulgação de reuniões</a> — avisos independentes por ocorrência com antecedência configurável.</p>
     @endcan

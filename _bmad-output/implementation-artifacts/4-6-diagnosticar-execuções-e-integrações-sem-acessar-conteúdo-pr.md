@@ -82,11 +82,20 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 
 ## Implementation Notes
 
+- Sem migration: `ConsultarExecucoes` projeta rotinas/execuções (`rotinas_programadas`, `execucoes_rotinas`), integrações sanitizadas via `ValidarIntegracao::listar` (sem endpoint/parâmetros/segredo), contagens e lista paginada/filtrada de `mensagens_saida` somente com metadados e `erro_redigido` (nunca destinatário/contexto/corpo/payload de fila falha); `failed_jobs_expostos=false`; heartbeat em execução antigo (>5 min) vira `desconhecido_sem_heartbeat`; rotina nunca executada não é sucesso; Redis/MinIO opcionais desligados são `nao_habilitado_nao_instalado` e configurados sem verificação não viram saúde; filtro inválido exibe orientação sem lista.
+- `DiagnosticoPolicy` via Gate `diagnostico.*`: leitura em `gestao_comunicacao` leitura; `reprocessar`/`reconciliar` exigem `gestao_diagnostico` completa (nova capacidade CG/SG na matriz), revalidada sob lock. Reprocessar só `falha` -> `pendente`, reutiliza chave/intenção e enfileira o mesmo job; `desconhecido` exige reconciliação de evidência (`nao_enviado` -> `falha`, `aceito` -> `aceito_tecnico`) sem reenvio cego; trilha na mesma transação e fila após commit; auditoria de leitura `diagnostico.consultado` com 503 se falhar; negativa auditada.
+- UI `/admin/diagnosticos` no-store com resumo, rotinas/heartbeat, integrações, opcionais, filtro/paginação e ações; testes `DiagnosticoTest` 4/38; acessibilidade manual e prova de falha/recuperação reais permanecem pendentes.
+
+
 ## Spec Change Log
 
 ## Review Triage Log
 
 ## Verification
+
+- `DiagnosticoTest` 4/38; suíte SQLite/PG a executar; Pint/PHPStan OK.
+- Acessibilidade visual manual e prova de falha/recuperação com infraestrutura real permanecem pendentes (gate operacional).
+
 
 **Commands:**
 
