@@ -34,6 +34,22 @@ class Capacidades
         'gestao_comunicacao' => ['CG', 'SG'],
         'gestao_diagnostico' => ['CG', 'SG'],
         'gestao_agenda' => ['CG', 'SG'],
+        'rotina_agenda' => ['CG', 'SG'],
+        'rotina_modelo' => ['CG', 'SG'],
+        'rotina_destino' => ['CG', 'SG'],
+        'rotina_habilitar' => ['CG', 'SG'],
+        'rotina_disparar' => ['CG', 'SG'],
+        'rotina_financeiro_agenda' => ['TR'],
+        'rotina_financeiro_modelo' => ['TR'],
+        'rotina_financeiro_destino' => ['TR'],
+        'rotina_financeiro_habilitar' => ['TR'],
+        'rotina_financeiro_disparar' => ['TR'],
+        'rotina_kit_agenda' => ['CKI'],
+        'rotina_kit_modelo' => ['CKI'],
+        'rotina_kit_destino' => ['CKI'],
+        'rotina_kit_habilitar' => ['CKI'],
+        'rotina_kit_disparar' => ['CKI'],
+
         'gestao_escala' => ['CG', 'SG'],
         'gestao_recepcao' => ['CG', 'SG'],
         'gestao_atendimento' => ['CG', 'SG'],
@@ -114,6 +130,25 @@ class Capacidades
         }
 
         return false;
+    }
+
+    /** Revalida sob lock um encargo vigente do conjunto informado (dono de módulo). */
+    public function travarEConfirmarEncargo(int $pessoaId, array $codigos): bool
+    {
+        if ($codigos === []) {
+            return false;
+        }
+        $agora = CarbonImmutable::now()->utc();
+
+        return DesignacaoServico::query()
+            ->where('pessoa_id', $pessoaId)
+            ->where('status', 'ativo')
+            ->where('inicio', '<=', $agora)
+            ->where('termino', '>', $agora)
+            ->whereHas('pessoa', fn ($q) => $q->where('ativo', true))
+            ->whereHas('encargo', fn ($q) => $q->whereIn('codigo', $codigos)->where('ativo', true))
+            ->lockForUpdate()
+            ->first() !== null;
     }
 
     /** Igual a temEncargoVigente, porém bloqueia as designações (FOR UPDATE) para revalidação sob transação. */
