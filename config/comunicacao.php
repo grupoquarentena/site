@@ -42,6 +42,7 @@ return [
             'categoria' => ['sintetico' => 'servico'],
             'link_portal' => ['sintetico' => 'https://exemplo.invalid/portal'],
         ],
+        'comandos_permitidos' => ['ajuda', 'status', 'orientacao'],
         'variaveis_privadas' => ['nome_pessoa', 'email', 'telefone', 'relato', 'contato', 'senha', 'segredo', 'token', 'cpf', 'endereco', 'kit', 'identidade'],
     ],
 ];

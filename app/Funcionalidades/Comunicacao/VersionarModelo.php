@@ -45,6 +45,19 @@ class VersionarModelo
                 throw new \InvalidArgumentException('Texto contém HTML/código/expressão não permitida; use somente texto puro e variáveis do catálogo.');
             }
         }
+        if (preg_match('/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i', $conteudo) === 1
+            || preg_match('/\b(?:\+?55\s?)?(?:\(?\d{2}\)?\s?)?9?\d{4}[-\s]?\d{4}\b/', $conteudo) === 1
+            || preg_match('/\b\d{10,13}\b/', $conteudo) === 1
+            || preg_match('/https?:\/\//i', $conteudo) === 1
+            || preg_match('/\b(senha|segredo|token|cpf|cnpj)\b/i', $conteudo) === 1) {
+            throw new \InvalidArgumentException('Texto não pode conter contato, URL literal ou segredo; use variáveis do catálogo.');
+        }
+        if ($tipo === 'comando') {
+            if (preg_match('/^!([a-z0-9_]{2,30})\b/', $conteudo, $cmd) !== 1
+                || ! in_array($cmd[1], (array) config('comunicacao.modelos.comandos_permitidos', []), true)) {
+                throw new \InvalidArgumentException('Comando fora do catálogo institucional autorizado.');
+            }
+        }
         $variaveis = [];
         preg_match_all('/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/', $conteudo, $m);
         $permitidas = (array) config('comunicacao.modelos.variaveis', []);
@@ -95,6 +108,9 @@ class VersionarModelo
 
         return DB::transaction(function () use ($chave, $nome, $tipo, $valido, $versaoEsperada, $ator): VersaoModelo {
             $ator = $this->exigirAutoridade($ator);
+            if (DB::getDriverName() === 'pgsql') {
+                DB::select('select pg_advisory_xact_lock(hashtext(?)::bigint)', ['quarentena:modelo:'.$chave]);
+            }
             $modelo = ModeloMensagem::query()->where('chave', $chave)->lockForUpdate()->first();
             if (! $modelo instanceof ModeloMensagem) {
                 if ($versaoEsperada !== 0) {
@@ -112,6 +128,8 @@ class VersionarModelo
                 $modelo->save();
             } elseif ((int) $modelo->revisao !== $versaoEsperada) {
                 throw new ConflitoRevisaoException('O modelo foi alterado por outra sessão. Recarregue antes de salvar.');
+            } elseif ((string) $modelo->nome !== $nome || (string) $modelo->tipo !== $tipo) {
+                throw new \InvalidArgumentException('Nome e tipo do modelo são imutáveis; salve apenas nova versão de conteúdo.');
             }
             if ((int) $modelo->revisao !== $versaoEsperada) {
                 throw new ConflitoRevisaoException('O modelo foi alterado por outra sessão. Recarregue antes de salvar.');
@@ -126,8 +144,6 @@ class VersionarModelo
             $versao->criado_em = CarbonImmutable::now()->utc();
             $versao->aprovado_em = null;
             $versao->save();
-            $modelo->nome = $nome;
-            $modelo->tipo = $tipo;
             $modelo->revisao = (int) $modelo->revisao + 1;
             $modelo->save();
 
@@ -147,9 +163,9 @@ class VersionarModelo
         });
     }
 
-    public function aprovar(int $modeloId, int $versao, int $revisaoEsperada, Usuario $ator): VersaoModelo
+    public function aprovar(int $modeloId, int $versao, int $revisaoEsperada, Usuario $ator, string $previaHash): VersaoModelo
     {
-        return DB::transaction(function () use ($modeloId, $versao, $revisaoEsperada, $ator): VersaoModelo {
+        return DB::transaction(function () use ($modeloId, $versao, $revisaoEsperada, $ator, $previaHash): VersaoModelo {
             $ator = $this->exigirAutoridade($ator);
             $modelo = ModeloMensagem::query()->lockForUpdate()->find($modeloId);
             if (! $modelo instanceof ModeloMensagem) {
@@ -166,6 +182,9 @@ class VersionarModelo
                 throw new \InvalidArgumentException('Versão já aprovada é imutável.');
             }
             $conteudo = (string) $registro->getAttribute('conteudo_cipher');
+            if (! hash_equals(hash('sha256', $conteudo), $previaHash)) {
+                throw new \InvalidArgumentException('A prévia conferida não corresponde ao conteúdo exato desta versão; gere nova prévia.');
+            }
             $valido = $this->validarConteudo($conteudo, (string) $modelo->tipo);
             $agora = CarbonImmutable::now()->utc();
             $registro->aprovado_em = $agora;
@@ -278,7 +297,7 @@ class VersionarModelo
         foreach (ModeloMensagem::query()->with('versoes')->orderBy('id')->limit(100)->get() as $modelo) {
             $versoes = [];
             foreach ($modelo->versoes as $v) {
-                $versoes[] = ['versao' => (int) $v->versao, 'aprovado' => $v->aprovado_em !== null, 'criado_em' => $this->comoUtc($v->getAttribute('criado_em'))?->toIso8601String(), 'aprovado_em' => $this->comoUtc($v->getAttribute('aprovado_em'))?->toIso8601String()];
+                $versoes[] = ['id' => (int) $v->getKey(), 'versao' => (int) $v->versao, 'autor_id' => (int) $v->autor_id, 'aprovado' => $v->aprovado_em !== null, 'criado_em' => $this->comoUtc($v->getAttribute('criado_em'))?->toIso8601String(), 'aprovado_em' => $this->comoUtc($v->getAttribute('aprovado_em'))?->toIso8601String()];
             }
             $saida[] = [
                 'id' => (int) $modelo->getKey(),
@@ -289,7 +308,7 @@ class VersionarModelo
                 'versao' => (int) $modelo->versao,
                 'revisao' => (int) $modelo->revisao,
                 'aprovado_em' => $this->comoUtc($modelo->getAttribute('aprovado_em'))?->toIso8601String(),
-                'versoes' => $versoes,
+                'autor_id' => (int) ($modelo->autor_id ?? 0), 'versoes' => $versoes,
             ];
         }
 

@@ -7,6 +7,7 @@ use App\Funcionalidades\Identidade\ConflitoRevisaoException;
 use App\Funcionalidades\Identidade\RegistrarAuditoria;
 use App\Models\ModeloMensagem;
 use App\Models\Usuario;
+use App\Models\VersaoModelo;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,6 +31,7 @@ class ModeloMensagemController extends Controller
         return response()->view('admin.modelos', [
             'modelos' => $this->servico->listarSanitizado(),
             'previa' => session('previa'),
+            'previaAprovacao' => session('previa_aprovacao'),
         ])->header('Cache-Control', 'no-store, max-age=0')->header('Pragma', 'no-cache');
     }
 
@@ -81,6 +83,7 @@ class ModeloMensagemController extends Controller
             'modelo_id' => ['required', 'integer', 'min:1'],
             'versao' => ['required', 'integer', 'min:1'],
             'revisao_esperada' => ['required', 'integer', 'min:0'],
+            'previa_hash' => ['required', 'string', 'size:64'],
             'papel' => ['prohibited'], 'poderes' => ['prohibited'],
         ]);
         if ($validator->fails()) {
@@ -88,7 +91,7 @@ class ModeloMensagemController extends Controller
         }
         $d = $validator->validated();
         try {
-            $this->servico->aprovar((int) $d['modelo_id'], (int) $d['versao'], (int) $d['revisao_esperada'], $this->ator($request));
+            $this->servico->aprovar((int) $d['modelo_id'], (int) $d['versao'], (int) $d['revisao_esperada'], $this->ator($request), (string) $d['previa_hash']);
         } catch (ConflitoRevisaoException|\InvalidArgumentException $e) {
             return back()->withErrors(['aprovar' => $e->getMessage()]);
         }
@@ -118,7 +121,9 @@ class ModeloMensagemController extends Controller
     private function previa(Request $request): RedirectResponse
     {
         $validator = Validator::make($request->all(), [
-            'conteudo' => ['required', 'string', 'max:4000'],
+            'conteudo' => ['nullable', 'string', 'max:4000'],
+            'modelo_id' => ['nullable', 'integer', 'min:1'],
+            'versao' => ['nullable', 'integer', 'min:1'],
             'tipo_previa' => ['nullable', 'in:previa,teste'],
         ]);
         if ($validator->fails()) {
@@ -126,7 +131,19 @@ class ModeloMensagemController extends Controller
         }
         $d = $validator->validated();
         try {
-            $render = $this->servico->renderizarPrevia((string) $d['conteudo']);
+            if (isset($d['modelo_id'], $d['versao'])) {
+                $registro = VersaoModelo::query()->where('modelo_id', (int) $d['modelo_id'])->where('versao', (int) $d['versao'])->first();
+                if (! $registro instanceof VersaoModelo) {
+                    throw new \InvalidArgumentException('Versão de rascunho inexistente para prévia.');
+                }
+                $conteudo = (string) $registro->getAttribute('conteudo_cipher');
+                $render = $this->servico->renderizarPrevia($conteudo);
+                $hash = hash('sha256', $conteudo);
+
+                return redirect()->route('admin.modelos.index')->with('previa', $render)->with('previa_aprovacao', ['versao_id' => (int) $registro->getKey(), 'hash' => $hash])
+                    ->with('status', 'Prévia sintética da versão rascunho gerada localmente (teste restrito); para aprovar, confirme a versão conferida. Nada foi enviado.');
+            }
+            $render = $this->servico->renderizarPrevia((string) ($d['conteudo'] ?? ''));
         } catch (\InvalidArgumentException $e) {
             return back()->withErrors(['conteudo' => $e->getMessage()]);
         }

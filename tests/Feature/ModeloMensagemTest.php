@@ -105,6 +105,7 @@ class ModeloMensagemTest extends TestCase
         $conteudo = 'Olá {{ nome_grupo }}! Protocolo {{ protocolo }}, prazo {{ prazo }}.';
         $this->actingAs($gestor)->post('/admin/modelos/previa', ['conteudo' => $conteudo, 'tipo_previa' => 'teste'])
             ->assertRedirect()->assertSessionHas('previa', fn (string $p): bool => str_contains($p, 'Grupo Exemplo') && str_contains($p, 'PROT-0001'));
+        $this->actingAs($gestor)->post('/admin/modelos/salvar', ['chave' => 'comando_kit', 'nome' => 'Kit', 'tipo' => 'comando', 'conteudo' => '!kit — fora', 'versao_esperada' => 0])->assertSessionHasErrors('conteudo');
         $this->assertSame(0, ModeloMensagem::query()->count());
         Queue::assertNothingPushed();
 
@@ -121,16 +122,17 @@ class ModeloMensagemTest extends TestCase
 
         $this->actingAs($gestor)->post('/admin/modelos/salvar', ['chave' => 'aviso_servico', 'nome' => 'Aviso', 'tipo' => 'mensagem', 'conteudo' => 'Outra edição', 'versao_esperada' => 0])
             ->assertSessionHasErrors('conteudo');
-        $this->actingAs($gestor)->post('/admin/modelos/aprovar', ['modelo_id' => $modelo->id, 'versao' => 1, 'revisao_esperada' => 1])->assertRedirect();
+        $this->actingAs($gestor)->post('/admin/modelos/previa', ['modelo_id' => $modelo->id, 'versao' => 1])->assertRedirect()->assertSessionHas('previa_aprovacao');
+        $this->actingAs($gestor)->post('/admin/modelos/aprovar', ['modelo_id' => $modelo->id, 'versao' => 1, 'revisao_esperada' => 1, 'previa_hash' => hash('sha256', $conteudo)])->assertRedirect();
         $this->assertTrue($modelo->fresh()->ativo);
         $this->assertSame(1, (int) $modelo->fresh()->versao);
         $this->assertNotNull($v1->fresh()->aprovado_em);
 
-        $this->actingAs($gestor)->post('/admin/modelos/salvar', ['chave' => 'aviso_servico', 'nome' => 'Aviso v2', 'tipo' => 'mensagem', 'conteudo' => 'Novo texto {{ categoria }}.', 'versao_esperada' => 2])->assertRedirect();
-        $this->actingAs($gestor)->post('/admin/modelos/aprovar', ['modelo_id' => $modelo->id, 'versao' => 2, 'revisao_esperada' => 3])->assertRedirect();
+        $this->actingAs($gestor)->post('/admin/modelos/salvar', ['chave' => 'aviso_servico', 'nome' => 'Aviso de serviço', 'tipo' => 'mensagem', 'conteudo' => 'Novo texto {{ categoria }}.', 'versao_esperada' => 2])->assertRedirect();
+        $this->actingAs($gestor)->post('/admin/modelos/aprovar', ['modelo_id' => $modelo->id, 'versao' => 2, 'revisao_esperada' => 3, 'previa_hash' => hash('sha256', 'Novo texto {{ categoria }}.')])->assertRedirect();
         $this->assertSame(2, (int) $modelo->fresh()->versao);
         $this->assertSame($conteudo, $v1->fresh()->getAttribute('conteudo_cipher'));
-        $this->actingAs($gestor)->post('/admin/modelos/aprovar', ['modelo_id' => $modelo->id, 'versao' => 1, 'revisao_esperada' => 4])->assertSessionHasErrors('aprovar');
+        $this->actingAs($gestor)->post('/admin/modelos/aprovar', ['modelo_id' => $modelo->id, 'versao' => 1, 'revisao_esperada' => 4, 'previa_hash' => hash('sha256', $conteudo)])->assertSessionHasErrors('aprovar');
         $this->actingAs($gestor)->get('/admin/modelos')->assertOk()->assertSee('aviso_servico')->assertHeader('Cache-Control', 'max-age=0, no-store, private');
     }
 
@@ -138,15 +140,15 @@ class ModeloMensagemTest extends TestCase
     {
         $gestor = $this->gestor();
         $this->actingAs($gestor)->post('/admin/modelos/salvar', ['chave' => 'teste_invalido', 'nome' => 'Teste', 'tipo' => 'mensagem', 'conteudo' => 'Texto {{ email }}', 'versao_esperada' => 0])->assertSessionHasErrors('conteudo');
-        foreach (['<script>alert(1)</script>', '<?php echo 1;', 'SELECT * FROM usuarios', 'SELECT/*x*/1', '; rm -rf /', 'echo x && rm -rf /', 'bash -c "echo pronto"', 'curl https://exemplo.invalid', '{{ variavel_desconhecida }}', 'javascript:alert(1)'] as $i => $texto) {
+        foreach (['<script>alert(1)</script>', '<?php echo 1;', 'SELECT * FROM usuarios', 'SELECT/*x*/1', '; rm -rf /', 'echo x && rm -rf /', 'bash -c "echo pronto"', 'curl https://exemplo.invalid', 'contato@example.invalid', 'Telefone 11999999999', 'Use a senha 123', '{{ variavel_desconhecida }}', 'javascript:alert(1)'] as $i => $texto) {
             $this->actingAs($gestor)->post('/admin/modelos/salvar', ['chave' => 'teste_invalido', 'nome' => 'Teste', 'tipo' => 'mensagem', 'conteudo' => $texto, 'versao_esperada' => 0])->assertSessionHasErrors('conteudo');
             $this->actingAs($gestor)->post('/admin/modelos/previa', ['conteudo' => $texto])->assertSessionHasErrors('conteudo');
         }
         $this->assertSame(0, ModeloMensagem::query()->count());
 
-        $this->actingAs($gestor)->post('/admin/modelos/salvar', ['chave' => 'comando_ajuda', 'nome' => 'Ajuda', 'tipo' => 'comando', 'conteudo' => 'Use !ajuda para instruções.', 'versao_esperada' => 0])->assertRedirect();
+        $this->actingAs($gestor)->post('/admin/modelos/salvar', ['chave' => 'comando_ajuda', 'nome' => 'Ajuda', 'tipo' => 'comando', 'conteudo' => '!ajuda — use !ajuda para instruções.', 'versao_esperada' => 0])->assertRedirect();
         $modelo = ModeloMensagem::query()->firstOrFail();
-        $this->actingAs($gestor)->post('/admin/modelos/aprovar', ['modelo_id' => $modelo->id, 'versao' => 1, 'revisao_esperada' => 1])->assertRedirect();
+        $this->actingAs($gestor)->post('/admin/modelos/aprovar', ['modelo_id' => $modelo->id, 'versao' => 1, 'revisao_esperada' => 1, 'previa_hash' => hash('sha256', '!ajuda — use !ajuda para instruções.')])->assertRedirect();
         DesignacaoServico::query()->where('pessoa_id', $gestor->pessoa_id)->update(['status' => 'entregue']);
         $this->actingAs($gestor)->post('/admin/modelos/salvar', ['chave' => 'comando_ajuda', 'nome' => 'Ajuda', 'tipo' => 'comando', 'conteudo' => 'Outro texto', 'versao_esperada' => 2])->assertForbidden();
         $this->assertDatabaseHas('auditorias', ['acao' => 'modelo.acesso.negado', 'usuario_id' => $gestor->id]);
@@ -161,13 +163,13 @@ class ModeloMensagemTest extends TestCase
         $servicoModelo = app(VersionarModelo::class);
         $servicoModelo->salvar('teste_institucional_v1', 'Teste institucional', 'mensagem', 'Versão um aprovada.', 0, $gestor);
         $modelo = ModeloMensagem::query()->firstOrFail();
-        $servicoModelo->aprovar($modelo->id, 1, 1, $gestor);
+        $servicoModelo->aprovar($modelo->id, 1, 1, $gestor, hash('sha256', 'Versão um aprovada.'));
         $mensagem = app(EnviarMensagem::class)->enviarTesteInstitucional($grupo->id, $gestor);
         $this->assertSame($modelo->id, $mensagem->modelo_id);
         $this->assertSame(1, (int) $mensagem->modelo_versao);
 
         $servicoModelo->salvar('teste_institucional_v1', 'Teste institucional', 'mensagem', 'Versão dois aprovada.', 2, $gestor);
-        $servicoModelo->aprovar($modelo->id, 2, 3, $gestor);
+        $servicoModelo->aprovar($modelo->id, 2, 3, $gestor, hash('sha256', 'Versão dois aprovada.'));
         $mensagens = [];
         Http::fake(function ($request) use (&$mensagens) {
             $mensagens[] = $request['text'];
@@ -206,7 +208,7 @@ class ModeloMensagemTest extends TestCase
             }
         });
         try {
-            app(VersionarModelo::class)->aprovar($modelo->id, 1, 1, $gestor);
+            app(VersionarModelo::class)->aprovar($modelo->id, 1, 1, $gestor, hash('sha256', 'Texto simples.'));
             $this->fail('Falha de trilha deve reverter aprovação.');
         } catch (\RuntimeException) {
             $this->addToAssertionCount(1);
