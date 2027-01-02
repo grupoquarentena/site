@@ -11,7 +11,7 @@ class MensagemSaida extends Model
     protected $table = 'mensagens_saida';
 
     protected $fillable = [
-        'grupo_id', 'destinatario_cipher', 'modelo_chave', 'modelo_versao', 'dono_modulo', 'origem',
+        'grupo_id', 'modelo_id', 'destinatario_cipher', 'modelo_chave', 'modelo_versao', 'dono_modulo', 'origem',
         'correlacao', 'status', 'chave_idempotencia', 'externo_id', 'tentativas', 'agendada_em',
         'proxima_tentativa_em', 'atualizado_em', 'ultima_tentativa_provedor_em', 'falha_provedor_em', 'rotina_id', 'origem_versao', 'evento_id', 'papel',
         'erro_redigido', 'contexto_cifrado', 'criado_por',

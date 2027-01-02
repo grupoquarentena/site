@@ -20,6 +20,9 @@
     @can('agenda.viewAny')
         <p><a href="{{ route('admin.agenda.index') }}">Agenda</a> — tipos, reuniões, horários recorrentes e ocorrências.</p>
     @endcan
+    @can('viewAny', App\Models\ModeloMensagem::class)
+        <p><a href="{{ route('admin.modelos.index') }}">Modelos de mensagem e comandos</a> — versões, prévia sintética segura e aprovação editorial.</p>
+    @endcan
     @can('viewAny', App\Models\MensagemSaida::class)
         <p><a href="{{ route('admin.mensagens.index') }}">Mensagens institucionais</a> — destinos autorizados, teste com modelo fixo e acompanhamento de falhas.</p>
     @endcan

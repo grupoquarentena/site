@@ -3,6 +3,8 @@
 namespace Tests;
 
 use App\Models\Usuario;
+use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
@@ -11,6 +13,21 @@ abstract class TestCase extends BaseTestCase
 {
     use RefreshDatabase {
         migrateFreshUsing as protected defaultMigrateFreshUsing;
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $instante = Carbon::parse('2027-01-01 12:00:00', 'UTC');
+        Carbon::setTestNow($instante);
+        CarbonImmutable::setTestNow($instante);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        CarbonImmutable::setTestNow();
+        parent::tearDown();
     }
 
     protected function migrateFreshUsing(): array

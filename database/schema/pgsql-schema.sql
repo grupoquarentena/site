@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict XcdlaZaTfAlZYeYXaa705knR7tFz47SN9yTasPlN2Cv63ECo2FMkq2H1Uz2fkma
+\restrict 5BDd9KhajWBBvxegaJEZ32aCqgQKvQpb3eLk6RFIFqOwcAxkAcetRPYD4eMPooE
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -112,6 +112,20 @@ BEGIN
     RETURN NEW;
 END;
 $$;
+
+
+--
+-- Name: quarentena_protege_versao_modelo(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.quarentena_protege_versao_modelo() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+ IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'Versão de modelo não pode ser excluída'; END IF;
+ IF NEW.modelo_id IS DISTINCT FROM OLD.modelo_id OR NEW.versao IS DISTINCT FROM OLD.versao OR NEW.conteudo_cipher IS DISTINCT FROM OLD.conteudo_cipher OR NEW.variaveis::text IS DISTINCT FROM OLD.variaveis::text OR NEW.autor_id IS DISTINCT FROM OLD.autor_id OR NEW.criado_em IS DISTINCT FROM OLD.criado_em OR (OLD.aprovado_em IS NOT NULL AND NEW.aprovado_em IS DISTINCT FROM OLD.aprovado_em) THEN RAISE EXCEPTION 'Versão de modelo é imutável'; END IF;
+ RETURN NEW;
+END; $$;
 
 
 SET default_tablespace = '';
@@ -856,6 +870,7 @@ CREATE TABLE public.mensagens_saida (
     updated_at timestamp(0) with time zone,
     ultima_tentativa_provedor_em timestamp with time zone,
     falha_provedor_em timestamp with time zone,
+    modelo_id bigint,
     CONSTRAINT mensagens_saida_modelo_versao_check CHECK ((modelo_versao >= 1)),
     CONSTRAINT mensagens_saida_origem_check CHECK (((origem)::text = ANY ((ARRAY['web'::character varying, 'rotina'::character varying, 'evento'::character varying])::text[]))),
     CONSTRAINT mensagens_saida_papel_check CHECK (((papel IS NULL) OR ((papel)::text = ANY ((ARRAY['CG'::character varying, 'SG'::character varying])::text[])))),
@@ -912,6 +927,48 @@ CREATE SEQUENCE public.migrations_id_seq
 --
 
 ALTER SEQUENCE public.migrations_id_seq OWNED BY public.migrations.id;
+
+
+--
+-- Name: modelos_mensagem; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.modelos_mensagem (
+    id bigint NOT NULL,
+    chave character varying(80) NOT NULL,
+    nome character varying(120) NOT NULL,
+    tipo character varying(20) DEFAULT 'mensagem'::character varying NOT NULL,
+    ativo boolean DEFAULT false NOT NULL,
+    conteudo_cipher text,
+    variaveis jsonb DEFAULT '[]'::jsonb NOT NULL,
+    versao bigint DEFAULT '0'::bigint NOT NULL,
+    revisao bigint DEFAULT '0'::bigint NOT NULL,
+    aprovado_em timestamp(0) with time zone,
+    autor_id bigint,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone,
+    CONSTRAINT modelos_mensagem_chave_check CHECK (((chave)::text <> ''::text)),
+    CONSTRAINT modelos_mensagem_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['mensagem'::character varying, 'comando'::character varying])::text[])))
+);
+
+
+--
+-- Name: modelos_mensagem_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.modelos_mensagem_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: modelos_mensagem_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.modelos_mensagem_id_seq OWNED BY public.modelos_mensagem.id;
 
 
 --
@@ -1091,6 +1148,41 @@ CREATE SEQUENCE public.pessoas_id_seq
 --
 
 ALTER SEQUENCE public.pessoas_id_seq OWNED BY public.pessoas.id;
+
+
+--
+-- Name: previas_modelo; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.previas_modelo (
+    id bigint NOT NULL,
+    modelo_id bigint NOT NULL,
+    versao bigint NOT NULL,
+    hash_conteudo character varying(64) NOT NULL,
+    operador_id bigint NOT NULL,
+    criado_em timestamp with time zone NOT NULL,
+    usado_em timestamp with time zone,
+    CONSTRAINT previas_modelo_hash_check CHECK (((hash_conteudo)::text <> ''::text))
+);
+
+
+--
+-- Name: previas_modelo_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.previas_modelo_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: previas_modelo_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.previas_modelo_id_seq OWNED BY public.previas_modelo.id;
 
 
 --
@@ -1529,6 +1621,43 @@ ALTER SEQUENCE public.usuarios_id_seq OWNED BY public.usuarios.id;
 
 
 --
+-- Name: versoes_modelo; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.versoes_modelo (
+    id bigint NOT NULL,
+    modelo_id bigint NOT NULL,
+    versao bigint NOT NULL,
+    conteudo_cipher text NOT NULL,
+    variaveis jsonb DEFAULT '[]'::jsonb NOT NULL,
+    autor_id bigint NOT NULL,
+    criado_em timestamp(0) with time zone NOT NULL,
+    aprovado_em timestamp(0) with time zone,
+    CONSTRAINT versoes_modelo_conteudo_check CHECK ((conteudo_cipher <> ''::text)),
+    CONSTRAINT versoes_modelo_versao_check CHECK ((versao >= 1))
+);
+
+
+--
+-- Name: versoes_modelo_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.versoes_modelo_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: versoes_modelo_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.versoes_modelo_id_seq OWNED BY public.versoes_modelo.id;
+
+
+--
 -- Name: auditorias id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1655,6 +1784,13 @@ ALTER TABLE ONLY public.migrations ALTER COLUMN id SET DEFAULT nextval('public.m
 
 
 --
+-- Name: modelos_mensagem id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.modelos_mensagem ALTER COLUMN id SET DEFAULT nextval('public.modelos_mensagem_id_seq'::regclass);
+
+
+--
 -- Name: ocorrencias_reuniao id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1680,6 +1816,13 @@ ALTER TABLE ONLY public.permissoes_usuario ALTER COLUMN id SET DEFAULT nextval('
 --
 
 ALTER TABLE ONLY public.pessoas ALTER COLUMN id SET DEFAULT nextval('public.pessoas_id_seq'::regclass);
+
+
+--
+-- Name: previas_modelo id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.previas_modelo ALTER COLUMN id SET DEFAULT nextval('public.previas_modelo_id_seq'::regclass);
 
 
 --
@@ -1750,6 +1893,13 @@ ALTER TABLE ONLY public.tratamentos_atendimento ALTER COLUMN id SET DEFAULT next
 --
 
 ALTER TABLE ONLY public.usuarios ALTER COLUMN id SET DEFAULT nextval('public.usuarios_id_seq'::regclass);
+
+
+--
+-- Name: versoes_modelo id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.versoes_modelo ALTER COLUMN id SET DEFAULT nextval('public.versoes_modelo_id_seq'::regclass);
 
 
 --
@@ -2033,6 +2183,22 @@ ALTER TABLE ONLY public.migrations
 
 
 --
+-- Name: modelos_mensagem modelos_mensagem_chave_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.modelos_mensagem
+    ADD CONSTRAINT modelos_mensagem_chave_unique UNIQUE (chave);
+
+
+--
+-- Name: modelos_mensagem modelos_mensagem_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.modelos_mensagem
+    ADD CONSTRAINT modelos_mensagem_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: ocorrencias_reuniao ocorrencias_reuniao_horario_reuniao_id_data_local_origem_unique; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2086,6 +2252,14 @@ ALTER TABLE ONLY public.permissoes_usuario
 
 ALTER TABLE ONLY public.pessoas
     ADD CONSTRAINT pessoas_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: previas_modelo previas_modelo_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.previas_modelo
+    ADD CONSTRAINT previas_modelo_pkey PRIMARY KEY (id);
 
 
 --
@@ -2249,6 +2423,22 @@ ALTER TABLE ONLY public.usuarios
 
 
 --
+-- Name: versoes_modelo versoes_modelo_modelo_id_versao_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.versoes_modelo
+    ADD CONSTRAINT versoes_modelo_modelo_id_versao_unique UNIQUE (modelo_id, versao);
+
+
+--
+-- Name: versoes_modelo versoes_modelo_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.versoes_modelo
+    ADD CONSTRAINT versoes_modelo_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: auditorias_correlacao_id_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2354,6 +2544,13 @@ CREATE INDEX jobs_queue_index ON public.jobs USING btree (queue);
 
 
 --
+-- Name: mensagens_saida_modelo_id_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX mensagens_saida_modelo_id_index ON public.mensagens_saida USING btree (modelo_id);
+
+
+--
 -- Name: ocorrencias_reuniao_inicio_utc_estado_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2372,6 +2569,13 @@ CREATE INDEX permissoes_usuario_usuario_id_revogada_em_index ON public.permissoe
 --
 
 CREATE INDEX pessoas_nome_busca_index ON public.pessoas USING btree (nome_busca);
+
+
+--
+-- Name: previas_modelo_modelo_id_versao_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX previas_modelo_modelo_id_versao_index ON public.previas_modelo USING btree (modelo_id, versao);
 
 
 --
@@ -2442,6 +2646,13 @@ CREATE TRIGGER inicializacoes_sem_truncate BEFORE TRUNCATE ON public.inicializac
 --
 
 CREATE TRIGGER inicializacoes_sem_update_delete BEFORE DELETE OR UPDATE ON public.inicializacoes FOR EACH ROW EXECUTE FUNCTION public.quarentena_bloqueia_mutacao();
+
+
+--
+-- Name: versoes_modelo versoes_modelo_imutavel; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER versoes_modelo_imutavel BEFORE DELETE OR UPDATE ON public.versoes_modelo FOR EACH ROW EXECUTE FUNCTION public.quarentena_protege_versao_modelo();
 
 
 --
@@ -2709,11 +2920,27 @@ ALTER TABLE ONLY public.mensagens_saida
 
 
 --
+-- Name: mensagens_saida mensagens_saida_modelo_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mensagens_saida
+    ADD CONSTRAINT mensagens_saida_modelo_id_foreign FOREIGN KEY (modelo_id) REFERENCES public.modelos_mensagem(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: mensagens_saida mensagens_saida_rotina_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.mensagens_saida
     ADD CONSTRAINT mensagens_saida_rotina_id_foreign FOREIGN KEY (rotina_id) REFERENCES public.rotinas_programadas(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: modelos_mensagem modelos_mensagem_autor_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.modelos_mensagem
+    ADD CONSTRAINT modelos_mensagem_autor_id_foreign FOREIGN KEY (autor_id) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
 
 
 --
@@ -2770,6 +2997,22 @@ ALTER TABLE ONLY public.permissoes_usuario
 
 ALTER TABLE ONLY public.permissoes_usuario
     ADD CONSTRAINT permissoes_usuario_usuario_id_foreign FOREIGN KEY (usuario_id) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: previas_modelo previas_modelo_modelo_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.previas_modelo
+    ADD CONSTRAINT previas_modelo_modelo_id_fkey FOREIGN KEY (modelo_id) REFERENCES public.modelos_mensagem(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: previas_modelo previas_modelo_operador_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.previas_modelo
+    ADD CONSTRAINT previas_modelo_operador_id_fkey FOREIGN KEY (operador_id) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
 
 
 --
@@ -2845,16 +3088,32 @@ ALTER TABLE ONLY public.usuarios
 
 
 --
+-- Name: versoes_modelo versoes_modelo_autor_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.versoes_modelo
+    ADD CONSTRAINT versoes_modelo_autor_id_foreign FOREIGN KEY (autor_id) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: versoes_modelo versoes_modelo_modelo_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.versoes_modelo
+    ADD CONSTRAINT versoes_modelo_modelo_id_foreign FOREIGN KEY (modelo_id) REFERENCES public.modelos_mensagem(id) ON DELETE RESTRICT;
+
+
+--
 -- PostgreSQL database dump complete
 --
 
-\unrestrict XcdlaZaTfAlZYeYXaa705knR7tFz47SN9yTasPlN2Cv63ECo2FMkq2H1Uz2fkma
+\unrestrict 5BDd9KhajWBBvxegaJEZ32aCqgQKvQpb3eLk6RFIFqOwcAxkAcetRPYD4eMPooE
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict Kft8EgfMJw65N9BrTKX7bf7UkfOTaHGupENfadvYeXqKRKZq35JUNWoBhJzyTV9
+\restrict 0ssKBYu4J6cOMugyEcqBwS3z8qebEXXlL6YuUH4p9GkPP2meZM5jkHbMHboRHAG
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -2905,6 +3164,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 27	2027_01_01_000024_implementar_d3_d7	25
 28	2027_01_02_000025_criar_integracoes	26
 29	2027_01_02_000026_criar_mensagens	27
+30	2027_01_02_000027_criar_modelos_mensagens	28
 \.
 
 
@@ -2912,11 +3172,11 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 29, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 30, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict Kft8EgfMJw65N9BrTKX7bf7UkfOTaHGupENfadvYeXqKRKZq35JUNWoBhJzyTV9
+\unrestrict 0ssKBYu4J6cOMugyEcqBwS3z8qebEXXlL6YuUH4p9GkPP2meZM5jkHbMHboRHAG

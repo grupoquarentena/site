@@ -93,7 +93,7 @@ final class LegadoSintetico
     {
         $ids = array_column($autorizacoes, 'autorizacao_id');
         if ($incluirMetadados && ! in_array('AUT-META', $ids, true)) {
-            array_unshift($autorizacoes, self::autorizacao('fontes.json', 'metadados', $this->operador, 'catalogar', '2027-01-01T00:00:00Z', '2027-01-02T00:00:00Z', null, 'AUT-META'));
+            array_unshift($autorizacoes, self::autorizacao('fontes.json', 'metadados', $this->operador, 'catalogar', '2027-01-01T00:00:00Z', '2027-12-31T23:59:59Z', null, 'AUT-META'));
         }
         $hashMetadados = is_file($this->entrada.'/fontes.json') ? hash_file('sha256', $this->entrada.'/fontes.json') : false;
         if (is_string($hashMetadados)) {
@@ -124,7 +124,7 @@ final class LegadoSintetico
     }
 
     /** @return array<string, mixed> */
-    public static function autorizacao(string $fonteId, string $classe = 'servico', string $operador = 'OP-SINTETICO', string $acao = 'catalogar', string $de = '2027-01-01T00:00:00Z', string $ate = '2027-01-02T00:00:00Z', ?string $revogada = null, string $id = 'AUT-1', string $aprovador = 'APROVADOR-SINTETICO'): array
+    public static function autorizacao(string $fonteId, string $classe = 'servico', string $operador = 'OP-SINTETICO', string $acao = 'catalogar', string $de = '2027-01-01T00:00:00Z', string $ate = '2027-12-31T23:59:59Z', ?string $revogada = null, string $id = 'AUT-1', string $aprovador = 'APROVADOR-SINTETICO'): array
     {
         return [
             'autorizacao_id' => $id,

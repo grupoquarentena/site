@@ -34,6 +34,7 @@ class EnviarMensagem
         private readonly Capacidades $capacidades,
         private readonly ValidarIntegracao $validar,
         private readonly Evolution $evolution,
+        private readonly VersionarModelo $versionar,
     ) {}
 
     public function habilitada(): bool
@@ -156,16 +157,17 @@ class EnviarMensagem
             throw new \InvalidArgumentException('Chave de idempotência inválida.');
         }
         $modeloChave = 'teste_institucional_v1';
-        $modelo = (array) config('comunicacao.mensagens.modelos.'.$modeloChave, []);
-        $versao = (int) ($modelo['versao'] ?? 0);
-        if ($versao < 1 || trim((string) ($modelo['conteudo'] ?? '')) === '') {
-            throw new \InvalidArgumentException('Modelo institucional fixo indisponível.');
+        $modelo = $this->versionar->conteudoParaNovoEnvio($modeloChave);
+        if (str_contains($modelo['conteudo'], '{{')) {
+            throw new \InvalidArgumentException('Modelo com variáveis exige contexto autorizado; teste manual aceita apenas modelo fixo sem variáveis.');
         }
+        $versao = (int) $modelo['versao'];
+        $modeloId = $modelo['modelo_id'] !== null ? (int) $modelo['modelo_id'] : null;
         if (! $this->integrationPronta()) {
             throw new MensagemIndisponivelException('Integração Evolution ativa com credencial confirmada é obrigatória para enviar.');
         }
 
-        $mensagem = DB::transaction(function () use ($grupoId, $ator, $chave, $modeloChave, $versao): MensagemSaida {
+        $mensagem = DB::transaction(function () use ($grupoId, $ator, $chave, $modeloChave, $versao, $modeloId): MensagemSaida {
             $ator = $this->exigirAutoridade($ator);
             if (DB::getDriverName() === 'pgsql') {
                 DB::select('select pg_advisory_xact_lock(hashtext(?)::bigint)', ['quarentena:mensagem:idem:'.$chave]);
@@ -185,6 +187,7 @@ class EnviarMensagem
             $agora = CarbonImmutable::now()->utc();
             $mensagem = new MensagemSaida;
             $mensagem->grupo_id = $grupo->getKey();
+            $mensagem->modelo_id = $modeloId;
             $mensagem->modelo_chave = $modeloChave;
             $mensagem->modelo_versao = $versao;
             $mensagem->dono_modulo = 'comunicacao';
@@ -300,9 +303,10 @@ class EnviarMensagem
         if (! $this->origemVigente($mensagem, $grupo)) {
             return $this->suspender($mensagem, 'Autoridade de origem ou rotina não vigente no momento do disparo.', $atorRef);
         }
-        $modelo = (array) config('comunicacao.mensagens.modelos.'.$mensagem->modelo_chave, []);
-        if ((int) ($modelo['versao'] ?? 0) !== (int) $mensagem->modelo_versao || trim((string) ($modelo['conteudo'] ?? '')) === '') {
-            return $this->suspender($mensagem, 'Versão do modelo não está mais vigente.', $atorRef);
+        try {
+            $conteudoModelo = $this->versionar->conteudoParaEnvio((string) $mensagem->modelo_chave, $mensagem->modelo_id !== null ? (int) $mensagem->modelo_id : null, (int) $mensagem->modelo_versao);
+        } catch (MensagemIndisponivelException) {
+            return $this->suspender($mensagem, 'Versão/modelo aprovado não está mais vigente no momento do disparo.', $atorRef);
         }
 
         $reserva = $this->reservarCapacidade($mensagem);
@@ -312,7 +316,7 @@ class EnviarMensagem
         $tentativaId = $reserva['tentativa_id'];
 
         $destino = (string) $grupo->getAttribute('identificador_cipher');
-        $resultado = $this->evolution->enviarTexto($destino, (string) $modelo['conteudo'], (string) $mensagem->correlacao);
+        $resultado = $this->evolution->enviarTexto($destino, $conteudoModelo, (string) $mensagem->correlacao);
 
         return DB::transaction(function () use ($mensagem, $resultado, $atorRef, $tentativaId): MensagemSaida {
             $atual = MensagemSaida::query()->lockForUpdate()->find($mensagem->getKey());
