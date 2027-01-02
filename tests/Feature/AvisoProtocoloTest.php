@@ -338,7 +338,11 @@ class AvisoProtocoloTest extends TestCase
         $cg = $this->designar($this->pessoa('CG 201'), 'CG', 'Coordenador Geral');
         $sg = $this->designar($this->pessoa('SG 201'), 'SG', 'Secretário Geral');
         for ($i = 1; $i <= 200; $i++) {
-            $this->evento('PROT-DUMMY-'.$i, []);
+            $int = [];
+            foreach (['CG', 'SG'] as $papel) {
+                $int[] = ['papel' => $papel, 'chave' => hash('sha256', 'recepcao:evento:PROT-DUMMY-'.$i.':'.$papel), 'finalidade' => 'aviso_privado_recepcao', 'destino' => 'aviso_privado_'.strtolower($papel), 'protocolo_estado' => ['estado' => 'atendida', 'motivo' => 'teste', 'protocolo' => 'PROT-DUMMY-'.$i, 'categoria' => 'acolhimento']];
+            }
+            $this->evento('PROT-DUMMY-'.$i, $int);
         }
         config(['comunicacao.avisos_protocolo.habilitado' => false]);
         $evento = $this->evento('PROT-2027-0201', $this->intencoes('PROT-2027-0201'));
@@ -346,8 +350,15 @@ class AvisoProtocoloTest extends TestCase
         app(ConsumirProtocolo::class)->executar('teste');
         $this->assertSame('gate_operacional_desligado', $this->estadoObrigacao((int) $evento->id, 'CG')['motivo']);
         $this->assertSame(0, MensagemSaida::query()->count());
+    }
 
-        config(['comunicacao.avisos_protocolo.habilitado' => true]);
+    public function test_worker_respeita_gate_desligado_apos_enfileirar_aviso_protocolo(): void
+    {
+        $this->prepararEnvio();
+        $this->prepararGrupoEModelo();
+        $this->designar($this->pessoa('CG gate worker'), 'CG', 'Coordenador Geral');
+        $this->designar($this->pessoa('SG gate worker'), 'SG', 'Secretário Geral');
+        $evento = $this->evento('PROT-2027-0202', $this->intencoes('PROT-2027-0202'));
         app(ConsumirProtocolo::class)->executar('teste');
         $msg = MensagemSaida::query()->where('chave_idempotencia', 'like', 'protocolo:'.$evento->id.':grupo:%')->firstOrFail();
         config(['comunicacao.avisos_protocolo.habilitado' => false]);
