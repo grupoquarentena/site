@@ -82,11 +82,20 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 
 ## Implementation Notes
 
+- Migration `2027_01_02_000027_criar_modelos_mensagens`: `modelos_mensagem` (chave única, tipo mensagem/comando, ativo, conteúdo cifrado/hidden, variáveis, versão vigente, revisão otimista, aprovado_em), `versoes_modelo` (imutável após aprovação, conteúdo cifrado/hidden, autor/instante, única por modelo/versão) e `mensagens_saida.modelo_id` opcional.
+- `VersionarModelo`: valida texto puro (rejeita HTML/script/PHP/SQL/shell e variáveis privadas/fora da allowlist), renderiza prévia sintética sem PII/efeito externo, salva rascunho imutável, aprova nova versão (sem segunda aprovação universal; atualiza vigente e preserva histórico), desativa modelo; falha de trilha reverte; concorrência por revisão otimista. `EnviarMensagem` captura modelo/versão aprovada na intenção, revalida no worker (modelo desativado/versão não aprovada suspende) e **política explícita**: pendências conservam a versão capturada (não migram para versão nova); novas intenções usam a versão vigente; legado fixo da 4.2 permanece apenas quando não há modelo cadastrado.
+- Policy separa visualizar/testar (leitura) de editar/aprovar/desativar (escrita) via `gestao_comunicacao`; `/admin/modelos` no-store, old input allowlist, negativa auditada com 503 em falha de trilha; prévia/teste não persiste nem enfileira. Comandos do Epic 12 consumirão o mesmo catálogo; `!kit` não reintroduzido; gates editoriais/homologação seguem pendentes.
+- Testes `ModeloMensagemTest` (4/74) e `ModeloMensagemPostgresTest` (constraints).
+
 ## Spec Change Log
 
 ## Review Triage Log
 
 ## Verification
+
+- Testes: `ModeloMensagemTest` 4/74; `ModeloMensagemPostgresTest` 1/4; suíte SQLite **326 passed (2854 assertions)**; PostgreSQL direct+snapshot **326 passed (3057 assertions)**; Pint/PHPStan OK; snapshot atualizado.
+- Determinismo temporal dos testes legados: `tests/TestCase` congela relógio em 01/01/2027 12:00 UTC; apoio sintético usa vigência até 31/12/2027 e o teste de revalidação no commit aponta para 2028.
+- Acessibilidade visual manual pendente declarada.
 
 **Commands:**
 

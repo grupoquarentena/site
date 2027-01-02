@@ -186,8 +186,8 @@ class CatalogarLegadoTest extends TestCase
         {
             public function publicar(array $manifestoBase, array $artefatos, TrilhaDiagnostico $trilha, string $dirSaida, string $dirAncora, callable $revalidar): array
             {
-                CarbonImmutable::setTestNow('2027-01-02 12:00:00');
-                Carbon::setTestNow('2027-01-02 12:00:00');
+                CarbonImmutable::setTestNow('2028-01-02 12:00:00');
+                Carbon::setTestNow('2028-01-02 12:00:00');
                 $revalidar();
 
                 return [];

@@ -243,9 +243,23 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | mensagens_saida | updated_at | timestamp with time zone | YES |
 | mensagens_saida | ultima_tentativa_provedor_em | timestamp with time zone | YES |
 | mensagens_saida | falha_provedor_em | timestamp with time zone | YES |
+| mensagens_saida | modelo_id | bigint | YES |
 | migrations | id | integer | NO |
 | migrations | migration | character varying | NO |
 | migrations | batch | integer | NO |
+| modelos_mensagem | id | bigint | NO |
+| modelos_mensagem | chave | character varying | NO |
+| modelos_mensagem | nome | character varying | NO |
+| modelos_mensagem | tipo | character varying | NO |
+| modelos_mensagem | ativo | boolean | NO |
+| modelos_mensagem | conteudo_cipher | text | YES |
+| modelos_mensagem | variaveis | jsonb | NO |
+| modelos_mensagem | versao | bigint | NO |
+| modelos_mensagem | revisao | bigint | NO |
+| modelos_mensagem | aprovado_em | timestamp with time zone | YES |
+| modelos_mensagem | autor_id | bigint | YES |
+| modelos_mensagem | created_at | timestamp with time zone | YES |
+| modelos_mensagem | updated_at | timestamp with time zone | YES |
 | ocorrencias_reuniao | id | bigint | NO |
 | ocorrencias_reuniao | horario_reuniao_id | bigint | NO |
 | ocorrencias_reuniao | reuniao_id | bigint | NO |
@@ -431,3 +445,11 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | usuarios | versao_autenticacao | bigint | NO |
 | usuarios | revisao | bigint | NO |
 | usuarios | pendente_ativacao | boolean | NO |
+| versoes_modelo | id | bigint | NO |
+| versoes_modelo | modelo_id | bigint | NO |
+| versoes_modelo | versao | bigint | NO |
+| versoes_modelo | conteudo_cipher | text | NO |
+| versoes_modelo | variaveis | jsonb | NO |
+| versoes_modelo | autor_id | bigint | NO |
+| versoes_modelo | criado_em | timestamp with time zone | NO |
+| versoes_modelo | aprovado_em | timestamp with time zone | YES |

@@ -317,8 +317,8 @@ class CatalogarLegadoCasosLimiteTest extends TestCase
         $this->legado->adicionarArquivo('fonte-texto.txt', "linha um\nlinha dois\n");
         $this->legado->gravarMetadados();
         $this->legado->assinarAutorizacoes([
-            LegadoSintetico::autorizacao('fonte-json', 'servico', 'OP-SINTETICO', 'catalogar', '2027-01-01T00:00:00Z', '2027-01-02T00:00:00Z', null, 'AUT-1'),
-            LegadoSintetico::autorizacao('fonte-texto', 'servico', 'OP-SINTETICO', 'catalogar', '2027-01-01T00:00:00Z', '2027-01-02T00:00:00Z', null, 'AUT-2'),
+            LegadoSintetico::autorizacao('fonte-json', 'servico', 'OP-SINTETICO', 'catalogar', '2027-01-01T00:00:00Z', '2027-12-31T23:59:59Z', null, 'AUT-1'),
+            LegadoSintetico::autorizacao('fonte-texto', 'servico', 'OP-SINTETICO', 'catalogar', '2027-01-01T00:00:00Z', '2027-12-31T23:59:59Z', null, 'AUT-2'),
         ]);
         $this->artisan('legado:catalogar', $this->legado->comando())->assertSuccessful();
         $itens = $this->legado->registros('geracoes/0001/inventario.jsonl');

@@ -32,4 +32,16 @@ return [
         'circuit_breaker_falhas' => (int) env('QUARENTENA_MENSAGENS_CIRCUITO_FALHAS', 5),
         'circuit_breaker_segundos' => (int) env('QUARENTENA_MENSAGENS_CIRCUITO_SEGUNDOS', 300),
     ],
+
+    'modelos' => [
+        'limite_conteudo' => 4000,
+        'variaveis' => [
+            'nome_grupo' => ['sintetico' => 'Grupo Exemplo'],
+            'protocolo' => ['sintetico' => 'PROT-0001'],
+            'prazo' => ['sintetico' => '10/01/2027'],
+            'categoria' => ['sintetico' => 'servico'],
+            'link_portal' => ['sintetico' => 'https://exemplo.invalid/portal'],
+        ],
+        'variaveis_privadas' => ['nome_pessoa', 'email', 'telefone', 'relato', 'contato', 'senha', 'segredo', 'token', 'cpf', 'endereco', 'kit', 'identidade'],
+    ],
 ];
