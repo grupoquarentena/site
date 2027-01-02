@@ -90,6 +90,8 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 
 ## Review Triage Log
 
+- QA independente (carbon/hydrogen/neon): GET `/admin/divulgacoes` registra leitura redigida `divulgacao.listada` e nega com 503 se a trilha falhar; habilitação da rotina exige gate persistido de envio homologado (`EnviarMensagem::habilitada`), bloqueando ativação enquanto pendente; janela usa minuto cheio (`startOfMinute`) para não perder ocorrência por segundos de scheduler, sem acervo retroativo; teste cobre scheduler com segundos e gate. MINOR de virada de mês/concorrência direta registrado para cobertura complementar.
+
 ## Verification
 
 - `DivulgacaoTest` 2/24; suíte SQLite **332 passed (2970 assertions)**; PostgreSQL direct+snapshot **332 passed (3174 assertions)**; Pint/PHPStan OK; `git diff --check` limpo.
