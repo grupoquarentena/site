@@ -94,7 +94,7 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 
 ## Verification
 
-- `AvisoProtocoloTest` 10/65; suíte SQLite **350 passed (3142 assertions)**; PostgreSQL direct+snapshot **350 passed (3346 assertions)**; Pint/PHPStan OK.
+- `AvisoProtocoloTest` 10/65; suíte SQLite **352 passed (3151 assertions)**; PostgreSQL direct+snapshot **352 passed (3355 assertions)**; Pint/PHPStan OK.
 
 
 **Commands:**
