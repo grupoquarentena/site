@@ -39,6 +39,7 @@ use App\Policies\ModeloMensagemPolicy;
 use App\Policies\PessoaPolicy;
 use App\Policies\RecepcaoPolicy;
 use App\Policies\RecuperacaoPolicy;
+use App\Policies\RotinaPolicy;
 use App\Policies\SessaoElevadaPolicy;
 use App\Policies\SolicitacaoAtendimentoPolicy;
 use App\Policies\UsuarioPolicy;
@@ -71,6 +72,10 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(MensagemSaida::class, MensagemSaidaPolicy::class);
         Gate::policy(ModeloMensagem::class, ModeloMensagemPolicy::class);
         Gate::policy(RotinaProgramada::class, LembreteMandatoPolicy::class);
+        Gate::define('rotina.viewAny', [RotinaPolicy::class, 'viewAny']);
+        foreach (RotinaPolicy::ACOES as $habilidade) {
+            Gate::define('rotina.'.$habilidade, [RotinaPolicy::class, $habilidade]);
+        }
         foreach (['viewAny', 'consultar', 'reprocessar', 'reconciliar'] as $habilidade) {
             Gate::define('diagnostico.'.$habilidade, [DiagnosticoPolicy::class, $habilidade]);
         }

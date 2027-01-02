@@ -81,11 +81,22 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 
 ## Implementation Notes
 
+- `RotinaPolicy` explícita por dono de módulo (catálogo servidor: `comunicacao` CG/SG, `financeiro` TR, `kit` CKI) e ações separadas `rotina_{dono}_{agenda|modelo|destino|habilitar|disparar}` na matriz de capacidades, sem herança ordinária entre donos; `viewAny` exige leitura de comunicação com vigência; revalida encargo sob lock via `travarEConfirmarEncargo`.
+- `AdministrarRotina` versiona sob lock, revalida autoridade/dono/encargo e flag de envio, bloqueia `dono_modulo`/`chave` e campos arbitrários, allowlist de agenda por rotina (antecedencia_minutos/dias_aviso), destino de grupo autorizado de serviço, modelo próprio aprovado, habilitação condicionada ao gate persistido e disparo só para handlers reais (financeiro/Kit permanecem contrato sintético via Policy). Trilha redigida na mesma transação; falha reverte.
+- `/admin/rotinas` no-store com catálogo/donos/permissões da sessão, formulários apenas das ações permitidas, orientação de negação a CG ordinário em Kit/financeiro e gates D6/homologação pendentes; leitura auditada `rotina.listada` com 503 em falha; negativas auditadas. Testes `RotinaTest` 4/48; `EnviarMensagem` já revalidava rotina/versão/modelo/flag/destino antes do efeito.
+
+
 ## Spec Change Log
 
 ## Review Triage Log
 
+- Herdr rodada 1: `lembretes_mandato` passou a usar marcos do catálogo 4.4 na agenda (UI checkboxes, validação e teste), em vez de dias_aviso sem efeito; habilitação de divulgação exige destino e modelo próprio aprovado, e de lembretes exige marcos válidos; leitura filtrada por dono para TR/CKI permanece dependência dos módulos privados (MINOR).
+
+
 ## Verification
+
+- `RotinaTest` 4/48; suíte SQLite **342 passed (3086 assertions)**; PostgreSQL direct+snapshot **342 passed (3290 assertions)**; Pint/PHPStan OK.
+
 
 **Commands:**
 

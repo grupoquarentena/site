@@ -24,6 +24,7 @@ use App\Http\Controllers\PortalController;
 use App\Http\Controllers\RecepcaoController;
 use App\Http\Controllers\RecuperacaoEmailController;
 use App\Http\Controllers\RecuperarSenhaController;
+use App\Http\Controllers\RotinaController;
 use App\Http\Controllers\TriagemController;
 use Illuminate\Support\Facades\Route;
 
@@ -108,6 +109,9 @@ Route::middleware(['auth', 'usuario.ativo'])->group(function (): void {
     Route::put('/admin/atendimento/recepcao', [RecepcaoController::class, 'adminUpdate'])->name('admin.recepcao.update');
     Route::get('/conta/consentimento-lembretes', [ConsentimentoLembreteController::class, 'index'])->name('conta.consentimento-lembretes.index');
     Route::post('/conta/consentimento-lembretes', [ConsentimentoLembreteController::class, 'salvar'])->name('conta.consentimento-lembretes.salvar');
+
+    Route::get('/admin/rotinas', [RotinaController::class, 'index'])->name('admin.rotinas.index');
+    Route::post('/admin/rotinas/{acao}', [RotinaController::class, 'executar'])->whereIn('acao', ['agenda', 'modelo', 'destino', 'habilitar', 'disparar'])->name('admin.rotinas.executar');
 
     Route::get('/admin/diagnosticos', [DiagnosticoController::class, 'index'])->name('admin.diagnosticos.index');
     Route::post('/admin/diagnosticos/{acao}', [DiagnosticoController::class, 'executar'])->whereIn('acao', ['reprocessar', 'reconciliar'])->name('admin.diagnosticos.executar');
