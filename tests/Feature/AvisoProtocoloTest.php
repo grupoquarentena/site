@@ -214,7 +214,7 @@ class AvisoProtocoloTest extends TestCase
         }
 
         // Vacância de CG em evento novo: CG pendente, SG atendido; grupo sanitizado criado.
-        DesignacaoServico::query()->whereHas('encargo', fn ($q) => $q->where('codigo', 'CG'))->update(['status' => 'encerrado', 'termino' => now()->subMinute()]);
+        DesignacaoServico::query()->whereHas('encargo', fn ($q) => $q->where('codigo', 'CG'))->update(['status' => 'concluido', 'termino' => now()->subMinute()]);
         $evento2 = $this->evento('PROT-2027-0003', $this->intencoes('PROT-2027-0003'));
         app(ConsumirProtocolo::class)->executar('teste');
         $obCg = $this->estadoObrigacao((int) $evento2->id, 'CG');
