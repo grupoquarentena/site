@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict v14FHXoH8vaGbDyshp1eQnj7lbjpbrFk3Ru2dYD00p1H0Dyy1ISCanO9yL6tupn
+\restrict 5BDd9KhajWBBvxegaJEZ32aCqgQKvQpb3eLk6RFIFqOwcAxkAcetRPYD4eMPooE
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -1151,6 +1151,41 @@ ALTER SEQUENCE public.pessoas_id_seq OWNED BY public.pessoas.id;
 
 
 --
+-- Name: previas_modelo; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.previas_modelo (
+    id bigint NOT NULL,
+    modelo_id bigint NOT NULL,
+    versao bigint NOT NULL,
+    hash_conteudo character varying(64) NOT NULL,
+    operador_id bigint NOT NULL,
+    criado_em timestamp with time zone NOT NULL,
+    usado_em timestamp with time zone,
+    CONSTRAINT previas_modelo_hash_check CHECK (((hash_conteudo)::text <> ''::text))
+);
+
+
+--
+-- Name: previas_modelo_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.previas_modelo_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: previas_modelo_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.previas_modelo_id_seq OWNED BY public.previas_modelo.id;
+
+
+--
 -- Name: referencias_publicas; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1784,6 +1819,13 @@ ALTER TABLE ONLY public.pessoas ALTER COLUMN id SET DEFAULT nextval('public.pess
 
 
 --
+-- Name: previas_modelo id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.previas_modelo ALTER COLUMN id SET DEFAULT nextval('public.previas_modelo_id_seq'::regclass);
+
+
+--
 -- Name: referencias_publicas id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -2213,6 +2255,14 @@ ALTER TABLE ONLY public.pessoas
 
 
 --
+-- Name: previas_modelo previas_modelo_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.previas_modelo
+    ADD CONSTRAINT previas_modelo_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: referencias_publicas referencias_publicas_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2519,6 +2569,13 @@ CREATE INDEX permissoes_usuario_usuario_id_revogada_em_index ON public.permissoe
 --
 
 CREATE INDEX pessoas_nome_busca_index ON public.pessoas USING btree (nome_busca);
+
+
+--
+-- Name: previas_modelo_modelo_id_versao_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX previas_modelo_modelo_id_versao_index ON public.previas_modelo USING btree (modelo_id, versao);
 
 
 --
@@ -2943,6 +3000,22 @@ ALTER TABLE ONLY public.permissoes_usuario
 
 
 --
+-- Name: previas_modelo previas_modelo_modelo_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.previas_modelo
+    ADD CONSTRAINT previas_modelo_modelo_id_fkey FOREIGN KEY (modelo_id) REFERENCES public.modelos_mensagem(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: previas_modelo previas_modelo_operador_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.previas_modelo
+    ADD CONSTRAINT previas_modelo_operador_id_fkey FOREIGN KEY (operador_id) REFERENCES public.usuarios(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: referencias_publicas referencias_publicas_autor_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3034,13 +3107,13 @@ ALTER TABLE ONLY public.versoes_modelo
 -- PostgreSQL database dump complete
 --
 
-\unrestrict v14FHXoH8vaGbDyshp1eQnj7lbjpbrFk3Ru2dYD00p1H0Dyy1ISCanO9yL6tupn
+\unrestrict 5BDd9KhajWBBvxegaJEZ32aCqgQKvQpb3eLk6RFIFqOwcAxkAcetRPYD4eMPooE
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict wub9meWMsRowVnu6Xmgr7DSB6U2wwoNP682q7qwfgx9Me5CX0eioE325LwwvG9f
+\restrict 0ssKBYu4J6cOMugyEcqBwS3z8qebEXXlL6YuUH4p9GkPP2meZM5jkHbMHboRHAG
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -3106,4 +3179,4 @@ SELECT pg_catalog.setval('public.migrations_id_seq', 30, true);
 -- PostgreSQL database dump complete
 --
 
-\unrestrict wub9meWMsRowVnu6Xmgr7DSB6U2wwoNP682q7qwfgx9Me5CX0eioE325LwwvG9f
+\unrestrict 0ssKBYu4J6cOMugyEcqBwS3z8qebEXXlL6YuUH4p9GkPP2meZM5jkHbMHboRHAG

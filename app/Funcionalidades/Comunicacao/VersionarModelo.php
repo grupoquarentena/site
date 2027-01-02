@@ -7,6 +7,7 @@ use App\Funcionalidades\Identidade\ConflitoRevisaoException;
 use App\Funcionalidades\Identidade\RegistrarAuditoria;
 use App\Models\ModeloMensagem;
 use App\Models\Pessoa;
+use App\Models\PreviaModelo;
 use App\Models\Usuario;
 use App\Models\VersaoModelo;
 use Carbon\CarbonImmutable;
@@ -48,6 +49,8 @@ class VersionarModelo
         if (preg_match('/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i', $conteudo) === 1
             || preg_match('/\b(?:\+?55\s?)?(?:\(?\d{2}\)?\s?)?9?\d{4}[-\s]?\d{4}\b/', $conteudo) === 1
             || preg_match('/\b\d{10,13}\b/', $conteudo) === 1
+            || preg_match('/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/', $conteudo) === 1
+            || preg_match('/\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b/', $conteudo) === 1
             || preg_match('/https?:\/\//i', $conteudo) === 1
             || preg_match('/\b(senha|segredo|token|cpf|cnpj)\b/i', $conteudo) === 1) {
             throw new \InvalidArgumentException('Texto não pode conter contato, URL literal ou segredo; use variáveis do catálogo.');
@@ -163,9 +166,33 @@ class VersionarModelo
         });
     }
 
-    public function aprovar(int $modeloId, int $versao, int $revisaoEsperada, Usuario $ator, string $previaHash): VersaoModelo
+    public function registrarPrevia(int $modeloId, int $versao, Usuario $ator): PreviaModelo
     {
-        return DB::transaction(function () use ($modeloId, $versao, $revisaoEsperada, $ator, $previaHash): VersaoModelo {
+        $modelo = ModeloMensagem::query()->find($modeloId);
+        if (! $modelo instanceof ModeloMensagem) {
+            throw new \InvalidArgumentException('Modelo inexistente.');
+        }
+        $registro = VersaoModelo::query()->where('modelo_id', $modeloId)->where('versao', $versao)->first();
+        if (! $registro instanceof VersaoModelo) {
+            throw new \InvalidArgumentException('Versão de rascunho inexistente para prévia.');
+        }
+        $conteudo = (string) $registro->getAttribute('conteudo_cipher');
+        $this->validarConteudo($conteudo, (string) $modelo->tipo);
+        $previa = new PreviaModelo;
+        $previa->modelo_id = $modeloId;
+        $previa->versao = $versao;
+        $previa->hash_conteudo = hash('sha256', $conteudo);
+        $previa->operador_id = $ator->getKey();
+        $previa->criado_em = CarbonImmutable::now()->utc();
+        $previa->usado_em = null;
+        $previa->save();
+
+        return $previa->refresh();
+    }
+
+    public function aprovar(int $modeloId, int $versao, int $revisaoEsperada, Usuario $ator, int $previaId): VersaoModelo
+    {
+        return DB::transaction(function () use ($modeloId, $versao, $revisaoEsperada, $ator, $previaId): VersaoModelo {
             $ator = $this->exigirAutoridade($ator);
             $modelo = ModeloMensagem::query()->lockForUpdate()->find($modeloId);
             if (! $modelo instanceof ModeloMensagem) {
@@ -182,11 +209,14 @@ class VersionarModelo
                 throw new \InvalidArgumentException('Versão já aprovada é imutável.');
             }
             $conteudo = (string) $registro->getAttribute('conteudo_cipher');
-            if (! hash_equals(hash('sha256', $conteudo), $previaHash)) {
-                throw new \InvalidArgumentException('A prévia conferida não corresponde ao conteúdo exato desta versão; gere nova prévia.');
+            $previa = PreviaModelo::query()->where('id', $previaId)->where('modelo_id', $modeloId)->where('versao', $versao)->where('operador_id', $ator->getKey())->whereNull('usado_em')->lockForUpdate()->first();
+            if (! $previa instanceof PreviaModelo || ! hash_equals((string) $previa->hash_conteudo, hash('sha256', $conteudo))) {
+                throw new \InvalidArgumentException('Prévia emitida pelo servidor não corresponde ao operador/versão/conteúdo; gere nova prévia.');
             }
             $valido = $this->validarConteudo($conteudo, (string) $modelo->tipo);
             $agora = CarbonImmutable::now()->utc();
+            $previa->usado_em = $agora;
+            $previa->save();
             $registro->aprovado_em = $agora;
             $registro->save();
             $modelo->setAttribute('conteudo_cipher', $valido['conteudo']);

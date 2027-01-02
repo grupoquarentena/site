@@ -314,6 +314,13 @@ Catálogo gerado do PostgreSQL local pelo script `scripts/banco-atualizar.sh`. N
 | pessoas | estado | character varying | YES |
 | pessoas | pais | character varying | YES |
 | pessoas | revisao | bigint | NO |
+| previas_modelo | id | bigint | NO |
+| previas_modelo | modelo_id | bigint | NO |
+| previas_modelo | versao | bigint | NO |
+| previas_modelo | hash_conteudo | character varying | NO |
+| previas_modelo | operador_id | bigint | NO |
+| previas_modelo | criado_em | timestamp with time zone | NO |
+| previas_modelo | usado_em | timestamp with time zone | YES |
 | referencias_publicas | id | bigint | NO |
 | referencias_publicas | rotulo | character varying | NO |
 | referencias_publicas | url | text | NO |

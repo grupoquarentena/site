@@ -83,7 +83,7 @@ class ModeloMensagemController extends Controller
             'modelo_id' => ['required', 'integer', 'min:1'],
             'versao' => ['required', 'integer', 'min:1'],
             'revisao_esperada' => ['required', 'integer', 'min:0'],
-            'previa_hash' => ['required', 'string', 'size:64'],
+            'previa_id' => ['required', 'integer', 'min:1'],
             'papel' => ['prohibited'], 'poderes' => ['prohibited'],
         ]);
         if ($validator->fails()) {
@@ -91,7 +91,7 @@ class ModeloMensagemController extends Controller
         }
         $d = $validator->validated();
         try {
-            $this->servico->aprovar((int) $d['modelo_id'], (int) $d['versao'], (int) $d['revisao_esperada'], $this->ator($request), (string) $d['previa_hash']);
+            $this->servico->aprovar((int) $d['modelo_id'], (int) $d['versao'], (int) $d['revisao_esperada'], $this->ator($request), (int) $d['previa_id']);
         } catch (ConflitoRevisaoException|\InvalidArgumentException $e) {
             return back()->withErrors(['aprovar' => $e->getMessage()]);
         }
@@ -138,9 +138,9 @@ class ModeloMensagemController extends Controller
                 }
                 $conteudo = (string) $registro->getAttribute('conteudo_cipher');
                 $render = $this->servico->renderizarPrevia($conteudo);
-                $hash = hash('sha256', $conteudo);
+                $previa = $this->servico->registrarPrevia((int) $d['modelo_id'], (int) $d['versao'], $this->ator($request));
 
-                return redirect()->route('admin.modelos.index')->with('previa', $render)->with('previa_aprovacao', ['versao_id' => (int) $registro->getKey(), 'hash' => $hash])
+                return redirect()->route('admin.modelos.index')->with('previa', $render)->with('previa_aprovacao', ['versao_id' => (int) $registro->getKey(), 'previa_id' => (int) $previa->getKey()])
                     ->with('status', 'Prévia sintética da versão rascunho gerada localmente (teste restrito); para aprovar, confirme a versão conferida. Nada foi enviado.');
             }
             $render = $this->servico->renderizarPrevia((string) ($d['conteudo'] ?? ''));

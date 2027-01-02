@@ -98,7 +98,7 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 
 ## Verification
 
-- Testes: `ModeloMensagemTest` 4/106; `ModeloMensagemPostgresTest` 1/4; suíte SQLite **326 passed (2886 assertions)**; PostgreSQL direct+snapshot **326 passed (3090 assertions)**; Pint/PHPStan OK; snapshot atualizado.
+- Testes: `ModeloMensagemTest` 4/116; `ModeloMensagemPostgresTest` 1/4; suíte SQLite **326 passed (2896 assertions)**; PostgreSQL direct+snapshot **326 passed (3100 assertions)**; Pint/PHPStan OK; snapshot atualizado.
 - Determinismo temporal dos testes legados: `tests/TestCase` congela relógio em 01/01/2027 12:00 UTC; apoio sintético usa vigência até 31/12/2027 e o teste de revalidação no commit aponta para 2028.
 - Acessibilidade visual manual pendente declarada.
 
@@ -110,3 +110,4 @@ Gate: homologação operacional — permanece aberto (aplica-se antes de envio r
 - `git diff --check` -- saída vazia e código zero.
 
 Observar servidor leigo a 360/375/768/1024/1440 px e zoom 200%, teclado e leitor, contraste AA, movimento reduzido e ausência de rolagem horizontal essencial.
+- Herdr rodada 1: aprovação vinculada a prévia emitida pelo servidor (`previas_modelo`, operador/modelo/versão/hash, uso único) com formulário de prévia por rascunho e envio de `previa_id`; CPF/CNPJ formatados rejeitados; teste cobre fluxo de prévia via aplicação.

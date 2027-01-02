@@ -36,6 +36,17 @@ return new class extends Migration
             $table->unique(['modelo_id', 'versao']);
         });
 
+        Schema::create('previas_modelo', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('modelo_id')->constrained('modelos_mensagem')->restrictOnDelete();
+            $table->unsignedBigInteger('versao');
+            $table->string('hash_conteudo', 64);
+            $table->foreignId('operador_id')->constrained('usuarios')->restrictOnDelete();
+            $table->timestampTz('criado_em');
+            $table->timestampTz('usado_em')->nullable();
+            $table->index(['modelo_id', 'versao']);
+        });
+
         Schema::table('mensagens_saida', function (Blueprint $table): void {
             $table->unsignedBigInteger('modelo_id')->nullable()->index();
         });
@@ -44,6 +55,7 @@ return new class extends Migration
             DB::statement("ALTER TABLE modelos_mensagem ADD CONSTRAINT modelos_mensagem_tipo_check CHECK (tipo IN ('mensagem','comando'))");
             DB::statement("ALTER TABLE modelos_mensagem ADD CONSTRAINT modelos_mensagem_chave_check CHECK (chave <> '')");
             DB::statement('ALTER TABLE versoes_modelo ADD CONSTRAINT versoes_modelo_versao_check CHECK (versao >= 1)');
+            DB::statement("ALTER TABLE previas_modelo ADD CONSTRAINT previas_modelo_hash_check CHECK (hash_conteudo <> '')");
             DB::statement("ALTER TABLE versoes_modelo ADD CONSTRAINT versoes_modelo_conteudo_check CHECK (conteudo_cipher <> '')");
             DB::statement('ALTER TABLE mensagens_saida ADD CONSTRAINT mensagens_saida_modelo_id_foreign FOREIGN KEY (modelo_id) REFERENCES modelos_mensagem(id) ON DELETE RESTRICT');
 
@@ -75,6 +87,7 @@ return new class extends Migration
             $table->dropIndex(['modelo_id']);
             $table->dropColumn('modelo_id');
         });
+        Schema::dropIfExists('previas_modelo');
         Schema::dropIfExists('versoes_modelo');
         Schema::dropIfExists('modelos_mensagem');
     }
